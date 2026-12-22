@@ -13,6 +13,7 @@ import {
 } from "./idle-watchdog";
 import type { TurnFailure } from "./turn-outcome";
 import type { WebSocketCallDeps } from "./websocket-call";
+import { traceSpan } from "../../io/chat/record/trace";
 
 /** The subset of `createBackendCaller`'s deps that one stream attempt reads. */
 export interface StreamAttemptDeps extends Pick<WebSocketCallDeps, "turnOutput"> {
@@ -76,6 +77,23 @@ export function createStreamAttempt(
     const silenceFilter = createSilenceTokenFilter();
     // The previous attempt's cycle and running tool die before this one streams.
     deps.turnFeed?.ended(owner);
+    // GR-P0-1: llm.first_token — the first real output of this attempt (speech or a cue).
+    const attemptStart = Date.now();
+    let firstTokenSent = false;
+    const noteFirstToken = (chars: number): void => {
+      if (firstTokenSent) return;
+      firstTokenSent = true;
+      traceSpan({
+        name: "llm.first_token",
+        route: "llm",
+        traceId: turn.traceId,
+        turnId: String(turn.id),
+        tStart: attemptStart,
+        tEnd: Date.now(),
+        status: "ok",
+        attrs: { chars },
+      });
+    };
     let streamError: string | undefined;
     // HTTP status carried by stream error event (openai SDK APIError.status) — distinguish
     // 401/403 as http_4xx_drop (auth-ish) instead of network_drop.
@@ -104,6 +122,7 @@ export function createStreamAttempt(
                 turn_id: String(turn.id),
                 event_name: turn.trigger.event_name,
               });
+              noteFirstToken(speech.length);
               streamedAny = true;
             }
             break;
@@ -114,6 +133,7 @@ export function createStreamAttempt(
             // Pass the entire cue as-is — TTS pipeline applies audio-timed at sentence playback.
             deps.turnOutput?.cue(ev.args);
             deps.turnOutput?.activity(turn.id);
+            noteFirstToken(0);
             cueStreamed = true;
             break;
           case "usage":

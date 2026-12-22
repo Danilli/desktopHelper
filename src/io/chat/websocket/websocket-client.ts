@@ -11,6 +11,7 @@ import type { LenServerFrame } from "../../../contract/len-events";
 import { TOOL_KINDS, type VoiceSchema } from "../../../contract";
 import { createLogger, type Logger } from "../../../logger";
 import type { ClientToolDefinition } from "../tools/client-tools";
+import { traceSpan } from "../record/trace";
 import type { ExpressVocabulary } from "../vocabulary/express-vocabulary";
 import type { MotionHold } from "../vocabulary/motion-hold";
 import {
@@ -507,6 +508,16 @@ export function createWebSocketClient(deps: WebSocketClientDeps): WebSocketClien
     delayMs = Math.min(delayMs * 2, RECONNECT_MAX_MS);
     setState({ kind: "reconnecting", delay_ms: wait });
     log.info("ws_reconnect", { delay_ms: wait });
+    // GR-P0-1: one ws.reconnect span per scheduled retry, carrying the backoff delay.
+    const reconnectAt = Date.now();
+    traceSpan({
+      name: "ws.reconnect",
+      route: "transport",
+      tStart: reconnectAt,
+      tEnd: reconnectAt,
+      status: "ok",
+      attrs: { backend: "ws", delay_ms: wait },
+    });
     reconnectTimer = setTimeout(() => {
       reconnectTimer = null;
       setState({ kind: "connecting" });

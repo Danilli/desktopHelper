@@ -441,6 +441,10 @@ Level semantics are identical to TypeScript.
 The Rust logger has no kv feature. Pass context as `field=value` pairs inside the format string.
 :::
 
+## Trace log
+
+Per-turn span timing lives in its own `trace_YYYY-MM-DD.jsonl` file, not in the app log. Its schema, attribute whitelist and reader scripts are in [Trace](trace.md).
+
 ## `console.*` gate
 
 Raw `console.*` is forbidden in `src/`. A Biome `noConsole` lint rule enforces it, with exemptions for `src/logger.ts`, `scripts/**`, and `src/**/*.live.test.ts`.

@@ -34,6 +34,7 @@ import type { ClientToolRegistry } from "../../io/chat/tools/client-tools";
 import type { Logger } from "../../logger";
 import { createLogger } from "../../logger";
 import type { ContextWordingOverrides } from "../../settings/backend/context-wording-settings";
+import { traceSpan } from "../../io/chat/record/trace";
 import { isInstantReplyTurn, sendIdOf } from "../core/classify";
 import type { Turn } from "../turn/turn";
 import { renderClientContext } from "./client-context-text";
@@ -109,7 +110,7 @@ export function createBackendCaller(deps: BackendCallerDeps): BackendCaller {
   const webSocketCall = createWebSocketCall(deps, log);
   const replySettler = createReplySettler(deps, log);
 
-  async function call(
+  async function runCall(
     turn: Turn,
     externalSignal?: AbortSignal,
     onErrorDetail?: (detail: TurnErrorDetail) => void,
@@ -179,9 +180,21 @@ export function createBackendCaller(deps: BackendCallerDeps): BackendCaller {
         startThinking();
       }
       // B1
+      const contextStart = Date.now();
       const { ctx, clientContext, overheard } = await buildContext(env, {
         ...deps.contextProviders,
         onScreenshotError: (error) => log.warn("screenshot.failed", { error: String(error) }),
+      });
+      // GR-P0-1: context.build ends when the context (and its screenshot attempt) is in hand.
+      traceSpan({
+        name: "context.build",
+        route: "local",
+        traceId: turn.traceId,
+        turnId: String(turn.id),
+        tStart: contextStart,
+        tEnd: Date.now(),
+        status: "ok",
+        attrs: { backend: isWebSocket ? "ws" : "http" },
       });
       // Single "now" snapshot reused for every duration computed into this turn's rendered
       // client_context, so the lines stay consistent with one another.
@@ -267,6 +280,18 @@ export function createBackendCaller(deps: BackendCallerDeps): BackendCaller {
         ...(turnInput.images.length ? { imageDataUrls: turnInput.images } : {}),
       });
 
+      const sendStart = Date.now();
+      // GR-P0-1: the turn is handed to the HTTP transport (the stream attempt starts now).
+      traceSpan({
+        name: "transport.send_turn",
+        route: "transport",
+        traceId: turn.traceId,
+        turnId: String(turn.id),
+        tStart: sendStart,
+        tEnd: sendStart,
+        status: "ok",
+        attrs: { backend: "http" },
+      });
       const attempted: AttemptResult = await streamAttempt.run({
         turn,
         owner,
@@ -325,5 +350,47 @@ export function createBackendCaller(deps: BackendCallerDeps): BackendCaller {
     }
   }
 
+  /**
+   * The call's trace terminal span (GR-P0-1 AC-18): every outcome, including a user cancel and a
+   * watchdog stall, closes `llm.done` with a finite status — no span is left open.
+   */
+  async function call(
+    turn: Turn,
+    externalSignal?: AbortSignal,
+    onErrorDetail?: (detail: TurnErrorDetail) => void,
+  ): Promise<TurnOutcome> {
+    const startedAt = Date.now();
+    const outcome = await runCall(turn, externalSignal, onErrorDetail);
+    const closed = terminalStatusOf(outcome);
+    traceSpan({
+      name: "llm.done",
+      route: "llm",
+      traceId: turn.traceId,
+      turnId: String(turn.id),
+      tStart: startedAt,
+      tEnd: Date.now(),
+      status: closed.status,
+      errCode: closed.errCode,
+    });
+    return outcome;
+  }
+
   return { call };
+}
+
+/** Maps a backend outcome to the trace's terminal status/err_code (GR-P0-1 R3 enums). */
+function terminalStatusOf(outcome: TurnOutcome): {
+  status: "ok" | "error" | "cancelled" | "timeout";
+  errCode: string | null;
+} {
+  switch (outcome) {
+    case "ok":
+      return { status: "ok", errCode: null };
+    case "superseded_by_user":
+      return { status: "cancelled", errCode: "superseded_by_user" };
+    case "network_stall":
+      return { status: "timeout", errCode: "network_stall" };
+    default:
+      return { status: "error", errCode: outcome };
+  }
 }

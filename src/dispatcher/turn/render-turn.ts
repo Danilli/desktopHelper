@@ -28,6 +28,7 @@ import { isObject } from "../../config/validators/shared";
 import type { ExpressArgs } from "../../contract";
 import type { ChatHistoryEntry } from "../../io/chat/conversation/chat-history-store";
 import { buildRenderRecord, type RenderRecord } from "../../io/chat/record/turn-record-log";
+import { traceSpan } from "../../io/chat/record/trace";
 import { isSilenceToken } from "../../io/chat/stream/silence-token";
 import type {
   RenderFrame,
@@ -196,6 +197,16 @@ export function createRenderTurn(deps: RenderTurnDeps): RenderTurn {
         return false;
       }
       if (open !== null && open.turnId !== frame.turn_id) close();
+      // GR-P0-1: the turn's first render frame opens render.start; the utterance close ends it.
+      const renderStart = Date.now();
+      traceSpan({
+        name: "render.start",
+        route: "render",
+        turnId: frame.turn_id,
+        tStart: renderStart,
+        tEnd: renderStart,
+        status: "ok",
+      });
       const { spokeText, said, queuedBehind } = play(frame.turn_id, segments);
       const streamed = open !== null;
       const heard = [...takeOpen(), ...said];
@@ -225,6 +236,15 @@ export function createRenderTurn(deps: RenderTurnDeps): RenderTurn {
       } catch (err) {
         log.debug("turn_record_append_failed", { error: String(err) });
       }
+      // GR-P0-1: render.end closes the render span of this frame once its speech is handed off.
+      traceSpan({
+        name: "render.end",
+        route: "render",
+        turnId: frame.turn_id,
+        tStart: renderStart,
+        tEnd: Date.now(),
+        status: spokeText || streamed ? "ok" : "skipped",
+      });
       return true;
     },
 

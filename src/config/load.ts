@@ -12,6 +12,7 @@
  *  - screen.json             → ScreenConfig (frontmost-transition detector thresholds)
  *  - persona.json            → PersonaConfig (default cards, framing, `{{user}}` fallback per UI language)
  *  - reactions.json          → ReactionsConfig (Len UX: body zones, rules, hidden charge)
+ *  - observability.json      → ObservabilityConfig (trace knobs, GR-P0-1)
  *
  * This file does pure load + validation only (no side effects, reader injectable → testable). Hot-reload/
  * subscription is layered on by store.ts (createConfigStore), which wraps this loadConfig.
@@ -29,6 +30,7 @@ import { type FillerConfig, validateFiller } from "./validators/filler";
 import { type GuardrailsConfig, validateGuardrails } from "./validators/guardrails";
 import { type HotkeysConfig, validateHotkeys } from "./validators/hotkeys";
 import { validateMotions } from "./validators/motions";
+import { type ObservabilityConfig, validateObservability } from "./validators/observability";
 import { validatePersona } from "./validators/persona/persona";
 import type { PersonaConfig } from "./validators/persona/types";
 import { validateReactions } from "./validators/reactions/reactions";
@@ -55,6 +57,7 @@ export interface AppConfig {
   screen: ScreenConfig;
   persona: PersonaConfig;
   reactions: ReactionsConfig;
+  observability: ObservabilityConfig;
 }
 
 /** AppConfig domain keys — the unit hot-reload uses to notify "what changed" (store.ts). */
@@ -72,6 +75,7 @@ export const CONFIG_FILES: Record<ConfigSection, string> = {
   screen: "screen.json",
   persona: "persona.json",
   reactions: "reactions.json",
+  observability: "observability.json",
 };
 
 // ─────────────────────────────────────────────────────────────────────────────
@@ -159,6 +163,7 @@ export async function loadConfig(opts: LoadConfigOptions = {}): Promise<AppConfi
     screenRaw,
     personaRaw,
     reactionsRaw,
+    observabilityRaw,
   ] = await Promise.all([
     read(CONFIG_FILES.endpoints),
     read(CONFIG_FILES.avatar),
@@ -170,6 +175,7 @@ export async function loadConfig(opts: LoadConfigOptions = {}): Promise<AppConfi
     read(CONFIG_FILES.screen),
     read(CONFIG_FILES.persona),
     read(CONFIG_FILES.reactions),
+    read(CONFIG_FILES.observability),
   ]);
 
   const motions = validateMotions(CONFIG_FILES.motions, motionsRaw);
@@ -188,5 +194,6 @@ export async function loadConfig(opts: LoadConfigOptions = {}): Promise<AppConfi
     reactions: validateReactions(CONFIG_FILES.reactions, reactionsRaw, {
       motionIds: new Set(Object.keys(motions)),
     }),
+    observability: validateObservability(CONFIG_FILES.observability, observabilityRaw),
   };
 }

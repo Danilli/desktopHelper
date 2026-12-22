@@ -61,6 +61,7 @@ import { createPetCharacterMenuRelay, openCharacterMenuWindow } from "../feature
 import { createAllCommandsWire } from "../features/local-access";
 import { createMainThreads, wireThreadReactions, wireThreadsChip } from "../features/threads";
 import { appendRecord } from "../io/chat/record/turn-record-log";
+import { configureTrace } from "../io/chat/record/trace";
 import { micSettingsOpener } from "../io/voice/open-mic-settings";
 import { privacySettingsOpener } from "../io/window/capture/open-screen-settings";
 import { resolveScreenCapturer } from "../io/window/capture/tauri-screen";
@@ -377,6 +378,9 @@ async function bootstrap(): Promise<BootstrapHandle> {
   // consumed during dispatcher·tts wiring. VRM displayed via avatar.vrm_url.
   try {
     const cfg = await config.load();
+    // GR-P0-1: trace spans follow configs/observability.json (off by default; a disabled trace
+    // never creates a file). Configure before the dispatcher is wired so the first turn is traced.
+    configureTrace(cfg.observability.trace);
     // Len user avatar scale (83 §4): apply the saved percentage as soon as the config is loaded
     // (before the VRM's first fit) and follow saves; a live preview from the settings tab wins
     // until it sends null (save/cancel/close).

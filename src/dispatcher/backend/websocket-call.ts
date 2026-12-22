@@ -9,6 +9,7 @@ import type { TurnFeed } from "../turn/turn-feed";
 import type { TurnOutput } from "../turn/turn-output";
 import type { WebSocketTurns } from "../turn/websocket-turn";
 import type { buildContext } from "./context-builder";
+import { traceSpan } from "../../io/chat/record/trace";
 import { PRE_SPEECH_TIMEOUT_MS } from "./idle-watchdog";
 import type { TurnInput } from "./request-input";
 import { refuseOversizedSkill } from "./skill-size";
@@ -70,8 +71,9 @@ export function createWebSocketCall(deps: WebSocketCallDeps, log: Logger): WebSo
     turn: Turn,
     eventName: string,
     endThinking: () => void,
-    externalSignal?: AbortSignal,
-    onErrorDetail?: (detail: TurnErrorDetail) => void,
+    externalSignal: AbortSignal | undefined,
+    onErrorDetail: ((detail: TurnErrorDetail) => void) | undefined,
+    sentAt: number,
   ): Promise<TurnOutcome> {
     const turnId = String(turn.id);
     let failure: { message: string } | undefined;
@@ -124,6 +126,26 @@ export function createWebSocketCall(deps: WebSocketCallDeps, log: Logger): WebSo
         onFirstRender: () => {
           firstRender = true;
           endThinking();
+          // GR-P0-1: the turn's first frame — the WS reply's first output and its arrival wait.
+          const now = Date.now();
+          const ids = { traceId: turn.traceId, turnId };
+          traceSpan({
+            name: "transport.first_frame",
+            route: "transport",
+            ...ids,
+            tStart: sentAt,
+            tEnd: now,
+            status: "ok",
+            attrs: { backend: "ws", wait_ms: Math.max(0, now - sentAt) },
+          });
+          traceSpan({
+            name: "llm.first_token",
+            route: "llm",
+            ...ids,
+            tStart: sentAt,
+            tEnd: now,
+            status: "ok",
+          });
         },
         onToolStatus: (state, toolId) => deps.turnOutput?.toolStatus(turn.id, state, toolId),
         onError: (message) => {
@@ -189,7 +211,20 @@ export function createWebSocketCall(deps: WebSocketCallDeps, log: Logger): WebSo
       frame.images = room === undefined ? images : await resize(images, room);
     }
     if (externalSignal?.aborted) return "superseded_by_user";
+    const sendStart = Date.now();
     const accepted = deps.webSocketTurn?.(frame);
+    // GR-P0-1: the turn frame went to the socket (or was refused because the socket was not ready).
+    traceSpan({
+      name: "transport.send_turn",
+      route: "transport",
+      traceId: turn.traceId,
+      turnId: String(turn.id),
+      tStart: sendStart,
+      tEnd: Date.now(),
+      status: accepted ? "ok" : "error",
+      errCode: accepted ? null : "ws_not_ready",
+      attrs: { backend: "ws" },
+    });
     if (!accepted) {
       log.warn("network_drop", { stage: "websocket", event_name: env.event_name });
       return "network_drop";
@@ -215,6 +250,7 @@ export function createWebSocketCall(deps: WebSocketCallDeps, log: Logger): WebSo
       endThinking,
       externalSignal,
       onErrorDetail,
+      sendStart,
     );
   }
 

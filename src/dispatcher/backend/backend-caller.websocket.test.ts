@@ -11,8 +11,10 @@
  */
 
 import { afterEach, beforeEach, describe, expect, it, type Mock, vi } from "vitest";
+import { TRACE_DEFAULTS } from "../../config/validators/observability";
 import type { EndpointsConfig, InputContext, StateCore } from "../../contract";
 import type { ChatHistoryEntry } from "../../io/chat/conversation/chat-history-store";
+import { createTraceLog, setTraceLogForTests } from "../../io/chat/record/trace";
 import type { fitTurnImages } from "../../io/chat/websocket/fit-turn-images";
 import type { WebSocketTurnFrame } from "../../io/chat/websocket/websocket-frames";
 import { buildScreenshotBlock } from "../../io/window/capture/screenshot-context";
@@ -926,5 +928,45 @@ describe("backend_caller — WebSocket transport, the thinking bridge", () => {
 
     expect(turnOutput.thinkingStart).toHaveBeenCalledTimes(1);
     expect(turnOutput.thinkingEnd).toHaveBeenCalledTimes(1);
+  });
+});
+
+describe("backend_caller — WebSocket trace flow (GR-P0-1)", () => {
+  it("emits one chain under the turn's trace_id, including transport.first_frame", async () => {
+    const spans: Array<Record<string, unknown>> = [];
+    const trace = createTraceLog(
+      {
+        invoke: async (_cmd, args) => {
+          for (const line of (args as { lines: string[] }).lines) spans.push(JSON.parse(line));
+        },
+        now: () => Date.now(),
+        random: () => 0.5,
+      },
+      { ...TRACE_DEFAULTS, enabled: true, flush_records: 1000 },
+    );
+    setTraceLogForTests(trace);
+    try {
+      const turn = turnOf(userEnv("hi"), 7);
+      expect(await callerWith(true).call(turn)).toBe("ok");
+      trace.flush();
+
+      expect(spans.map((s) => s.name)).toEqual([
+        "context.build",
+        "transport.send_turn",
+        "transport.first_frame",
+        "llm.first_token",
+        "llm.done",
+      ]);
+      for (const span of spans) {
+        expect(span.trace_id).toBe(turn.traceId);
+        expect(span.turn_id).toBe("7");
+        expect(typeof span.t_end).toBe("number");
+        expect(span.status).toBe("ok");
+      }
+      expect((spans[0]!.attrs as Record<string, unknown>).backend).toBe("ws");
+      expect((spans[2]!.attrs as Record<string, unknown>).backend).toBe("ws");
+    } finally {
+      setTraceLogForTests(null);
+    }
   });
 });
