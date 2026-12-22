@@ -1,4 +1,5 @@
 import { describe, expect, it, vi } from "vitest";
+import { setLocale } from "../../../ui/i18n";
 import type { StepAsideClient, StepAsideState } from "../io/step-aside-client";
 import { resolveHintMs, stepAsideHintText, wireStepAsideHint } from "./wire-step-aside-hint";
 
@@ -41,6 +42,9 @@ function fakeSurfaces() {
 const log = { warn: vi.fn() };
 
 describe("step aside hint (AC-119)", () => {
+  // The hint text is localized; these Russian expectations are the ru bundle's.
+  setLocale("ru");
+
   it("names the accelerator, or the tray path when the hotkey is off", () => {
     expect(stepAsideHintText("Ctrl+Alt+Shift+R")).toBe("Отошёл · вернуть: Ctrl+Alt+Shift+R");
     expect(stepAsideHintText("")).toBe("Отошёл · вернуть: трей → Resume");

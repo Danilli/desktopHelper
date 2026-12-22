@@ -72,7 +72,8 @@ export function wireDances(deps: DancesWiringDeps): DancesWiring {
         deps.renderer.setMotionPaused?.(false);
         deps.renderer.setMotionSpeed?.(speed ?? 1);
         dancing = true;
-        deps.log.info("dances_play", { vrmaPath });
+        // The canonical dance_play/dance_ended/dance_stop log contract is written by the dances
+        // window (dances-main); this pet-side wiring only drives the renderer.
       },
     );
 
@@ -82,7 +83,6 @@ export function wireDances(deps: DancesWiringDeps): DancesWiring {
       if (deps.pet && event.payload?.pet && deps.pet !== event.payload.pet) return;
       deps.renderer.playMotion(null);
       dancing = false;
-      deps.log.info("dances_stop");
     });
 
     const unPause = await listen<{ pet?: string }>("dances:pause", (event) => {

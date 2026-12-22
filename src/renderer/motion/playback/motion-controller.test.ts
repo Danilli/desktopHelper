@@ -1143,4 +1143,11 @@ describe("resolve() — a set clip plays exactly that clip, once", () => {
     const r = mc.resolve({ id: "idle", clip: "/motions/mine.vrma", loop: true });
     expect([r!.vrma_path, r!.loop]).toEqual(["/motions/mine.vrma", true]);
   });
+
+  it("a looping clip override never inherits the idle entry's pingpong (AC-134)", () => {
+    // Real idle is pingpong; a dance with a song must spin forward, not forward-back.
+    const mc = createMotionController(realRegistry, { rng: () => 0 });
+    const r = mc.resolve({ id: "idle", clip: "/motions/mine.vrma", loop: true });
+    expect([r!.loop, r!.pingpong, r!.loop_reps]).toEqual([true, false, 0]);
+  });
 });

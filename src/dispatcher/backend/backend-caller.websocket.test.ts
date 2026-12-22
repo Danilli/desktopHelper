@@ -33,6 +33,7 @@ import { createRenderTurn } from "../turn/render-turn";
 import { createTurnFeed } from "../turn/turn-feed";
 import { createWebSocketTurns } from "../turn/websocket-turn";
 import type { TurnErrorDetail, TurnOutcome } from "./backend-caller";
+import type { ScreenshotResult } from "./context-builder";
 import { PRE_SPEECH_TIMEOUT_MS } from "./idle-watchdog";
 
 const fitImages = vi.fn<typeof fitTurnImages>();
@@ -114,7 +115,7 @@ const STATE_CORE: StateCore = {
 function callerWith(
   accepted: boolean,
   config: EndpointsConfig = WEBSOCKET_CONFIG,
-  getScreenshot?: () => Promise<InputContext["screenshot"] | undefined>,
+  getScreenshot?: () => Promise<ScreenshotResult>,
   webSocketImageRoom?: (frame: WebSocketTurnFrame) => number | undefined,
   getToolSwitches?: () => Array<{ id: string; on: boolean }>,
   doNotDisturb?: NonNullable<StateCore["do_not_disturb"]>,
@@ -341,9 +342,12 @@ describe("backend_caller — WebSocket transport", () => {
 
   it("carries the screenshot and the attachments on the frame's images, in that order", async () => {
     const caller = callerWith(true, WEBSOCKET_CONFIG, async () => ({
-      enabled: true,
-      source: { kind: "monitor", index: 0 },
-      data_url: "data:image/png;base64,AAA",
+      outcome: "attached",
+      screenshot: {
+        enabled: true,
+        source: { kind: "monitor", index: 0 },
+        data_url: "data:image/png;base64,AAA",
+      },
     }));
 
     await caller.call(
@@ -368,7 +372,10 @@ describe("backend_caller — WebSocket transport", () => {
       },
       "blocked",
     );
-    const caller = callerWith(true, WEBSOCKET_CONFIG, async () => blocked);
+    const caller = callerWith(true, WEBSOCKET_CONFIG, async () => ({
+      outcome: "omitted:no_capability",
+      screenshot: blocked,
+    }));
 
     await caller.call(turnOf(userEnv("look"), 7));
 
@@ -390,9 +397,12 @@ describe("backend_caller — WebSocket transport", () => {
       true,
       WEBSOCKET_CONFIG,
       async () => ({
-        enabled: true,
-        source: { kind: "monitor", index: 0 },
-        data_url: "data:image/png;base64,AAA",
+        outcome: "attached",
+        screenshot: {
+          enabled: true,
+          source: { kind: "monitor", index: 0 },
+          data_url: "data:image/png;base64,AAA",
+        },
       }),
       () => 4096,
     );

@@ -431,8 +431,10 @@ export function wireLenUx(deps: {
     const dist = Math.hypot(pe.clientX - down.x, pe.clientY - down.y);
     if (dist > 4 || now() - down.t > 300) return;
     if (deps.renderer.hitTest && !deps.renderer.hitTest(pe.clientX, pe.clientY)) return;
-    layers.peekStatus();
-    deps.log.info("status_bubble", { reason: "click", state: world().status });
+    // Only a tap that actually showed the bubble is logged as one (no status bubble = no event).
+    if (layers.peekStatus()) {
+      deps.log.info("status_bubble", { reason: "click", state: world().status });
+    }
   };
   if (deps.stage) {
     deps.stage.addEventListener("pointerdown", onMiddleDown);

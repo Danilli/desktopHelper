@@ -101,7 +101,16 @@ export function TooltipHost({
 }
 
 /** Makes `children`, a button or a link, the trigger of a tip reading `text`; it keeps its own props and ref. */
-export function Tip({ text, children }: { text: string; children: ReactElement<object> }) {
+export function Tip({
+  text,
+  children,
+  delayMs = OPEN_DELAY_MS,
+}: {
+  text: string;
+  children: ReactElement<object>;
+  /** Hover delay override (ms): the Dances header tooltips wait ≥ 300 ms (AC-132). */
+  delayMs?: number;
+}) {
   const host = useContext(HandleContext);
   const id = useId();
   if (!host) return children;
@@ -116,7 +125,7 @@ export function Tip({ text, children }: { text: string; children: ReactElement<o
       id={id}
       handle={handle}
       payload={text}
-      delay={OPEN_DELAY_MS}
+      delay={delayMs}
       ref={own.ref}
       render={(props, state) =>
         cloneElement(

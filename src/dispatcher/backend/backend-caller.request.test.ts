@@ -456,7 +456,12 @@ describe("backend_caller — Chat Completions (CC) mode request shape", () => {
       getFetch: async () => undefined,
       stream: script.stream,
       turnOutput,
-      contextProviders: { getScreenshot: async () => blocked },
+      contextProviders: {
+        getScreenshot: async () => ({
+          outcome: "omitted:no_capability",
+          screenshot: blocked,
+        }),
+      },
     });
     await caller.call(turnOf(userEnv("이 화면 뭐야?")));
     const [, request] = script.spy.mock.calls[0];
@@ -941,9 +946,12 @@ describe("backend_caller — a Skill command turn", () => {
       turnOutput,
       contextProviders: {
         getScreenshot: async () => ({
-          enabled: true,
-          source: { kind: "monitor", index: 0 },
-          data_url: `data:image/jpeg;base64,${"A".repeat(300 * 1024)}`,
+          outcome: "attached",
+          screenshot: {
+            enabled: true,
+            source: { kind: "monitor", index: 0 },
+            data_url: `data:image/jpeg;base64,${"A".repeat(300 * 1024)}`,
+          },
         }),
       },
     }).call(turnOf(skillEnv("Add $ARGUMENTS.")));

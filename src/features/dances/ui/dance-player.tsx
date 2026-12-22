@@ -1,5 +1,6 @@
 /** Dance player UI: library, queue and transport. */
 import { type FC, useCallback, useEffect, useRef, useState } from "react";
+import type { Logger } from "../../../logger";
 import { Tip, TooltipHost } from "../../../ui/controls/tooltip";
 import type { DanceEntry, DanceState, DanceStore } from "../dispatcher/dance-store";
 import { activeOrderIds, filteredEntries, shuffleApplies } from "../dispatcher/dance-store";
@@ -15,6 +16,9 @@ import { addManyToQueue, addToQueue, type QueueItem } from "../dispatcher/queue"
 import { QueuePanel } from "./queue-panel";
 import "./dance-player.css";
 import { t } from "../../../ui/i18n";
+
+/** AC-132: the header tooltips wait at least 300 ms before showing. */
+const HEADER_TIP_DELAY_MS = 300;
 
 function fmt(s: number | null): string {
   if (s === null || !Number.isFinite(s)) return "00:00";
@@ -66,9 +70,11 @@ interface Props {
   onOpenFolder(): void;
   /** Hides this window (Esc); playback/audio keep running. */
   onHide?(): void;
+  /** The dances-main window logger (contract events dance_play/dance_ended/dance_stop). */
+  log: Pick<Logger, "info">;
 }
 
-export const DancePlayer: FC<Props> = ({ store, pet, onScan, onOpenFolder, onHide }) => {
+export const DancePlayer: FC<Props> = ({ store, pet, onScan, onOpenFolder, onHide, log }) => {
   const [state, setState] = useState<DanceState>(() => store.get());
   const [tab, setTab] = useState<"library" | "queue">("library");
   const audio = useRef<HTMLAudioElement | null>(null);
@@ -109,6 +115,7 @@ export const DancePlayer: FC<Props> = ({ store, pet, onScan, onOpenFolder, onHid
   const stop = useCallback(
     async (reason = "user") => {
       clearTimer();
+      const id = store.get().selected;
       const a = audio.current;
       if (a) {
         a.onended = null;
@@ -121,9 +128,11 @@ export const DancePlayer: FC<Props> = ({ store, pet, onScan, onOpenFolder, onHid
       positionRef.current = 0;
       store.setStatus("stopped");
       store.setCurrentTime(0);
+      // A natural track end is already reported as dance_ended; dance_stop is the user stop.
+      if (reason !== "ended") log.info("dance_stop", { reason, id });
       await emit("dances:stop", { reason, pet });
     },
-    [clearTimer, emit, pet, store],
+    [clearTimer, emit, log, pet, store],
   );
 
   const startClipTimer = useCallback(() => {
@@ -162,6 +171,10 @@ export const DancePlayer: FC<Props> = ({ store, pet, onScan, onOpenFolder, onHid
       store.setStatus("playing");
       positionRef.current = 0;
       const s = store.get();
+      const order = activeOrderIds(s);
+      const loop = Boolean(entry.audioPath);
+      const itemPlays =
+        s.playSource === "queue" ? (s.queue.find((q) => q.id === entry.id)?.plays ?? 1) : 1;
       if (entry.audioPath && tauri) {
         const { convertFileSrc } = await import("@tauri-apps/api/core");
         const a = new Audio(convertFileSrc(entry.audioPath));
@@ -198,14 +211,24 @@ export const DancePlayer: FC<Props> = ({ store, pet, onScan, onOpenFolder, onHid
         // AC-72: without a song the clip clock drives time/progress and ends once by clip duration.
         startClipTimer();
       }
+      // AC-133/134 log contract: track start carries the id and the loop flag the pet window gets.
+      log.info("dance_play", {
+        id: entry.id,
+        source: entry.source ?? "builtin",
+        loop,
+        order_index: order.indexOf(entry.id),
+        order_total: order.length,
+        item_play: s.itemPlay,
+        item_plays: itemPlays,
+      });
       await emit("dances:play", {
         vrmaPath: entry.vrmaPath,
         speed: s.speed,
-        loop: Boolean(entry.audioPath),
+        loop,
         pet,
       });
     },
-    [clearTimer, emit, pet, startClipTimer, store, tauri],
+    [clearTimer, emit, log, pet, startClipTimer, store, tauri],
   );
 
   const pause = useCallback(async () => {
@@ -260,6 +283,16 @@ export const DancePlayer: FC<Props> = ({ store, pet, onScan, onOpenFolder, onHid
       itemPlay: s.itemPlay,
       plays,
     });
+    // AC-133/134 log contract: one dance_ended per finished track, naming the next id or null.
+    log.info("dance_ended", {
+      id: entry.id,
+      reason: decision.reason,
+      next: decision.nextId,
+      mode: s.repeat,
+      shuffle: shuffleApplies(s),
+      item_play: s.itemPlay,
+      item_plays: plays,
+    });
     await emit("dances:ended", {
       id: entry.id,
       reason: decision.reason,
@@ -280,7 +313,7 @@ export const DancePlayer: FC<Props> = ({ store, pet, onScan, onOpenFolder, onHid
     }
     if (next) await start(next);
     else await stop("ended");
-  }, [clearTimer, emit, pet, start, stop, store]);
+  }, [clearTimer, emit, log, pet, start, stop, store]);
 
   const stepTrack = (delta: -1 | 1) => {
     const s = store.get();
@@ -366,12 +399,12 @@ export const DancePlayer: FC<Props> = ({ store, pet, onScan, onOpenFolder, onHid
         <header className="yui-dances__hd">
           <strong>Танцы</strong>
           <span className="yui-dances__hd-actions">
-            <Tip text={t("dances.open_folder")}>
+            <Tip text={t("dances.open_folder")} delayMs={HEADER_TIP_DELAY_MS}>
               <button type="button" aria-label={t("dances.open_folder")} onClick={onOpenFolder}>
                 <FolderIcon />
               </button>
             </Tip>
-            <Tip text={t("dances.refresh")}>
+            <Tip text={t("dances.refresh")} delayMs={HEADER_TIP_DELAY_MS}>
               <button type="button" aria-label={t("dances.refresh")} onClick={onScan}>
                 <RefreshIcon />
               </button>
@@ -504,7 +537,7 @@ export const DancePlayer: FC<Props> = ({ store, pet, onScan, onOpenFolder, onHid
             <button
               type="button"
               className="yui-dances__repeat"
-              aria-label={`Повтор: ${state.repeat}`}
+              aria-label={t("dances.repeat_aria", { mode: state.repeat })}
               aria-pressed={state.repeat !== "off"}
               onClick={() =>
                 store.setRepeat(

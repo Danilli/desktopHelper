@@ -15,19 +15,40 @@ import type {
 } from "../../contract";
 import { isAttitude, isControlReactionKind } from "../../contract/types";
 import type { OverheardBlock } from "../../io/chat/conversation/overheard/overheard-reader";
+import { traceSpan } from "../../io/chat/record/trace";
 import { isGuideKey } from "../../io/guide/guide-docs";
 import { targetLabel } from "../../settings/relations/relation-targets";
 import { ADDRESSED_EVENT, focusPayloadOf, mentionOf } from "../core/classify";
 import type { BusEnvelope } from "../core/event-bus";
 import { resolveTriggerFamily, type Tier2TriggerFamily } from "../core/trigger-family";
-import { traceSpan } from "../../io/chat/record/trace";
 import { localIso, resolveTimezone } from "./state-snapshot";
+
+/** Screenshot outcome for a turn (GR-P0-5 R1 / AC-ARCH-14 `attrs.screenshot`). */
+export type ScreenshotOutcome =
+  | "attached"
+  | "omitted:no_request"
+  | "omitted:no_capability"
+  | "omitted:capture_error";
+
+/**
+ * What the screenshot provider decided for this turn: `attached` carries the block; every
+ * other outcome is an omission with no pixels. `omitted:no_request` is the "Attach screenshot"
+ * switch off, `omitted:no_capability` the backend or OS permission cannot take an image,
+ * `omitted:capture_error` a failed capture. A blocked capture still carries its block so the
+ * client context keeps the source line that explains the missing image.
+ */
+export type ScreenshotResult =
+  | { outcome: "attached"; screenshot: NonNullable<InputContext["screenshot"]> }
+  | {
+      outcome: Exclude<ScreenshotOutcome, "attached">;
+      screenshot?: InputContext["screenshot"];
+    };
 
 export interface ContextProviders {
   /** The one StateSnapshot reader; absent only for a caller with no window state wired. */
   reader?: StateReader;
-  /** The screenshot block; undefined when the switch is off or the capture failed. */
-  getScreenshot?: () => Promise<InputContext["screenshot"] | undefined>;
+  /** The screenshot attempt; absent when the caller has no screenshot capability at all. */
+  getScreenshot?: () => Promise<ScreenshotResult>;
   onScreenshotError?: (error: unknown) => void;
   getPrevious?: () => PreviousTurn | undefined;
   /** The switchable tools the window declares, with the switch state read at this turn. */
@@ -497,18 +518,20 @@ export async function buildContext(
   if (providers.getScreenshot) {
     // GR-P0-1 (AC-14): exactly one capture.screen span per turn that attempted a screenshot;
     // attrs.screenshot carries the outcome (attached / omitted:<reason>), never the image.
+    // AC-ARCH-14: a skipped attempt has no err_code — only a real capture failure does.
     const shotStart = Date.now();
     try {
-      const screenshot = await providers.getScreenshot();
-      if (screenshot) ctx.screenshot = screenshot;
+      const result = await providers.getScreenshot();
+      if (result.screenshot) ctx.screenshot = result.screenshot;
+      const failed = result.outcome === "omitted:capture_error";
       traceSpan({
         name: "capture.screen",
         route: "local",
         tStart: shotStart,
         tEnd: Date.now(),
-        status: screenshot ? "ok" : "skipped",
-        errCode: screenshot ? null : "capture_error",
-        attrs: { screenshot: screenshot ? "attached" : "omitted:capture_error" },
+        status: result.outcome === "attached" ? "ok" : failed ? "error" : "skipped",
+        errCode: failed ? "capture_error" : null,
+        attrs: { screenshot: result.outcome },
       });
     } catch (error) {
       traceSpan({

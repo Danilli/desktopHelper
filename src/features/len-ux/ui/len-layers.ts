@@ -77,8 +77,8 @@ export interface LenLayers {
   closeActions(opts?: { immediate?: boolean }): void;
   toggleActions(): void;
   isActionsOpen(): boolean;
-  /** A tap on the avatar: shows the idle status bubble for `status_peek_ms` (restarts the timer). */
-  peekStatus(): void;
+  /** A tap on the avatar: shows the idle status bubble for `status_peek_ms`; true when it shows. */
+  peekStatus(): boolean;
   /** Layer root, for the interactive-overlay selectors and tests. */
   readonly el: HTMLElement;
   dispose(): void;
@@ -583,10 +583,12 @@ export function createLenLayers(deps: LenLayersDeps): LenLayers {
     stateEnteredAt = at;
   }
 
-  function peekStatus(): void {
-    if (!snap || !snap.status) return;
+  function peekStatus(): boolean {
+    if (!snap || !snap.status) return false;
     peekUntil = now() + statusPeekMs();
     tick();
+    // A hidden layer or a hidden document does not show the bubble: report what the user saw.
+    return sb.classList.contains("is-visible");
   }
 
   function openActions(): boolean {

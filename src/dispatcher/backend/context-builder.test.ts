@@ -1,5 +1,7 @@
-import { describe, expect, it, vi } from "vitest";
+import { afterEach, describe, expect, it, vi } from "vitest";
+import { TRACE_DEFAULTS } from "../../config/validators/observability";
 import type { InputContext, StateCore } from "../../contract";
+import { createTraceLog, setTraceLogForTests } from "../../io/chat/record/trace";
 import type { BusEnvelope } from "../core/event-bus";
 import { renderClientContext } from "./client-context-text";
 import { buildClientContext, buildContext } from "./context-builder";
@@ -45,9 +47,12 @@ describe("context builder", () => {
   it("builds env.timestamp/timezone and strips screenshot data from the wire shape", async () => {
     const built = await buildContext(ENV, {
       getScreenshot: async () => ({
-        enabled: true,
-        source: { kind: "monitor", index: 0 },
-        data_url: "data:image/png;base64,SHOT",
+        outcome: "attached",
+        screenshot: {
+          enabled: true,
+          source: { kind: "monitor", index: 0 },
+          data_url: "data:image/png;base64,SHOT",
+        },
       }),
     });
 
@@ -70,8 +75,10 @@ describe("context builder", () => {
     expect(built.clientContext.screenshot).toBeUndefined();
   });
 
-  it("omits screenshot when the provider resolves undefined", async () => {
-    const built = await buildContext(ENV, { getScreenshot: async () => undefined });
+  it("omits screenshot when the switch is off (omitted:no_request)", async () => {
+    const built = await buildContext(ENV, {
+      getScreenshot: async () => ({ outcome: "omitted:no_request" }),
+    });
     expect(built.clientContext.screenshot).toBeUndefined();
   });
 
@@ -1306,5 +1313,88 @@ describe("cue turn — complete client_context text at a fixed clock", () => {
         "cue note (written by the user): ask how it is going",
       ].join("\n"),
     );
+  });
+});
+
+describe("context builder — capture.screen trace outcomes (AC-ARCH-14)", () => {
+  /** Installs an enabled trace log capturing the serialized span lines into `spans`. */
+  function installTrace() {
+    const spans: Array<Record<string, unknown>> = [];
+    const invoke = vi.fn(async (_cmd: string, args?: { lines: string[] }) => {
+      for (const line of args?.lines ?? []) spans.push(JSON.parse(line));
+    });
+    const log = createTraceLog(
+      { invoke, now: () => Date.now(), random: () => 0.5 },
+      { ...TRACE_DEFAULTS, enabled: true, flush_records: 1000 },
+    );
+    setTraceLogForTests(log);
+    return { spans, flush: () => log.flush() };
+  }
+
+  afterEach(() => {
+    setTraceLogForTests(null);
+  });
+
+  it("switch off: skipped span, no err_code, attrs.screenshot omitted:no_request", async () => {
+    const trace = installTrace();
+    await buildContext(ENV, { getScreenshot: async () => ({ outcome: "omitted:no_request" }) });
+    trace.flush();
+
+    expect(trace.spans).toHaveLength(1);
+    expect(trace.spans[0]).toMatchObject({
+      name: "capture.screen",
+      status: "skipped",
+      err_code: null,
+      attrs: { screenshot: "omitted:no_request" },
+    });
+  });
+
+  it("no capability: skipped span with err_code null and omitted:no_capability", async () => {
+    const trace = installTrace();
+    await buildContext(ENV, {
+      getScreenshot: async () => ({ outcome: "omitted:no_capability" }),
+    });
+    trace.flush();
+
+    expect(trace.spans[0]).toMatchObject({
+      status: "skipped",
+      err_code: null,
+      attrs: { screenshot: "omitted:no_capability" },
+    });
+  });
+
+  it("capture failure: error span with err_code capture_error", async () => {
+    const trace = installTrace();
+    await buildContext(ENV, {
+      getScreenshot: async () => ({ outcome: "omitted:capture_error" }),
+    });
+    trace.flush();
+
+    expect(trace.spans[0]).toMatchObject({
+      status: "error",
+      err_code: "capture_error",
+      attrs: { screenshot: "omitted:capture_error" },
+    });
+  });
+
+  it("attached: ok span with attrs.screenshot attached", async () => {
+    const trace = installTrace();
+    await buildContext(ENV, {
+      getScreenshot: async () => ({
+        outcome: "attached",
+        screenshot: {
+          enabled: true,
+          source: { kind: "monitor", index: 0 },
+          data_url: "data:image/png;base64,SHOT",
+        },
+      }),
+    });
+    trace.flush();
+
+    expect(trace.spans[0]).toMatchObject({
+      status: "ok",
+      err_code: null,
+      attrs: { screenshot: "attached" },
+    });
   });
 });

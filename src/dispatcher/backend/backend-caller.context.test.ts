@@ -318,7 +318,9 @@ describe("backend_caller — screenshot port", () => {
       getFetch: async () => undefined,
       stream: script.stream,
       turnOutput,
-      contextProviders: { getScreenshot: async () => SCREENSHOT },
+      contextProviders: {
+        getScreenshot: async () => ({ outcome: "attached", screenshot: SCREENSHOT }),
+      },
     });
     await caller.call(turnOf(userEnv("이 화면 뭐야?")));
     const [, request] = script.spy.mock.calls[0];
@@ -349,7 +351,9 @@ describe("backend_caller — screenshot port", () => {
       getFetch: async () => undefined,
       stream: script.stream,
       turnOutput,
-      contextProviders: { getScreenshot: async () => blocked },
+      contextProviders: {
+        getScreenshot: async () => ({ outcome: "omitted:no_capability", screenshot: blocked }),
+      },
     });
     await caller.call(turnOf(userEnv("이 화면 뭐야?")));
     const [, request] = script.spy.mock.calls[0];
@@ -439,9 +443,12 @@ describe("backend_caller — user_images (chat attachments)", () => {
       turnOutput,
       contextProviders: {
         getScreenshot: async () => ({
-          enabled: true,
-          source: { kind: "monitor", index: 0 },
-          data_url: SHOT,
+          outcome: "attached",
+          screenshot: {
+            enabled: true,
+            source: { kind: "monitor", index: 0 },
+            data_url: SHOT,
+          },
         }),
       },
     });
