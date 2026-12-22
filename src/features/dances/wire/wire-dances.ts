@@ -47,11 +47,12 @@ export function wireDances(deps: DancesWiringDeps): DancesWiring {
     const danceLabel = "dances";
 
     // Listen for play request from the dances window.
-    const unPlay = await listen<{ vrmaPath: string; speed: number; pet?: string }>(
+    /** Accepts a song: the play payload carries loop so the clip spins while the song runs (AC-134). */
+    const unPlay = await listen<{ vrmaPath: string; speed: number; loop?: boolean; pet?: string }>(
       "dances:play",
       async (event) => {
         if (disposed) return;
-        const { vrmaPath, speed, pet } = event.payload;
+        const { vrmaPath, speed, loop, pet } = event.payload;
         if (deps.pet && pet && deps.pet !== pet) return;
         // A dance never starts from a seat: step down first, and start anyway if she cannot.
         try {
@@ -66,6 +67,7 @@ export function wireDances(deps: DancesWiringDeps): DancesWiring {
           clip: url,
           speed: speed ?? 1,
           fade_ms: 400,
+          loop: loop === true,
         });
         deps.renderer.setMotionPaused?.(false);
         deps.renderer.setMotionSpeed?.(speed ?? 1);

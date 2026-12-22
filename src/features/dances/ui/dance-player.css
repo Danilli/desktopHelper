@@ -12,8 +12,33 @@
   display: flex;
   align-items: center;
   justify-content: space-between;
+  gap: 8px;
   padding: 0 12px 0 16px;
   border-bottom: 1px solid var(--yui-edge, rgba(255, 255, 255, 0.1));
+}
+.yui-dances__hd strong {
+  flex: 1;
+  min-width: 0;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+/* AC-132: two 28×28 icon buttons that the title never overlaps. */
+.yui-dances__hd-actions {
+  display: flex;
+  align-items: center;
+  gap: 4px;
+  flex: none;
+}
+.yui-dances__hd-actions button {
+  width: 28px;
+  height: 28px;
+  min-width: 28px;
+  min-height: 28px;
+  padding: 0;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
 }
 .yui-dances button {
   min-width: 32px;
@@ -79,6 +104,12 @@
   border: 0;
   font-size: 11px;
   min-height: 24px;
+}
+/* AC-131: the queue header holds the shuffle toggle next to the «N танцев · M проигрываний» summary. */
+.yui-dances__queue-head .yui-dances__shuffle {
+  flex: none;
+  white-space: nowrap;
+  padding: 0 6px;
 }
 .yui-dances__list {
   flex: 1;
@@ -167,10 +198,26 @@
   flex-direction: column;
   gap: 8px;
 }
+.yui-dances__nowrow {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  min-width: 0;
+}
 .yui-dances__now {
+  flex: 1;
+  min-width: 0;
   overflow: hidden;
   text-overflow: ellipsis;
   white-space: nowrap;
+}
+/* AC-130: repeat sits in the title row, right of the status+name. */
+.yui-dances__nowrow .yui-dances__repeat {
+  flex: none;
+  white-space: nowrap;
+  min-height: 26px;
+  padding: 0 8px;
+  font-size: 11px;
 }
 .yui-dances__progress {
   height: 4px;
@@ -188,25 +235,38 @@
   color: var(--yui-text-mute);
   font-variant-numeric: tabular-nums;
 }
+/* AC-130: prev left, Start centered in the window, next right, Stop right after next. */
 .yui-dances__transport {
   display: grid;
   grid-template-columns: 1fr auto 1fr;
   align-items: center;
   gap: 4px;
 }
-.yui-dances__transport button:nth-child(1) {
+.yui-dances__transport > button:first-child {
   grid-column: 1;
-}
-.yui-dances__transport button:nth-child(2),
-.yui-dances__play,
-.yui-dances__transport button:nth-child(4) {
-  grid-column: auto;
+  justify-self: start;
 }
 .yui-dances__play {
+  grid-column: 2;
+  justify-self: center;
   min-width: 112px !important;
   background: var(--yui-accent, #eeb154) !important;
   color: var(--yui-ink, #1e1a16) !important;
   font-weight: 600;
+}
+.yui-dances__transport-end {
+  grid-column: 3;
+  justify-self: end;
+  display: flex;
+  align-items: center;
+  gap: 4px;
+}
+.yui-dances__stop {
+  display: inline-flex;
+  align-items: center;
+  gap: 5px;
+  padding: 0 8px;
+  white-space: nowrap;
 }
 .yui-dances__player label {
   display: flex;
@@ -231,6 +291,16 @@
   .yui-dances__play {
     min-width: 104px !important;
   }
+  .yui-dances__transport {
+    gap: 2px;
+  }
+  .yui-dances__transport-end {
+    gap: 2px;
+  }
+  .yui-dances__stop {
+    padding: 0 6px;
+    gap: 4px;
+  }
 }
 .yui-dances__foldernote {
   display: flex;
@@ -250,15 +320,6 @@
 }
 .yui-dances__foldernote button {
   align-self: flex-start;
-  min-height: 26px;
-  font-size: 11px;
-}
-.yui-dances__modes {
-  display: flex;
-  gap: 6px;
-}
-.yui-dances__modes button {
-  flex: 1;
   min-height: 26px;
   font-size: 11px;
 }

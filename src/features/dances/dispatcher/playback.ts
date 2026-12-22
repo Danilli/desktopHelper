@@ -105,6 +105,72 @@ export function shuffleEndOfTrack(
   return { id: null, seed, roundWrapped: false };
 }
 
+export type TrackEndReason =
+  | "repeat_one"
+  | "item_repeat"
+  | "next"
+  | "wrap"
+  | "wrap_reshuffle"
+  | "stop";
+
+export interface TrackEndInput {
+  /** Active order ids (queue ids when playSource=queue, else visible library ids). */
+  order: readonly string[];
+  currentId: string | null;
+  repeat: "off" | "all" | "one";
+  /** Already resolved for the source: shuffle never applies to the library (§9.1 S23). */
+  shuffle: boolean;
+  seed: number;
+  /** 1-based play index of the current item (library: 1). */
+  itemPlay: number;
+  /** Plays the current item owes (queue item's plays; library: 1). */
+  plays: number;
+}
+
+export interface TrackEndDecision {
+  /** Next id, or null when the track ends with stop (AC-133). */
+  nextId: string | null;
+  reason: TrackEndReason;
+  nextItemPlay: number;
+  /** Seed to persist (bumped on a reshuffled repeat=all round). */
+  seed: number;
+}
+
+/**
+ * End-of-track rule over the active order (§3.1, §5.2.2, AC-133):
+ * repeat=one → same; queue plays left → same item; else next in the active order;
+ * at the end: repeat=all → wrap (reshuffle on shuffle), repeat=off → stop.
+ */
+export function decideTrackEnd(input: TrackEndInput): TrackEndDecision {
+  const { order, currentId, repeat, shuffle, seed, itemPlay, plays } = input;
+  if (!order.length) return { nextId: null, reason: "stop", nextItemPlay: 1, seed };
+  if (repeat === "one")
+    return { nextId: currentId, reason: "repeat_one", nextItemPlay: itemPlay, seed };
+  if (currentId !== null && itemPlay < Math.max(1, Math.floor(plays))) {
+    return { nextId: currentId, reason: "item_repeat", nextItemPlay: itemPlay + 1, seed };
+  }
+  const arranged = shuffle ? buildPlayOrder(order, true, seed) : [...order];
+  const i = currentId === null ? -1 : arranged.indexOf(currentId);
+  if (i < 0) return { nextId: arranged[0] ?? null, reason: "next", nextItemPlay: 1, seed };
+  if (i + 1 < arranged.length) {
+    return { nextId: arranged[i + 1] ?? null, reason: "next", nextItemPlay: 1, seed };
+  }
+  if (repeat === "all") {
+    if (shuffle) {
+      const nextSeed = seed + 1;
+      const round = reshuffleRound(order, nextSeed, currentId ?? "");
+      return {
+        nextId: round[0] ?? null,
+        reason: "wrap_reshuffle",
+        nextItemPlay: 1,
+        seed: nextSeed,
+      };
+    }
+    return { nextId: arranged[0] ?? null, reason: "wrap", nextItemPlay: 1, seed };
+  }
+  return { nextId: null, reason: "stop", nextItemPlay: 1, seed };
+}
+
 export type KeyIntent = "hide" | "toggle" | "start" | null;
 
 /**

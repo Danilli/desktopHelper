@@ -249,7 +249,8 @@ export function createMotionController(
     // fade_ms: signal → entry default → 500, >= 0 (0 is valid).
     const fade_ms = signal.fade_ms ?? entry.fade_ms ?? DEFAULT_FADE_MS;
 
-    const loop = override ? false : (signal.loop ?? entry.loop);
+    // A clip override plays once by default; an explicit loop:true (dance with a song, AC-134) spins it.
+    const loop = override ? signal.loop === true : (signal.loop ?? entry.loop);
     const cycle = loop && (!!(variants && variants.length > 1) || !!entry.crossfade_loop);
 
     // `&& loop` guard is NON-NEGOTIABLE: a true pingpong with loop=false would yield
