@@ -2,7 +2,6 @@
 import { afterEach, beforeEach, expect, it } from "vitest";
 import { page } from "vitest/browser";
 import "../../styles.css";
-import { createScreenshotSettings } from "../../settings/capture/screenshot-settings";
 import { createFlagSettings } from "../../settings/persisted-store";
 import { setLocale } from "../i18n";
 import { createStatusLabel } from "./status-label";
@@ -29,19 +28,15 @@ async function settle(): Promise<void> {
 }
 
 it.each([
-  ["bare typed notice at 100%", false, "1"],
-  ["with capture active at 100%", true, "1"],
-  ["with capture active at 140%", true, "1.4"],
-] as const)("wraps a failure detail cleanly inside a 400px window (%s)", async (_name, capture, scale) => {
+  ["bare typed notice at 100%", "1"],
+  ["bare typed notice at 140%", "1.4"],
+] as const)("wraps a failure detail cleanly inside a 400px window (%s)", async (_name, scale) => {
   if (scale !== "1") document.documentElement.style.setProperty("--yui-text-scale", scale);
   const mount = document.querySelector<HTMLElement>(".yui-root")!;
-  const settings = createScreenshotSettings();
-  settings.setEnabled(capture);
   const voice = createVoiceInputStatus();
   const notice = createTurnNotice();
   const statusLabel = createStatusLabel({
     mount,
-    settings,
     voice,
     notice,
     onOpenSettings() {},
@@ -199,17 +194,14 @@ it.each([
   "en",
   "ko",
   "ja",
-] as const)("reveals the screen-watch and capture details with their page actions inside 400px at 140%, beside a third icon (%s)", async (locale) => {
+] as const)("reveals the screen-watch detail with its page action inside 400px at 140%, beside a third icon (%s)", async (locale) => {
   setLocale(locale);
   document.documentElement.style.setProperty("--yui-text-scale", "1.4");
   const mount = document.querySelector<HTMLElement>(".yui-root")!;
-  const settings = createScreenshotSettings();
-  settings.setEnabled(true);
   const screenSettings = createFlagSettings(true);
   const voice = createVoiceInputStatus();
   const statusLabel = createStatusLabel({
     mount,
-    settings,
     screenSettings,
     voice,
     onOpenSettings() {},
@@ -223,7 +215,9 @@ it.each([
   await settle();
 
   const root = statusLabel.el;
-  for (const key of ["screen", "capture"] as const) {
+  const captureBtn = root.querySelector<HTMLButtonElement>('[data-status-btn="capture"]');
+  expect(captureBtn).toBeNull();
+  for (const key of ["screen"] as const) {
     root.querySelector<HTMLButtonElement>(`[data-status-btn="${key}"]`)!.click();
     await settle();
 

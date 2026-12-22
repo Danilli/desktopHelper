@@ -9,7 +9,6 @@
 import "./status-label.css";
 import { createElement } from "react";
 import type { ToolStatus as TurnToolStatus } from "../../contract";
-import type { createScreenshotSettings } from "../../settings/capture/screenshot-settings";
 import type { SettingsPage } from "../../settings/panels/settings-pages";
 import type { FlagSettingsStore } from "../../settings/persisted-store";
 import type { RestState } from "../../settings/rest/rest-choices";
@@ -58,8 +57,6 @@ export interface StatusLabel extends ToolStatus {
 
 interface StatusLabelOptions {
   mount: HTMLElement;
-  /** The screenshot setting behind the capture segment; without it the segment is absent. */
-  settings?: Pick<ReturnType<typeof createScreenshotSettings>, "get" | "subscribe">;
   /** The screen-watch setting behind the eye segment; without it the segment is absent. */
   screenSettings?: Pick<FlagSettingsStore, "get" | "subscribe">;
   voice: VoiceInputStatus;
@@ -101,7 +98,6 @@ function readDurationMs(el: HTMLElement, token: string, fallback: number): numbe
 
 export function createStatusLabel({
   mount,
-  settings,
   screenSettings,
   voice,
   onOpenSettings,
@@ -151,7 +147,6 @@ export function createStatusLabel({
   function render(): void {
     const allCommandsOn = allCommandsCue.on();
     const screenOn = screenSettings ? screenSettings.get().enabled : false;
-    const captureOn = settings ? settings.get().enabled : false;
     const snapshot = voice.get();
     const restState = rest?.rest() ?? null;
     const passthroughOn = clickThrough ? clickThrough.get().enabled : false;
@@ -172,7 +167,6 @@ export function createStatusLabel({
     const activeKeys = activeSegmentKeys({
       allCommandsOn,
       screenOn,
-      captureOn,
       voiceVisible: snapshot.visible,
       hasTool: !toolHidden && tool !== null,
       dndOn: restState !== null,
@@ -224,7 +218,6 @@ export function createStatusLabel({
       allCommandsOn,
       turnOffAllCommands: allCommandsCue.turnOff,
       screenOn,
-      captureOn,
       voice: snapshot,
       tool: toolHidden ? null : tool,
       restState,
@@ -325,7 +318,6 @@ export function createStatusLabel({
 
   render();
   const unsubscribeScreenSettings = screenSettings?.subscribe(render) ?? ((): void => {});
-  const unsubscribeSettings = settings?.subscribe(render) ?? ((): void => {});
   const unsubscribeVoice = voice.subscribe(render);
   const unsubscribeDnd = rest?.subscribeRest(render) ?? ((): void => {});
   const unsubscribeClickThrough = clickThrough?.subscribe(render) ?? ((): void => {});
@@ -340,7 +332,6 @@ export function createStatusLabel({
     cancelFade?.();
     cancelFade = null;
     unsubscribeScreenSettings();
-    unsubscribeSettings();
     unsubscribeVoice();
     unsubscribeDnd();
     allCommandsCue.dispose();

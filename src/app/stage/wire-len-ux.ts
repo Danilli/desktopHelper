@@ -85,12 +85,15 @@ export function wireLenUx(deps: {
   speech: Parameters<typeof createLocalSpeech>[0];
   /** Rail actions that are not reactions. */
   host: {
-    openChat(): void;
     stopTurn(): void;
     startRest(): void;
   };
   log: Logger;
   now?: () => number;
+  /** How long an avatar tap peeks the idle status bubble (`avatar.json → len_ux.status_peek_ms`). */
+  statusPeekMs?: () => number;
+  /** True while the masculine motion style is on (the «Погладить» tile is disabled with a reason). */
+  masculineEnabled?: () => boolean;
   /** She sits or peeks on a window: a reaction then plays its emotion and replica, not its motion. */
   isPerched?: () => boolean;
   /** Takes her off the window she holds (and lets her fall or step down) before a dance starts. */
@@ -191,6 +194,8 @@ export function wireLenUx(deps: {
     geometry,
     // F-05: the rail is hidden by default in the Len build; its actions live in the MMB panel.
     showRail: false,
+    ...(deps.statusPeekMs ? { statusPeekMs: deps.statusPeekMs } : {}),
+    ...(deps.masculineEnabled ? { isPatDisabled: deps.masculineEnabled } : {}),
     onActionsOpenChange(open) {
       if (open && !releaseActionsCapture) {
         releaseActionsCapture = deps.hitTest.holdCapture("len-actions");
@@ -202,7 +207,6 @@ export function wireLenUx(deps: {
     actions: {
       onRailAction(id: RailActionId) {
         if (world().panic) return;
-        if (id === "call") return deps.host.openChat();
         if (id === "dances") {
           void import("../../features/dances/wire/open-dances-window").then(({ openDancesWindow }) => openDancesWindow());
           return;
@@ -343,7 +347,13 @@ export function wireLenUx(deps: {
 
   // Click-through off for as long as an L2 card or the plank shows; the user's switch comes back after.
   let releaseCapture: (() => void) | null = null;
+  let loggedState: string | null = null;
   const unsubStore = store.subscribe((snap) => {
+    const state = snap.status?.state ?? null;
+    if (state !== null && state !== loggedState) {
+      loggedState = state;
+      deps.log.info("status_bubble", { reason: "state", state });
+    }
     const forced = (snap.status?.panic ?? false) || snap.pending.length > 0;
     if (forced && !releaseCapture) {
       // Do not raise/focus the pet window here: the overlay is ordered above it (window_order_front),
@@ -402,10 +412,31 @@ export function wireLenUx(deps: {
   const onMiddleAux = (e: Event): void => {
     if ((e as MouseEvent).button === 1) e.preventDefault();
   };
+  // D24 / AC-116: a tap (primary, sub-4 px, sub-300 ms, over the avatar's alpha) peeks the idle
+  // status bubble for status_peek_ms. It never swallows the tap: the reaction engine still fires.
+  let tapDown: { x: number; y: number; t: number; pointerId: number } | null = null;
+  const onTapDown = (e: Event): void => {
+    const pe = e as PointerEvent;
+    if (pe.button !== 0) return;
+    tapDown = { x: pe.clientX, y: pe.clientY, t: now(), pointerId: pe.pointerId };
+  };
+  const onTapUp = (e: Event): void => {
+    const pe = e as PointerEvent;
+    if (!tapDown || pe.pointerId !== tapDown.pointerId) return;
+    const down = tapDown;
+    tapDown = null;
+    const dist = Math.hypot(pe.clientX - down.x, pe.clientY - down.y);
+    if (dist > 4 || now() - down.t > 300) return;
+    if (deps.renderer.hitTest && !deps.renderer.hitTest(pe.clientX, pe.clientY)) return;
+    layers.peekStatus();
+    deps.log.info("status_bubble", { reason: "click", state: world().status });
+  };
   if (deps.stage) {
     deps.stage.addEventListener("pointerdown", onMiddleDown);
+    deps.stage.addEventListener("pointerdown", onTapDown);
     deps.stage.addEventListener("auxclick", onMiddleAux);
     window.addEventListener("pointerup", onMiddleUp);
+    window.addEventListener("pointerup", onTapUp);
   }
 
   const tickTimer = globalThis.setInterval(() => {
@@ -434,8 +465,10 @@ export function wireLenUx(deps: {
       unsubTick();
       if (deps.stage) {
         deps.stage.removeEventListener("pointerdown", onMiddleDown);
+        deps.stage.removeEventListener("pointerdown", onTapDown);
         deps.stage.removeEventListener("auxclick", onMiddleAux);
         window.removeEventListener("pointerup", onMiddleUp);
+        window.removeEventListener("pointerup", onTapUp);
       }
       releaseActionsCapture?.();
       releaseActionsCapture = null;

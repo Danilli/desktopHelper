@@ -63,7 +63,7 @@ function harness(): {
     } as never,
     hitTest: { holdCapture: () => () => {} },
     speech: { beginSpeech: () => {}, pushSpeech: () => {}, endSpeech: () => {} },
-    host: { openChat: () => {}, stopTurn: () => {}, startRest: () => {} },
+    host: { stopTurn: () => {}, startRest: () => {} },
     log,
     now: () => 1000,
   });

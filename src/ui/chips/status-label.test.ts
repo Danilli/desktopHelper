@@ -1,6 +1,6 @@
 // @vitest-environment jsdom
 /**
- * The status label: screen watch, capture, voice, tool, Rest, Click-through, all-commands and
+ * The status label: screen watch, voice, tool, Rest, Click-through, all-commands and
  * failure tells as icon buttons at the top of the character window with in-place detail reveal.
  */
 
@@ -8,7 +8,6 @@ import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 
 vi.mock("./status-label.css", () => ({}));
 
-import { createScreenshotSettings } from "../../settings/capture/screenshot-settings";
 import { createFlagSettings } from "../../settings/persisted-store";
 import type { RestState } from "../../settings/rest/rest-choices";
 import { setLocale, t } from "../i18n";
@@ -88,9 +87,7 @@ function fakeAllCommands(initial: boolean, turnOffImpl?: () => Promise<void>) {
 
 function setup(
   opts: {
-    capture?: boolean;
     screen?: boolean;
-    withCaptureSetting?: boolean;
     withToggle?: boolean;
     withMicSettings?: boolean;
     onEndRest?: () => void;
@@ -108,8 +105,6 @@ function setup(
   const mount = document.createElement("div");
   mount.className = "yui-root";
   document.body.appendChild(mount);
-  const settings = createScreenshotSettings();
-  settings.setEnabled(opts.capture ?? false);
   const screenSettings = createFlagSettings(opts.screen ?? false);
   const voice = createVoiceInputStatus();
   const onOpenSettings = vi.fn();
@@ -117,9 +112,8 @@ function setup(
   const onOpenMicSettings = vi.fn();
   const onEndRest = opts.onEndRest ?? vi.fn();
   const statusLabel = createStatusLabel({
-    ...(opts.withCaptureSetting === false ? {} : { settings }),
-    screenSettings,
     mount,
+    screenSettings,
     voice,
     onOpenSettings,
     notice,
@@ -136,7 +130,6 @@ function setup(
   const q = <T extends Element>(sel: string): T => mount.querySelector<T>(sel)!;
   return {
     mount,
-    settings,
     screenSettings,
     voice,
     statusLabel,
@@ -200,7 +193,7 @@ afterEach(() => {
 });
 
 describe("status label — nothing to report", () => {
-  it("stays hidden with capture off, voice idle and no tool", () => {
+  it("stays hidden with screen watch off, voice idle and no tool", () => {
     const p = setup();
     expect(p.root().hidden).toBe(true);
     expect(p.root().getAttribute("role")).toBe("status");
@@ -255,53 +248,30 @@ describe("status label — Rest", () => {
   });
 });
 
-describe("status label — capture only", () => {
-  it("shows the capture button alone, named by the watching label", () => {
-    const p = setup({ capture: true });
+describe("status label — capture cue is gone", () => {
+  it("renders no capture segment even when other tells show (the cue is permanently hidden)", () => {
+    const p = setup({ screen: true });
+    p.voice.set("listening");
+    flushFrames();
 
     expect(p.root().hidden).toBe(false);
-    expect(p.root().classList.contains("is-visible")).toBe(true);
-    expect(p.capture()).not.toBeNull();
-    expect(p.capture()!.getAttribute("aria-label")).toBe(t("capture.watching"));
-    expect(p.capture()!.getAttribute("title")).toBe(t("capture.watching"));
-    expect(p.capture()!.querySelector(".yui-status__capture-dot")).not.toBeNull();
-    expect(p.mic()).toBeNull();
-    expect(p.detail()).toBeNull();
+    expect(p.capture()).toBeNull();
+    expect(p.mount.querySelector('[data-status-seg="capture"]')).toBeNull();
+    // The neighbours sit together with no empty slot where capture used to be.
+    const keys = [...p.mount.querySelectorAll("[data-status-seg]")].map(
+      (el) => (el as HTMLElement).dataset.statusSeg,
+    );
+    expect(keys).toEqual(["screen", "voice"]);
   });
 
-  it("reveals the capture detail on click, with an action that opens Permissions", () => {
-    const p = setup({ capture: true });
-
-    p.capture()!.click();
-    expect(p.onOpenSettings).not.toHaveBeenCalled();
-    expect(p.capture()!.getAttribute("aria-expanded")).toBe("true");
-    expect(p.label()?.textContent).toBe("Watching your screen");
-    expect(p.action()?.textContent).toBe("Open Permissions");
-
-    p.action()!.click();
-    expect(p.onOpenSettings.mock.calls).toEqual([["perms"]]);
-  });
-
-  it("takes OS clicks on the capture button only while capture is on, from the start of the fade", () => {
-    const p = setup({ capture: true });
-    expect(p.matchAny()).toBe(p.capture());
-
-    p.settings.setEnabled(false);
-    expect(p.root().hidden).toBe(false);
-    expect(p.matchAny()).toBeNull();
-  });
-
-  it("leaves the a11y tree only once the fade-out settles", () => {
-    const p = setup({ capture: true });
-
-    p.settings.setEnabled(false);
-    expect(p.root().classList.contains("is-visible")).toBe(false);
-    expect(p.root().hidden).toBe(false);
-
-    opacityTransitionEnd(p.root());
-    expect(p.root().hidden).toBe(true);
-
-    p.settings.setEnabled(true);
+  it("keeps the remaining segments in their order when screen watch is toggled", () => {
+    const p = setup({ screen: true });
+    p.voice.set("listening");
+    p.screenSettings.setEnabled(false);
+    flushFrames();
+    expect(p.capture()).toBeNull();
+    expect(p.screen()).toBeNull();
+    expect(p.mic()).not.toBeNull();
     expect(p.root().hidden).toBe(false);
   });
 });
@@ -336,7 +306,8 @@ describe("status label — screen watch", () => {
   });
 
   it("hides the screen button while another tell stays, and leaves the status label once off alone", () => {
-    const p = setup({ screen: true, capture: true });
+    const p = setup({ screen: true });
+    p.voice.set("listening");
     expect(p.screen()).not.toBeNull();
 
     p.screenSettings.setEnabled(false);
@@ -344,7 +315,7 @@ describe("status label — screen watch", () => {
     expect(p.root().classList.contains("is-visible")).toBe(true);
 
     p.screenSettings.setEnabled(true);
-    p.settings.setEnabled(false);
+    p.voice.set("idle");
     expect(p.screen()).not.toBeNull();
 
     p.screenSettings.setEnabled(false);
@@ -415,14 +386,14 @@ describe("status label — voice", () => {
   });
 
   it("re-renders its labels when the locale changes without a remount", () => {
-    const p = setup({ capture: true });
+    const p = setup({ screen: true });
     p.voice.set("listening");
     p.hover("voice");
 
     setLocale("ko");
 
     expect(p.label()?.textContent).toBe(t("voice.state.listening"));
-    expect(p.capture()!.getAttribute("aria-label")).toBe(t("capture.watching"));
+    expect(p.screen()!.getAttribute("aria-label")).toBe(t("screen.watching"));
   });
 
   it("takes OS pointer events on the mic icon so hover and toggle work, without changing state when untoggled", () => {
@@ -528,9 +499,11 @@ describe("status label — Open mic settings", () => {
     expect(p.matchAny()).toBeNull();
   });
 
-  it("takes no clicks on the capture button while a relation shift's staging plays", () => {
-    const p = setup({ capture: true });
-    expect(p.matchAny()).toBe(p.capture());
+  it("takes no clicks on the mic button while a relation shift's staging plays", () => {
+    const p = setup();
+    p.voice.set("listening");
+    flushFrames();
+    expect(p.matchAny()).toBe(p.mic());
 
     p.mount.dataset.relationShift = "pop";
 
@@ -584,13 +557,14 @@ describe("status label — voice toggle", () => {
   });
 });
 
-describe("status label — no capture setting", () => {
-  it("renders no capture button at all", () => {
-    const p = setup({ withCaptureSetting: false });
+describe("status label — no capture segment", () => {
+  it("has no capture element in the DOM for any tell combination", () => {
+    const p = setup({ screen: true });
     p.voice.set("listening");
 
     expect(p.capture()).toBeNull();
     expect(p.mic()).not.toBeNull();
+    expect(p.screen()).not.toBeNull();
   });
 });
 
@@ -787,7 +761,8 @@ describe("status label — tool running", () => {
 
 describe("status label — turn tool status", () => {
   it("shows a running tool, marks it failed, and clears it on any other state", () => {
-    const p = setup({ capture: true });
+    const p = setup();
+    p.voice.set("listening"); // a standing tell keeps the label up so the tool segment leaves at once
     applyToolStatus(p.statusLabel, { state: "running", tool_id: "web_search" });
     flushFrames();
     expect(p.dot("tool")?.dataset.tool).toBe("running");
@@ -813,9 +788,9 @@ describe("status label — tool done", () => {
     expect(p.label()?.textContent).toBe("Searching…");
   });
 
-  it("holds done for 1500ms, then leaves only the capture icon", () => {
+  it("holds done for 1500ms, then leaves only the screen-watch icon", () => {
     vi.useFakeTimers({ toFake: ["setTimeout", "clearTimeout"] });
-    const p = setup({ capture: true });
+    const p = setup({ screen: true });
     p.statusLabel.showTool("web_search");
     flushFrames();
     p.statusLabel.finishTool();
@@ -825,7 +800,7 @@ describe("status label — tool done", () => {
     vi.advanceTimersByTime(1);
 
     expect(p.root().hidden).toBe(false);
-    expect(p.capture()).not.toBeNull();
+    expect(p.screen()).not.toBeNull();
     expect(p.tool()).toBeNull();
   });
 
@@ -857,12 +832,12 @@ describe("status label — tool done", () => {
   });
 
   it("hideTool clears the tool segment at once", () => {
-    const p = setup({ capture: true });
+    const p = setup({ screen: true });
     p.statusLabel.showTool("web_search");
     p.statusLabel.hideTool();
 
     expect(p.tool()).toBeNull();
-    expect(p.capture()).not.toBeNull();
+    expect(p.screen()).not.toBeNull();
   });
 
   it("finishTool is a no-op with no tool showing", () => {
@@ -874,7 +849,7 @@ describe("status label — tool done", () => {
 
   it("finishTool(true) marks the segment failed and holds it like done", () => {
     vi.useFakeTimers({ toFake: ["setTimeout", "clearTimeout"] });
-    const p = setup({ capture: true });
+    const p = setup({ screen: true });
     p.statusLabel.showTool("body_action");
     flushFrames();
     p.statusLabel.finishTool(true);
@@ -886,7 +861,7 @@ describe("status label — tool done", () => {
     vi.advanceTimersByTime(1);
 
     expect(p.root().hidden).toBe(false);
-    expect(p.capture()).not.toBeNull();
+    expect(p.screen()).not.toBeNull();
     expect(p.tool()).toBeNull();
   });
 
@@ -939,14 +914,14 @@ describe("status label — tool done", () => {
 
 describe("status label — tool segment hidden while tool panels show", () => {
   it("keeps its tool state while hidden and shows the running tool again", () => {
-    const p = setup({ capture: true });
+    const p = setup({ screen: true });
     p.statusLabel.showTool("web_search");
     flushFrames();
     expect(p.dot("tool")?.dataset.tool).toBe("running");
 
     p.statusLabel.setToolHidden(true);
     expect(p.tool()).toBeNull();
-    expect(p.capture()).not.toBeNull();
+    expect(p.screen()).not.toBeNull();
 
     p.statusLabel.setToolHidden(false);
     expect(p.dot("tool")?.dataset.tool).toBe("running");
@@ -955,7 +930,7 @@ describe("status label — tool segment hidden while tool panels show", () => {
 
   it("shows a done that arrived while hidden as done when it is shown again within the hold", () => {
     vi.useFakeTimers({ toFake: ["setTimeout", "clearTimeout"] });
-    const p = setup({ capture: true });
+    const p = setup({ screen: true });
     p.statusLabel.showTool("web_search");
     flushFrames();
     p.statusLabel.setToolHidden(true);
@@ -1250,7 +1225,7 @@ describe("status label — icon-only rest and in-place disclosure", () => {
     });
     const clickThrough = createFlagSettings(true);
     const allCommands = fakeAllCommands(true);
-    const p = setup({ screen: true, capture: true, rest, clickThrough, allCommands });
+    const p = setup({ screen: true, rest, clickThrough, allCommands });
     p.voice.set("listening");
     p.statusLabel.showTool("web_search");
     flushFrames();
@@ -1263,7 +1238,6 @@ describe("status label — icon-only rest and in-place disclosure", () => {
     expect(buttons.map((b) => b.dataset.statusBtn)).toEqual([
       "allCommands",
       "screen",
-      "capture",
       "voice",
       "tool",
       "rest",
@@ -1321,7 +1295,7 @@ describe("status label — icon-only rest and in-place disclosure", () => {
       startedAt: Date.now(),
       endsAt: at(8, 0),
     });
-    const p = setup({ screen: true, capture: true, withToggle: true, rest, onEndRest });
+    const p = setup({ screen: true, withToggle: true, rest, onEndRest });
     p.voice.set("listening");
     flushFrames();
 

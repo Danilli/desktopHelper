@@ -5,6 +5,7 @@ import { createHoldGate, formatCountdown, HOLD_MS } from "../dispatcher/hold";
 import type { LenSnapshot } from "../dispatcher/store";
 import { createThoughtQueue } from "../dispatcher/thought-queue";
 import { createLenLayers, type LenLayerActions, type LenLayerGeometry } from "./len-layers";
+import { t } from "../../../ui/i18n";
 
 const status = (over: Partial<LenStatusFrame> = {}): LenStatusFrame => ({
   type: "len.status",
@@ -80,19 +81,21 @@ describe("len layers", () => {
       showRail: true,
       setInterval: () => 0,
       clearInterval: () => {},
+      setTimeout: () => 0,
+      clearTimeout: () => {},
     });
     return { root, layers, actions: full };
   }
   const q = (root: HTMLElement, sel: string) => root.querySelector(sel) as HTMLElement;
 
-  it("rail: seven actions in order, STOP last, no charge or pill anywhere", () => {
+  it("rail: six actions in order (no «Позвать»), STOP last, no charge or pill anywhere", () => {
     const { root, layers } = make();
     layers.render(snap(status()));
     const ids = [...root.querySelectorAll(".len-rail button")].map((b) => (b as HTMLElement).dataset.action);
-    expect(ids).toEqual(["encourage", "pat", "praise", "stop_turn", "call", "rest", "stop"]);
+    expect(ids).toEqual(["encourage", "pat", "praise", "stop_turn", "rest", "stop"]);
     expect(q(root, ".len-rail").getAttribute("hidden")).toBeNull();
     const html = root.innerHTML;
-    expect(html).not.toMatch(/♥|❤|заряд|станцую|dock|len-pill/i);
+    expect(html).not.toMatch(/♥|❤|заряд|станцую|dock|len-pill|Позвать/i);
   });
 
   it("stop_turn is enabled only with an active turn; offline disables the actions but not STOP", () => {
@@ -124,6 +127,95 @@ describe("len layers", () => {
     layers.tick();
     expect(q(root, ".len-sb__count").textContent).toBe("6 с");
     expect(q(root, ".len-sb").dataset.tone).toBe("work");
+  });
+
+  it("status bubble is hidden in idle and peeks «Свободен» for status_peek_ms on a tap (AC-116)", () => {
+    let t = 1000;
+    const { root, layers } = make({}, () => t);
+    layers.render(snap(status({ state: "idle" })));
+    const sb = q(root, ".len-sb");
+    expect(sb.classList.contains("is-visible")).toBe(false);
+
+    layers.peekStatus();
+    expect(sb.classList.contains("is-visible")).toBe(true);
+    expect(q(root, ".len-sb__l1").textContent).toBe("Свободен");
+
+    // A second tap at +2 s restarts the 4000 ms timer.
+    t = 3000;
+    layers.peekStatus();
+    t = 6500;
+    layers.tick();
+    expect(sb.classList.contains("is-visible")).toBe(true);
+    t = 7001;
+    layers.tick();
+    expect(sb.classList.contains("is-visible")).toBe(false);
+  });
+
+  it("falls back to the 4000 ms peek default when status_peek_ms is out of range", () => {
+    let t = 0;
+    const root = document.createElement("div");
+    document.body.append(root);
+    const layers = createLenLayers({
+      root,
+      thoughts: createThoughtQueue(),
+      actions: { onRailAction() {}, onStop() {} },
+      now: () => t,
+      statusPeekMs: () => 99999,
+      setInterval: () => 0,
+      clearInterval: () => {},
+      setTimeout: () => 0,
+      clearTimeout: () => {},
+    });
+    layers.render(snap(status({ state: "idle" })));
+    layers.peekStatus();
+    const sb = q(root, ".len-sb");
+    t = 3900;
+    layers.tick();
+    expect(sb.classList.contains("is-visible")).toBe(true);
+    t = 4001;
+    layers.tick();
+    expect(sb.classList.contains("is-visible")).toBe(false);
+  });
+
+  it("shows the bubble by itself whenever the state is not idle", () => {
+    const { root, layers } = make();
+    layers.render(snap(status({ state: "thinking" })));
+    expect(q(root, ".len-sb").classList.contains("is-visible")).toBe(true);
+    layers.render(snap(status({ state: "idle" })));
+    expect(q(root, ".len-sb").classList.contains("is-visible")).toBe(false);
+    layers.render(snap(status({ state: "offline", offline_reason: "hub", hub: false })));
+    expect(q(root, ".len-sb").classList.contains("is-visible")).toBe(true);
+  });
+
+  it("keeps success for 2 s and error for 3 s after the state returns to idle", () => {
+    let t = 0;
+    const { root, layers } = make({}, () => t);
+    layers.render(snap(status({ state: "success", seq: 2 })));
+    const sb = q(root, ".len-sb");
+    expect(sb.classList.contains("is-visible")).toBe(true);
+    t = 1000;
+    layers.render(snap(status({ state: "idle", seq: 3 })));
+    expect(sb.classList.contains("is-visible")).toBe(true);
+    expect(q(root, ".len-sb__l1").textContent).toBe("Готово ✓");
+    t = 1999;
+    layers.tick();
+    expect(sb.classList.contains("is-visible")).toBe(true);
+    t = 2001;
+    layers.tick();
+    expect(sb.classList.contains("is-visible")).toBe(false);
+
+    t = 10_000;
+    layers.render(snap(status({ state: "error", seq: 4 })));
+    t = 11_500;
+    layers.render(snap(status({ state: "idle", seq: 5 })));
+    expect(sb.classList.contains("is-visible")).toBe(true);
+    expect(q(root, ".len-sb__l1").textContent).toBe("Не получилось");
+    t = 12_999;
+    layers.tick();
+    expect(sb.classList.contains("is-visible")).toBe(true);
+    t = 13_001;
+    layers.tick();
+    expect(sb.classList.contains("is-visible")).toBe(false);
   });
 
   it("the pet window has no L2 card or plank: the modal lives in the overlay window", () => {
@@ -275,7 +367,11 @@ describe("len layers", () => {
   });
 
   describe("MMB actions panel (81 F-04/F-06/F-08)", () => {
-    function panelSetup(opts: { chest?: { x: number; y: number } | null; nowRef?: { t: number } } = {}) {
+    function panelSetup(opts: {
+      chest?: { x: number; y: number } | null;
+      nowRef?: { t: number };
+      patDisabled?: () => boolean;
+    } = {}) {
       const root = document.createElement("div");
       document.body.append(root);
       const t = opts.nowRef ?? { t: 10_000 };
@@ -298,6 +394,7 @@ describe("len layers", () => {
         actions,
         geometry: () => geo,
         now: () => t.t,
+        ...(opts.patDisabled ? { isPatDisabled: opts.patDisabled } : {}),
         onActionsOpenChange: (o) => opened.push(o),
         setInterval: () => 0,
         clearInterval: () => {},
@@ -324,7 +421,7 @@ describe("len layers", () => {
       layers.dispose();
     });
 
-    it("opens at the chest anchor (left 30, top 195 in 476×712) with the 7 tiles and STOP", () => {
+    it("opens at the chest anchor (left 30, top 195 in 476×712) with the 6 tiles in 2×3 order and STOP", () => {
       const { root, layers } = panelSetup();
       layers.render(snap(status()));
       expect(layers.openActions()).toBe(true);
@@ -332,10 +429,24 @@ describe("len layers", () => {
       expect(panel.hidden).toBe(false);
       expect(panel.style.transform).toBe("translate3d(30px, 196px, 0)");
       const ids = [...root.querySelectorAll(".len-actions__tile")].map((b) => (b as HTMLElement).dataset.action);
-      expect(ids).toEqual(["encourage", "pat", "praise", "stop_turn", "call", "rest", "dances"]);
+      expect(ids).toEqual(["encourage", "pat", "praise", "stop_turn", "rest", "dances"]);
+      expect(ids).toHaveLength(6);
+      expect(ids).not.toContain("call");
       expect(q(root, ".len-actions__title").textContent).toBe("ДЕЙСТВИЯ");
       expect(q(root, ".len-actions__stop").dataset.action).toBe("stop");
       expect(root.textContent).toContain("удерживать 1,5 с");
+      layers.dispose();
+    });
+
+    it("disables the «Погладить» tile with a reason while the masculine style is on (AC-142)", () => {
+      const { root, layers } = panelSetup({ patDisabled: () => true });
+      layers.render(snap(status()));
+      layers.openActions();
+      const pat = q(root, '.len-actions [data-action="pat"]') as HTMLButtonElement;
+      expect(pat.disabled).toBe(true);
+      expect(pat.title).toBe(t("masculine.pat_disabled"));
+      expect((q(root, '.len-actions [data-action="encourage"]') as HTMLButtonElement).disabled).toBe(false);
+      // The rail parity button carries the same reason when the opt-in rail is on.
       layers.dispose();
     });
 
@@ -395,7 +506,7 @@ describe("len layers", () => {
       const { root, layers } = panelSetup();
       layers.render(snap(status({ state: "offline", offline_reason: "hub", hub: false, turn_active: true })));
       layers.openActions();
-      for (const id of ["encourage", "pat", "praise", "call", "rest"]) {
+      for (const id of ["encourage", "pat", "praise", "rest"]) {
         const b = q(root, `.len-actions [data-action="${id}"]`) as HTMLButtonElement;
         expect(b.disabled).toBe(true);
         expect(b.title).toBe("Лен недоступен");
@@ -432,7 +543,7 @@ describe("len layers", () => {
       let rect = { left: 20, top: 190, right: 180, bottom: 240, width: 160, height: 50 };
       sbBox.getBoundingClientRect = () =>
         ({ ...rect, x: rect.left, y: rect.top, toJSON: () => ({}) }) as DOMRect;
-      layers.render(snap(status()));
+      layers.render(snap(status({ state: "reading" })));
       layers.openActions();
       const panel = q(root, ".len-actions");
       expect(panel.classList.contains("is-dim")).toBe(true);

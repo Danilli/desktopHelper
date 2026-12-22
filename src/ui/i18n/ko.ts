@@ -233,6 +233,7 @@ const ko: Record<string, string> = {
   "character_menu.resting_until": "{time}까지 쉬는 중",
   "character_menu.step_aside": "자리 비우기",
   "character_menu.step_aside_aria": "자리 비우기, 복귀할 때까지 모든 캐릭터 창 숨기기",
+  "masculine.pat_disabled": "비활성화: 남성 모션 스타일",
   "character_menu.click_through": "마우스 투과",
   "character_menu.click_through_aria": "마우스 투과, 캐릭터 뒤의 창으로 클릭 통과",
   "character_menu.listen": "듣기",

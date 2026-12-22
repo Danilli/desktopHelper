@@ -233,6 +233,7 @@ const en: Record<string, string> = {
   "character_menu.resting_until": "Resting until {time}",
   "character_menu.step_aside": "Step aside",
   "character_menu.step_aside_aria": "Step aside, hides every character window until you resume",
+  "masculine.pat_disabled": "Disabled: masculine motion style",
   "character_menu.click_through": "Click-through",
   "character_menu.click_through_aria": "Click-through, pass mouse clicks through the character",
   "character_menu.listen": "Listen",

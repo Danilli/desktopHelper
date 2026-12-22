@@ -1531,6 +1531,10 @@ const BROKEN_EVERYWHERE = {
     push_min_px: 4,
     push_max_px: 300,
   },
+  len_ux: {
+    status_peek_ms: 500,
+    step_aside_hint_ms: 9000,
+  },
 };
 
 describe("validateAvatar — characterization", () => {
@@ -1635,6 +1639,8 @@ describe("validateAvatar — characterization", () => {
       "attention.listening_nod_min_s must be <= attention.listening_nod_max_s (got: 6 > 5)",
       "window_sugar.push_min_px must be an integer in [8, 64] (got: 4)",
       "window_sugar.push_max_px must be an integer in [32, 200] (got: 300)",
+      "len_ux.status_peek_ms must be an integer in [1000, 10000] (got: 500)",
+      "len_ux.step_aside_hint_ms must be an integer in [0, 5000] (got: 9000)",
     ]);
   });
 
@@ -1880,6 +1886,10 @@ describe("validateAvatar — characterization", () => {
         peek_ms: 1400,
         push_delay_ms: 500,
       },
+      len_ux: {
+        status_peek_ms: 4000,
+        step_aside_hint_ms: 1500,
+      },
       available: [
         {
           id: "avatar_sample_a",
@@ -1922,5 +1932,42 @@ describe("validateAvatar — window_sugar", () => {
 
   it("rejects an unknown key", () => {
     expectIssue(avatarWith({ window_sugar: { lie_chance: 0.25 } }), "window_sugar.lie_chance is an unknown key");
+  });
+});
+
+describe("validateAvatar — len_ux", () => {
+  it("rejects a missing or non-object section, naming the key", () => {
+    expectIssue(avatarWith({ len_ux: "nope" }), 'len_ux must be an object (got: "nope")');
+    expectIssue(without("len_ux"), "len_ux must be an object (got: undefined)");
+  });
+
+  it.each([
+    ["status_peek_ms", 999, "len_ux.status_peek_ms must be an integer in [1000, 10000] (got: 999)"],
+    ["status_peek_ms", 10001, "len_ux.status_peek_ms must be an integer in [1000, 10000] (got: 10001)"],
+    ["status_peek_ms", 4000.5, "len_ux.status_peek_ms must be an integer in [1000, 10000] (got: 4000.5)"],
+    ["step_aside_hint_ms", -1, "len_ux.step_aside_hint_ms must be an integer in [0, 5000] (got: -1)"],
+    ["step_aside_hint_ms", 5001, "len_ux.step_aside_hint_ms must be an integer in [0, 5000] (got: 5001)"],
+    ["step_aside_hint_ms", "1500", 'len_ux.step_aside_hint_ms must be an integer in [0, 5000] (got: "1500")'],
+  ])("rejects %s = %s", (key, value, issue) => {
+    expectIssue(avatarWith({ len_ux: { [key]: value } }), issue);
+  });
+
+  it("accepts the inclusive boundaries", () => {
+    expect(
+      validateAvatar(
+        FILE,
+        avatarWith({ len_ux: { status_peek_ms: 1000, step_aside_hint_ms: 0 } }),
+      ).len_ux,
+    ).toEqual({ status_peek_ms: 1000, step_aside_hint_ms: 0 });
+    expect(
+      validateAvatar(
+        FILE,
+        avatarWith({ len_ux: { status_peek_ms: 10000, step_aside_hint_ms: 5000 } }),
+      ).len_ux,
+    ).toEqual({ status_peek_ms: 10000, step_aside_hint_ms: 5000 });
+  });
+
+  it("rejects an unknown key", () => {
+    expectIssue(avatarWith({ len_ux: { peek_ms: 4000 } }), "len_ux.peek_ms is an unknown key");
   });
 });

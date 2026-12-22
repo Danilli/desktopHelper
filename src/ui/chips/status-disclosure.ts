@@ -3,7 +3,6 @@
 export type StatusSegmentKey =
   | "allCommands"
   | "screen"
-  | "capture"
   | "voice"
   | "tool"
   | "rest"

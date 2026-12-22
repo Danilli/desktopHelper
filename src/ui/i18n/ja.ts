@@ -236,6 +236,7 @@ const ja: Record<string, string> = {
   "character_menu.resting_until": "{time}まで休憩中",
   "character_menu.step_aside": "席を外す",
   "character_menu.step_aside_aria": "席を外す、復帰するまで全てのキャラクターウィンドウを隠す",
+  "masculine.pat_disabled": "無効: 男性向けの動きスタイル",
   "character_menu.click_through": "クリック透過",
   "character_menu.click_through_aria": "クリック透過、マウスクリックを後ろのウィンドウに通す",
   "character_menu.listen": "聞き取り",

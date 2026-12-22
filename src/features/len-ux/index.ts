@@ -36,6 +36,7 @@ export {
   type LenLayersDeps,
   type RailActionId,
 } from "./ui/len-layers";
+export { STATUS_PEEK_DEFAULT_MS } from "./ui/len-layers";
 export {
   createLenModal,
   type LenModal,

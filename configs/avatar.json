@@ -204,6 +204,10 @@
     "avert_yaw_max_deg": 15,
     "avert_pitch_down_deg": 6
   },
+  "len_ux": {
+    "status_peek_ms": 4000,
+    "step_aside_hint_ms": 1500
+  },
   "window_sugar": {
     "enabled": true,
     "push_enabled": true,

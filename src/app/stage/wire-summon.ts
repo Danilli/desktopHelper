@@ -148,14 +148,29 @@ export function wireGlobalShortcuts(deps: {
   /** Len UX emergency STOP: an OS-wide accelerator that works under Click-through and with the window hidden. */
   lenStop?: { accelerator: string; onPress(): void; onRegisterFailed?(accelerator: string): void };
   dancesWindow?: { accelerator: string; onPress(): void; onRegisterFailed?(accelerator: string): void };
+  /** Len UX: brings the character windows back from Step aside; no-op while she is shown. */
+  stepAsideResume?: { accelerator: string; onPress(): void; onRegisterFailed?(accelerator: string): void };
   log: Logger;
-}): { summonHotkey: SummonHotkey; pushToTalk: ShortcutBinding; lenStop: ShortcutBinding; dancesWindow: ShortcutBinding } {
+}): {
+  summonHotkey: SummonHotkey;
+  pushToTalk: ShortcutBinding;
+  lenStop: ShortcutBinding;
+  dancesWindow: ShortcutBinding;
+  stepAsideResume: ShortcutBinding;
+} {
   const summon = createDeferredShortcut(deps.summonAccelerator);
   const pushToTalk = createDeferredShortcut("");
   const lenStop = createDeferredShortcut(deps.lenStop?.accelerator ?? "");
   const dancesWindow = createDeferredShortcut(deps.dancesWindow?.accelerator ?? "");
+  const stepAsideResume = createDeferredShortcut(deps.stepAsideResume?.accelerator ?? "");
   if (deps.bound || !isTauri()) {
-    return { summonHotkey: summon.handle, pushToTalk: pushToTalk.handle, lenStop: lenStop.handle, dancesWindow: dancesWindow.handle };
+    return {
+      summonHotkey: summon.handle,
+      pushToTalk: pushToTalk.handle,
+      lenStop: lenStop.handle,
+      dancesWindow: dancesWindow.handle,
+      stepAsideResume: stepAsideResume.handle,
+    };
   }
   void (async () => {
     const [plugin, { getCurrentWindow }] = await Promise.all([
@@ -199,6 +214,23 @@ export function wireGlobalShortcuts(deps: {
         if (event.state === "Pressed") dance.onPress();
       }, dance.onRegisterFailed));
     }
+    if (deps.stepAsideResume) {
+      const resume = deps.stepAsideResume;
+      stepAsideResume.attach(
+        registry.bind(
+          (event) => {
+            if (event.state === "Pressed") resume.onPress();
+          },
+          resume.onRegisterFailed,
+        ),
+      );
+    }
   })().catch((err) => deps.log.warn("global_shortcut_wire_failed", { error: String(err) }));
-  return { summonHotkey: summon.handle, pushToTalk: pushToTalk.handle, lenStop: lenStop.handle, dancesWindow: dancesWindow.handle };
+  return {
+    summonHotkey: summon.handle,
+    pushToTalk: pushToTalk.handle,
+    lenStop: lenStop.handle,
+    dancesWindow: dancesWindow.handle,
+    stepAsideResume: stepAsideResume.handle,
+  };
 }
