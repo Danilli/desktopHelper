@@ -31,11 +31,6 @@ import { createCharacterName } from "../app/message/character-name";
 import { wirePlateName } from "../app/message/wire-plate-name";
 import { createPetWindowRole } from "../app/pet-windows/pet-window-role";
 import { createWindowStores } from "../app/settings/window-stores";
-import { keepChatOnScreen } from "../io/window/geometry/chat-reveal";
-import {
-  listScreenMonitors,
-  screenWindow,
-} from "../io/window/geometry/tauri-frame-window";
 import { wireAvatarSelection } from "../app/settings/wire-avatar";
 import { createPetConfig, wireConfigReload, wireConfigWatch } from "../app/settings/wire-config";
 import { wirePresetSwitch } from "../app/settings/wire-preset";
@@ -60,12 +55,14 @@ import { createWindowActiveHours, wireFocusEnded } from "../features/active-hour
 import { createPetCharacterMenuRelay, openCharacterMenuWindow } from "../features/character-menu";
 import { createAllCommandsWire } from "../features/local-access";
 import { createMainThreads, wireThreadReactions, wireThreadsChip } from "../features/threads";
-import { appendRecord } from "../io/chat/record/turn-record-log";
 import { configureTrace } from "../io/chat/record/trace";
+import { appendRecord } from "../io/chat/record/turn-record-log";
 import { micSettingsOpener } from "../io/voice/open-mic-settings";
 import { privacySettingsOpener } from "../io/window/capture/open-screen-settings";
 import { resolveScreenCapturer } from "../io/window/capture/tauri-screen";
 import { listenCurrentWindowBlur } from "../io/window/current-window";
+import { keepChatOnScreen } from "../io/window/geometry/chat-reveal";
+import { listScreenMonitors, screenWindow } from "../io/window/geometry/tauri-frame-window";
 import { createDevtoolsWindowOpener } from "../io/window/openers/devtools-window";
 import { createSettingsWindowOpener } from "../io/window/openers/settings-window";
 import { excludeOwnOriginFromCorsFetch } from "../io/window/own-origin-fetch";
@@ -381,6 +378,13 @@ async function bootstrap(): Promise<BootstrapHandle> {
     // GR-P0-1: trace spans follow configs/observability.json (off by default; a disabled trace
     // never creates a file). Configure before the dispatcher is wired so the first turn is traced.
     configureTrace(cfg.observability.trace);
+    // Hot-reload configs/observability.json: the polling store reports the changed sections,
+    // so a flipped `trace.enabled` lands without restarting the app.
+    register(
+      config.subscribe((next, changed) => {
+        if (changed.has("observability")) configureTrace(next.observability.trace);
+      }),
+    );
     // Len user avatar scale (83 §4): apply the saved percentage as soon as the config is loaded
     // (before the VRM's first fit) and follow saves; a live preview from the settings tab wins
     // until it sends null (save/cancel/close).

@@ -97,6 +97,25 @@ describe("backend_caller — trace flow (GR-P0-1)", () => {
     expect(trace.spans[3]!.err_code).toBeNull();
   });
 
+  it("a single-shot completed reply (no deltas) still emits llm.first_token", async () => {
+    const trace = installTrace();
+    script.events = [completedEvent({ speech_text: "only" })];
+    const turn = turnOf(userEnv(), 8);
+
+    expect(await caller.call(turn)).toBe("ok");
+    trace.flush();
+
+    expect(trace.spans.map((s) => s.name)).toEqual([
+      "context.build",
+      "transport.send_turn",
+      "llm.first_token",
+      "llm.done",
+    ]);
+    const firstToken = trace.spans.find((s) => s.name === "llm.first_token");
+    expect(firstToken!.attrs).toEqual({ chars: 4 });
+    expect(typeof firstToken!.t_end).toBe("number");
+  });
+
   it("a cancelled call and a stalled call close llm.done with a finite status (AC-18)", async () => {
     const trace = installTrace();
 

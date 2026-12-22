@@ -110,7 +110,10 @@ describe("trace log buffering", () => {
     const trace = createTraceLog({ invoke, now: () => 5000, random: () => 0.5 }, cfg);
     for (let i = 0; i < 3; i++) trace.record({ ...base, traceId: "t", turnId: "1" });
     expect(invoke).toHaveBeenCalledTimes(1);
-    expect(invoke).toHaveBeenCalledWith("append_trace_records", { lines: expect.any(Array) });
+    expect(invoke).toHaveBeenCalledWith("append_trace_records", {
+      lines: expect.any(Array),
+      keepDays: cfg.keep_days,
+    });
     expect(invoke.mock.calls[0][1].lines).toHaveLength(3);
   });
 

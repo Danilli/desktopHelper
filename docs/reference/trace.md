@@ -85,7 +85,7 @@ A span whose closed endpoint is missing, or whose outcome is a failure, carries 
 | `backend-caller.ts` | `context.build`, `transport.send_turn` (HTTP), `llm.done` with the terminal status. |
 | `context-builder.ts` | `capture.screen` with `attrs.screenshot` |
 | `websocket-call.ts` | `transport.send_turn` (WS), `transport.first_frame`, `llm.first_token` |
-| `stream-attempt.ts` | `llm.first_token` on the HTTP stream |
+| `stream-attempt.ts` | `llm.first_token` on the HTTP stream (first delta/cue, or the `completed` event for a single-shot reply) |
 | `websocket-client.ts` | `ws.reconnect` with `attrs.delay_ms` |
 | `client-tool-run.ts`, `websocket/tool-calls.ts` | `tool_call` with `attrs.tool` |
 | `render-turn.ts` | `render.start`, `render.end` |

@@ -1,5 +1,6 @@
 /** One stream attempt of a turn: consumes the backend stream, feeds the speech pipeline, and judges how it ended. */
 import type { ControlEnvelope, EndpointsConfig, Usage } from "../../contract";
+import { traceSpan } from "../../io/chat/record/trace";
 import type { ChatRequest, StreamChatOptions, streamChat } from "../../io/chat/stream/chat-client";
 import { createSilenceTokenFilter } from "../../io/chat/stream/silence-token";
 import type { Logger } from "../../logger";
@@ -13,7 +14,6 @@ import {
 } from "./idle-watchdog";
 import type { TurnFailure } from "./turn-outcome";
 import type { WebSocketCallDeps } from "./websocket-call";
-import { traceSpan } from "../../io/chat/record/trace";
 
 /** The subset of `createBackendCaller`'s deps that one stream attempt reads. */
 export interface StreamAttemptDeps extends Pick<WebSocketCallDeps, "turnOutput"> {
@@ -156,6 +156,11 @@ export function createStreamAttempt(
           case "completed":
             envelope = ev.envelope;
             deps.turnFeed?.replied(owner);
+            // A single-shot reply (no deltas or cues before `completed`) still has a first output:
+            // use this arrival time so llm.first_token exists on every HTTP turn (GR-P0-1).
+            noteFirstToken(
+              typeof ev.envelope.speech_text === "string" ? ev.envelope.speech_text.length : 0,
+            );
             break;
           case "error":
             streamError = ev.message;

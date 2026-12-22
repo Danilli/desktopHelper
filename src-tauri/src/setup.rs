@@ -1,6 +1,8 @@
 //! Startup work run once the app is built, before the first window event.
 
-use crate::{app_log, os_event_watcher, process_state, turn_log, voice_import, window_frame};
+use crate::{
+    app_log, os_event_watcher, process_state, trace_log, turn_log, voice_import, window_frame,
+};
 use tauri::{App, Manager};
 
 pub fn run(app: &mut App) -> Result<(), Box<dyn std::error::Error>> {
@@ -31,6 +33,7 @@ pub fn run(app: &mut App) -> Result<(), Box<dyn std::error::Error>> {
     #[cfg(desktop)]
     crate::local_access::setup(app, login_path.clone());
     app.manage(turn_log::TurnRecordLog::new(log_dir.clone(), log_offset));
+    app.manage(trace_log::TraceLog::new(log_dir.clone(), log_offset));
     // Warn level so a release log also shows that the WebDriver eval server is open.
     #[cfg(all(feature = "verify", desktop))]
     log::warn!(

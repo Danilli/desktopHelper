@@ -242,7 +242,9 @@ export function createTraceLog(deps: TraceLogDeps, cfg: TraceConfig = TRACE_DEFA
       timer = null;
     }
     try {
-      deps.invoke("append_trace_records", { lines }).catch(invokeFailed);
+      deps
+        .invoke("append_trace_records", { lines, keepDays: config.keep_days })
+        .catch(invokeFailed);
     } catch (err) {
       invokeFailed(err);
     }
