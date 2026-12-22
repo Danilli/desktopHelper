@@ -218,7 +218,7 @@ impl Host {
             &data,
             &ticket.secrets,
             login_path,
-            ticket.log,
+            ticket.log.clone(),
             &self.groups,
         );
         let started = match spawned {
