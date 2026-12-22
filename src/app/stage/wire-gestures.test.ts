@@ -1,4 +1,5 @@
 import { describe, expect, it, vi } from "vitest";
+import { createWindowDropSource } from "../../dispatcher/sources/gesture/window-drop/window-drop-source";
 import { CAMERA_ORBIT_SENSITIVITY } from "../../settings/avatar/camera-settings";
 
 // initDrag is faked so each test can drive the callbacks wireStageGestures hands it and
@@ -54,7 +55,7 @@ describe("createPatGesture", () => {
 });
 
 describe("wireStageGestures", () => {
-  const setup = async () => {
+  const setup = async (over: { noteUserDrag?: () => void; noteUserDragEnd?: () => void } = {}) => {
     const order: string[] = [];
     const registered: Array<() => void> = [];
     const disposer = vi.fn();
@@ -88,8 +89,14 @@ describe("wireStageGestures", () => {
       setDragging: vi.fn((dragging: boolean) => order.push(`setDragging:${dragging}`)),
       cancel: vi.fn(() => order.push("cancel")),
       dropSource: {
-        noteUserDrag: vi.fn(() => order.push("noteUserDrag")),
-        noteUserDragEnd: vi.fn(() => order.push("noteUserDragEnd")),
+        noteUserDrag: vi.fn(() => {
+          order.push("noteUserDrag");
+          over.noteUserDrag?.();
+        }),
+        noteUserDragEnd: vi.fn(() => {
+          order.push("noteUserDragEnd");
+          over.noteUserDragEnd?.();
+        }),
       },
       abortTravel: vi.fn(() => travelAbort),
       keepsGeometry: vi.fn(() => false),
@@ -173,6 +180,62 @@ describe("wireStageGestures", () => {
     );
     // The drag start hands the OS drag the still-unparking travel's abort promise itself.
     expect(result).toBe(s.travelAbort);
+  });
+
+  it("on drag start does not throw while the real drop source arms its auto-sit poll", async () => {
+    // The live drag_start_failed: the poll's native timers were called as methods of a plain
+    // object, which WebView2 rejects with TypeError: Illegal invocation.
+    const armed: number[] = [];
+    const cleared: number[] = [];
+    let nextId = 1;
+    const brandedSetInterval = function (this: unknown, _cb: () => void, ms?: number) {
+      if (this !== undefined && this !== globalThis) throw new TypeError("Illegal invocation");
+      armed.push(ms ?? 0);
+      return nextId++ as unknown as ReturnType<typeof setInterval>;
+    } as typeof setInterval;
+    const brandedClearInterval = function (this: unknown, _id?: unknown) {
+      if (this !== undefined && this !== globalThis) throw new TypeError("Illegal invocation");
+      cleared.push(1);
+    } as typeof clearInterval;
+    const dropSource = createWindowDropSource({
+      bus: { push: vi.fn() } as never,
+      renderer: { isPerched: () => false } as never,
+      invoke: (async () => []) as never,
+      getWindow: (() => ({
+        frame: async () => ({ x: 0, y: 0, width: 200, height: 300 }),
+        moveTo: () => {},
+      })) as never,
+      footprint: async () => null,
+      listen: (async () => () => {}) as never,
+      getPeekConfig: () => ({}) as never,
+      getGestureCues: () => ({}) as never,
+      sitDown: async () => "done",
+      windowBounds: async () => null,
+      listMonitors: async () => [],
+      setGuardPaused: () => {},
+      getAutoSitMs: () => 150,
+      setInterval: brandedSetInterval,
+      clearInterval: brandedClearInterval,
+    });
+    const s = await setup({
+      noteUserDrag: () => dropSource.notePickup(),
+      noteUserDragEnd: () => dropSource.noteDragEnd(),
+    });
+
+    let result: unknown;
+    expect(() => {
+      result = s.dragOpts.onDragStart!();
+    }).not.toThrow();
+    expect(s.order).toEqual(["setDragging:true", "noteUserDrag", "cancel", "suspend"]);
+    expect(s.bus.push).toHaveBeenCalledWith(
+      expect.objectContaining({ source: "os_event_watcher", event_name: "user.drag_start" }),
+    );
+    expect(s.locomotion.abortTravel).toHaveBeenCalledTimes(1);
+    expect(result).toBe(s.travelAbort);
+    expect(armed).toEqual([50]);
+
+    s.dragOpts.onDragEnd!();
+    expect(cleared).toHaveLength(1);
   });
 
   it("on drag end resumes the hit-test and reports the release", async () => {

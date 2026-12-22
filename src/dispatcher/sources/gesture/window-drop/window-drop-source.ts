@@ -312,10 +312,11 @@ export function createWindowDropSource(deps: WindowDropSourceDeps): WindowDropSo
   let unlisten: (() => void) | undefined;
   let heldAtPickup = false;
 
-  const timers = {
-    setInterval: deps.setInterval ?? setInterval,
-    clearInterval: deps.clearInterval ?? clearInterval,
-  };
+  // Kept detached and called bare: WebView2/WebKit throw "Illegal invocation" when a native
+  // timer is called as a method of any other receiver than the window.
+  const setIntervalImpl = deps.setInterval ?? setInterval;
+  const clearIntervalImpl = deps.clearInterval ?? clearInterval;
+  const timers = { setInterval: setIntervalImpl, clearInterval: clearIntervalImpl };
   const now = deps.now ?? (() => Date.now());
   const isDropStayEnabled = deps.isDropStayEnabled ?? (() => false);
   const isFallEnabled = deps.isFallEnabled ?? (() => true);
@@ -520,7 +521,7 @@ export function createWindowDropSource(deps: WindowDropSourceDeps): WindowDropSo
   function stopAutoSit(): void {
     autoSitGen++;
     if (autoSitTimer !== null) {
-      timers.clearInterval(autoSitTimer);
+      clearIntervalImpl(autoSitTimer);
       autoSitTimer = null;
     }
     autoSitCand = null;
@@ -606,7 +607,7 @@ export function createWindowDropSource(deps: WindowDropSourceDeps): WindowDropSo
     stopAutoSit();
     autoSitArmed = null;
     const gen = autoSitGen;
-    autoSitTimer = timers.setInterval(() => {
+    autoSitTimer = setIntervalImpl(() => {
       if (autoSitBusy) return;
       autoSitBusy = true;
       void autoSitTick(gen)

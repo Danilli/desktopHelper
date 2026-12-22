@@ -201,6 +201,37 @@ describe("auto-sit while dragging (105 S16)", () => {
     await poll(1);
     expect(h.renderer.setPerchTarget).toHaveBeenLastCalledWith({ edgeLocalYpx: 40 });
   });
+
+  it("calls its timers detached, as WebView2's brand check requires", () => {
+    // A native timer throws "Illegal invocation" when called as a method of any receiver
+    // other than the window: the drag start's notePickup must not break on the poll.
+    const armed: number[] = [];
+    let nextId = 1;
+    const brandedSetInterval = function (this: unknown, _cb: () => void, ms?: number) {
+      if (this !== undefined && this !== globalThis) {
+        throw new TypeError("Illegal invocation");
+      }
+      armed.push(ms ?? 0);
+      return nextId++ as unknown as ReturnType<typeof setInterval>;
+    } as typeof setInterval;
+    const cleared: number[] = [];
+    const brandedClearInterval = function (this: unknown, _id?: unknown) {
+      if (this !== undefined && this !== globalThis) {
+        throw new TypeError("Illegal invocation");
+      }
+      cleared.push(1);
+    } as typeof clearInterval;
+    const h = harness({
+      getAutoSitMs: () => 150,
+      setInterval: brandedSetInterval,
+      clearInterval: brandedClearInterval,
+    });
+
+    expect(() => h.source.notePickup()).not.toThrow();
+    expect(armed).toEqual([50]);
+    expect(() => h.source.noteDragEnd()).not.toThrow();
+    expect(cleared).toHaveLength(1);
+  });
 });
 
 describe("taskbar as a seat (105 S17)", () => {
