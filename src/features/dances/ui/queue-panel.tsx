@@ -7,10 +7,21 @@ interface Props {
   queue: QueueItem[];
   entries: DanceEntry[];
   selected: string | null;
+  /** AC-131: shuffle is a queue-only setting and lives in this header. */
+  shuffle: boolean;
+  onToggleShuffle(): void;
   onChange(q: QueueItem[]): void;
   onPlay(): void;
 }
-export const QueuePanel: FC<Props> = ({ queue, entries, selected, onChange, onPlay }) => {
+export const QueuePanel: FC<Props> = ({
+  queue,
+  entries,
+  selected,
+  shuffle,
+  onToggleShuffle,
+  onChange,
+  onPlay,
+}) => {
   const [armed, setArmed] = useState(false);
   const total = queue.reduce((n, q) => n + q.plays, 0);
   const name = (id: string) => entries.find((e) => e.id === id)?.name ?? id;
@@ -25,8 +36,19 @@ export const QueuePanel: FC<Props> = ({ queue, entries, selected, onChange, onPl
   };
   return (
     <div className="yui-dances__queue-panel">
-      <div className="yui-dances__listbar">
-        {queue.length} танцев · {total} проигрываний
+      <div className="yui-dances__listbar yui-dances__queue-head">
+        <span>
+          {queue.length} танцев · {total} проигрываний
+        </span>
+        <button
+          type="button"
+          className={`yui-dances__shuffle${shuffle ? " is-active" : ""}`}
+          aria-pressed={shuffle}
+          aria-label="Перемешать"
+          onClick={onToggleShuffle}
+        >
+          🔀 Shuffle: {shuffle ? "вкл" : "выкл"}
+        </button>
       </div>
       {queue.length === 0 ? (
         <div className="yui-dances__zero">

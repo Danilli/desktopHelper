@@ -31,6 +31,8 @@ export interface DanceState {
   scanError: string | null;
   queue: QueueItem[];
   playSource: PlaySource;
+  /** 1-based play index of the current queue item (queue plays, §3.1); library always 1. */
+  itemPlay: number;
 }
 export interface DanceStore {
   get(): DanceState;
@@ -53,6 +55,7 @@ export interface DanceStore {
   setSearch(q: string): void;
   setQueue(q: QueueItem[]): void;
   setPlaySource(v: PlaySource): void;
+  setItemPlay(n: number): void;
 }
 const DEFAULT: DanceState = {
   entries: [],
@@ -74,6 +77,7 @@ const DEFAULT: DanceState = {
   scanError: null,
   queue: [],
   playSource: "library",
+  itemPlay: 1,
 };
 export function createDanceStore(initial: Partial<DanceState> = {}): DanceStore {
   let state = { ...DEFAULT, ...initial };
@@ -96,7 +100,7 @@ export function createDanceStore(initial: Partial<DanceState> = {}): DanceStore 
     },
     setScanning: (v) => set({ scanning: v }),
     select(id) {
-      set({ selected: id, playing: false, status: "stopped", currentTime: 0 });
+      set({ selected: id, playing: false, status: "stopped", currentTime: 0, itemPlay: 1 });
     },
     setPlaying(v) {
       set({ playing: v, status: v ? "playing" : "stopped" });
@@ -136,8 +140,14 @@ export function createDanceStore(initial: Partial<DanceState> = {}): DanceStore 
     },
     setFavoritesOnly: (v) => set({ favoritesOnly: v }),
     setSearch: (q) => set({ searchQuery: q }),
-    setQueue: (q) => set({ queue: q }),
+    // §3.1: an emptied queue flips playback back to the library (no queue_empty_fallback log yet in this build).
+    setQueue: (q) =>
+      set({
+        queue: q,
+        playSource: state.playSource === "queue" && q.length === 0 ? "library" : state.playSource,
+      }),
     setPlaySource: (v) => set({ playSource: v }),
+    setItemPlay: (n) => set({ itemPlay: Math.max(1, Math.floor(n)) }),
   };
 }
 export function filteredEntries(state: DanceState): DanceEntry[] {
@@ -148,6 +158,23 @@ export function filteredEntries(state: DanceState): DanceEntry[] {
       (!q || `${e.name} ${e.stem ?? e.id}`.toLocaleLowerCase().includes(q)),
   );
 }
+/**
+ * Active playback order (§3.1, AC-133): the queue when it is the source and non-empty,
+ * otherwise the visible library list (search + favourites filter).
+ */
+export function activeOrderIds(state: DanceState): string[] {
+  if (state.playSource === "queue" && state.queue.length > 0) {
+    const known = new Set(state.entries.map((e) => e.id));
+    return state.queue.map((q) => q.id).filter((id) => known.has(id));
+  }
+  return filteredEntries(state).map((e) => e.id);
+}
+
+/** Shuffle is a queue-only setting (§9.1 S23): the library order never depends on the flag. */
+export function shuffleApplies(state: DanceState): boolean {
+  return state.shuffle && state.playSource === "queue" && state.queue.length > 0;
+}
+
 export function nextEntry(entries: DanceEntry[], currentId: string | null): DanceEntry | null {
   if (!entries.length) return null;
   const i = entries.findIndex((e) => e.id === currentId);

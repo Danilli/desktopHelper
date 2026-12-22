@@ -1,11 +1,13 @@
 import { describe, expect, it } from "vitest";
 import {
+  activeOrderIds,
   createDanceStore,
   type DanceEntry,
   filteredEntries,
   nextEntry,
   prevEntry,
   randomEntry,
+  shuffleApplies,
 } from "./dance-store";
 
 const e = (id: string): DanceEntry => ({
@@ -117,5 +119,52 @@ describe("randomEntry", () => {
     for (let i = 0; i < 50; i++) {
       expect(randomEntry(entries, "a")?.id).not.toBe("a");
     }
+  });
+});
+
+describe("activeOrderIds / shuffleApplies (AC-131, AC-133)", () => {
+  it("uses the visible library when playSource=library and ignores the shuffle flag", () => {
+    const store = createDanceStore();
+    store.setEntries([e("a"), e("b"), e("c")], null);
+    store.setShuffle(true);
+    store.setSearch("b");
+    expect(shuffleApplies(store.get())).toBe(false);
+    expect(activeOrderIds(store.get())).toEqual(["b"]);
+    store.setSearch("");
+    store.setShuffle(false);
+    expect(activeOrderIds(store.get())).toEqual(["a", "b", "c"]);
+  });
+
+  it("uses the queue order when playSource=queue and drops ids missing from the library", () => {
+    const store = createDanceStore();
+    store.setEntries([e("a"), e("b"), e("c")], null);
+    store.setQueue([
+      { id: "c", plays: 2 },
+      { id: "gone", plays: 1 },
+      { id: "a", plays: 1 },
+    ]);
+    store.setPlaySource("queue");
+    expect(activeOrderIds(store.get())).toEqual(["c", "a"]);
+    expect(shuffleApplies(store.get())).toBe(false);
+    store.setShuffle(true);
+    expect(shuffleApplies(store.get())).toBe(true);
+  });
+
+  it("emptying the queue while it is the source falls back to the library", () => {
+    const store = createDanceStore();
+    store.setPlaySource("queue");
+    store.setQueue([{ id: "a", plays: 1 }]);
+    expect(store.get().playSource).toBe("queue");
+    store.setQueue([]);
+    expect(store.get().playSource).toBe("library");
+    expect(shuffleApplies(store.get())).toBe(false);
+  });
+
+  it("select resets the queue play index to 1", () => {
+    const store = createDanceStore();
+    store.setItemPlay(3);
+    expect(store.get().itemPlay).toBe(3);
+    store.select("a");
+    expect(store.get().itemPlay).toBe(1);
   });
 });

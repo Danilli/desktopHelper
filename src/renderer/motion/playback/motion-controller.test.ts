@@ -1137,4 +1137,10 @@ describe("resolve() — a set clip plays exactly that clip, once", () => {
     const r = mc.resolve({ id: "idle", clip: "/motions/mine.vrma" });
     expect([r!.vrma_path, r!.loop, r!.cycle]).toEqual(["/motions/mine.vrma", false, false]);
   });
+
+  it("honours an explicit loop:true on a clip override (dance with a song, AC-134)", () => {
+    const mc = createMotionController(variantRegistry, { rng: () => 0 });
+    const r = mc.resolve({ id: "idle", clip: "/motions/mine.vrma", loop: true });
+    expect([r!.vrma_path, r!.loop]).toEqual(["/motions/mine.vrma", true]);
+  });
 });
