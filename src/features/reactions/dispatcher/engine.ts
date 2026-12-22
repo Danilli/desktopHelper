@@ -46,7 +46,8 @@ export interface ReactionLogEntry {
     | "reaction_face_only"
     | "reaction_perch_only"
     | "reaction_unmatched"
-    | "reaction_cooldown";
+    | "reaction_cooldown"
+    | "pat_suppressed";
   data: Record<string, unknown>;
 }
 
@@ -55,6 +56,8 @@ export interface ReactionEngineDeps {
   rng?: () => number;
   now?: () => number;
   log?: (entry: ReactionLogEntry) => void;
+  /** Masculine motion style (105 S18 / 106 M-4): while true, a head-pat hold never becomes `pat`. */
+  masculine?: () => boolean;
 }
 
 export interface ReactionEngine {
@@ -228,6 +231,18 @@ export function createReactionEngine(initial: ReactionsConfig, deps: ReactionEng
     dispatch(e, options) {
       const faceOnly = options?.faceOnly === true;
       const perchOnly = !faceOnly && options?.perchOnly === true;
+      // Masculine style turns the head-pat hold off: no pat rule, no charge, no cue; a short tap
+      // (trigger "tap") still takes its normal path (105 AC-142 / 106 M-4/AC-145).
+      const isPat = e.trigger === "pat" || (e.trigger === "action" && e.action === "pat");
+      if (isPat && deps.masculine?.() === true) {
+        log("pat_suppressed", {
+          reason: "masculine",
+          trigger: e.trigger,
+          zone: e.zone ?? null,
+          action: e.action ?? null,
+        });
+        return null;
+      }
       const w = deps.world();
       syncWorld(w);
       if (w.panic) return null; // panic: no reactions, no history, no charge

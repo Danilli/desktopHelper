@@ -528,7 +528,7 @@ describe("validateAvatar — peek", () => {
     expect(out.peek).toEqual({
       side_out_frac: 0.5,
       side_in_frac: 0.23,
-      inset_frac: 0.12,
+      inset_frac: 0.04,
       mirror_side: "left",
     });
   });
@@ -1445,6 +1445,7 @@ const BROKEN_EVERYWHERE = {
     region_cues: { head: "str", chest: { label: 1 }, bar: {} },
   },
   peek: { side_out_frac: 0, side_in_frac: 3, inset_frac: 2, mirror_side: "up" },
+  window_sit: { seat_lift_px: 25 },
   walk: {
     interval_min_ms: 5,
     interval_max_ms: 1,
@@ -1578,6 +1579,7 @@ describe("validateAvatar — characterization", () => {
       "peek.side_in_frac must be a finite number in (0, 2] (got: 3)",
       "peek.inset_frac must be a finite number in [0, 1] (got: 2)",
       'peek.mirror_side must be one of left|right|none (got: "up")',
+      "window_sit.seat_lift_px must be an integer in [0, 24] (got: 25)",
       "walk.floor_tolerance_px must be a finite number >= 0 (got: -1)",
       "walk.interval_min_ms must be <= walk.interval_max_ms (got: 5 > 1)",
       "walk.distance_min_px must be <= walk.distance_max_px (got: 9 > 3)",
@@ -1699,8 +1701,11 @@ describe("validateAvatar — characterization", () => {
       peek: {
         side_out_frac: 0.28,
         side_in_frac: 0.23,
-        inset_frac: 0.12,
+        inset_frac: 0.04,
         mirror_side: "right",
+      },
+      window_sit: {
+        seat_lift_px: 8,
       },
       walk: {
         interval_min_ms: 30000,
@@ -1766,7 +1771,7 @@ describe("validateAvatar — characterization", () => {
           },
           glum: { emotions: ["sad", "sleepy", "embarrassed"], clips: ["stretch", "idle_10"] },
         },
-        edge_entries: { peek_in: { inset: 0.06 }, peek: { inset: 0.12, play_ms: 11500 } },
+        edge_entries: { peek_in: { inset: 0.06 }, peek: { inset: 0.04, play_ms: 11500 } },
         edge_release_ms: 600,
         pickup_hold_ms: 200,
       },
@@ -1883,8 +1888,9 @@ describe("validateAvatar — characterization", () => {
         push_margin_px: 16,
         push_cooldown_ms: 5000,
         input_quiet_ms: 1200,
-        peek_ms: 1400,
+        peek_ms: 1800,
         push_delay_ms: 500,
+        auto_sit_ms: 150,
       },
       len_ux: {
         status_peek_ms: 4000,
@@ -1914,6 +1920,7 @@ describe("validateAvatar — window_sugar", () => {
     ["push_cooldown_ms", 500, "window_sugar.push_cooldown_ms must be an integer in [1000, 600000] (got: 500)"],
     ["input_quiet_ms", 9000, "window_sugar.input_quiet_ms must be an integer in [0, 5000] (got: 9000)"],
     ["peek_ms", 100, "window_sugar.peek_ms must be an integer in [300, 3000] (got: 100)"],
+    ["auto_sit_ms", 40, "window_sugar.auto_sit_ms must be an integer in [50, 500] (got: 40)"],
     ["enabled", "yes", 'window_sugar.enabled must be a boolean (got: "yes")'],
   ])("rejects %s", (key, value, issue) => {
     expectIssue(avatarWith({ window_sugar: { [key]: value } }), issue);
@@ -1969,5 +1976,34 @@ describe("validateAvatar — len_ux", () => {
 
   it("rejects an unknown key", () => {
     expectIssue(avatarWith({ len_ux: { peek_ms: 4000 } }), "len_ux.peek_ms is an unknown key");
+  });
+});
+
+describe("validateAvatar — window_sit", () => {
+  it("keeps seat_lift_px and accepts its bounds", () => {
+    expect(validateAvatar(FILE, avatarWith({})).window_sit).toEqual({ seat_lift_px: 8 });
+    expect(validateAvatar(FILE, avatarWith({ window_sit: { seat_lift_px: 0 } })).window_sit).toEqual({
+      seat_lift_px: 0,
+    });
+    expect(validateAvatar(FILE, avatarWith({ window_sit: { seat_lift_px: 24 } })).window_sit).toEqual({
+      seat_lift_px: 24,
+    });
+  });
+
+  it("rejects a missing or non-object section, naming the key", () => {
+    expectIssue(avatarWith({ window_sit: "nope" }), 'window_sit must be an object (got: "nope")');
+  });
+
+  it.each([
+    [-1, "window_sit.seat_lift_px must be an integer in [0, 24] (got: -1)"],
+    [25, "window_sit.seat_lift_px must be an integer in [0, 24] (got: 25)"],
+    [8.5, "window_sit.seat_lift_px must be an integer in [0, 24] (got: 8.5)"],
+    ["8", 'window_sit.seat_lift_px must be an integer in [0, 24] (got: "8")'],
+  ])("rejects seat_lift_px %s", (seat_lift_px, issue) => {
+    expectIssue(avatarWith({ window_sit: { seat_lift_px } }), issue);
+  });
+
+  it("rejects an unknown key", () => {
+    expectIssue(avatarWith({ window_sit: { extra: 1 } }), "window_sit.extra is an unknown key");
   });
 });

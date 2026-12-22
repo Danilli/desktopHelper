@@ -63,6 +63,7 @@ export function wireLocomotion(deps: {
   peekActive: () => boolean;
   fallSettings: FlagSettingsStore;
   windowSugarSettings: FlagSettingsStore;
+  dropStaySettings?: FlagSettingsStore;
   climbSettings: FlagSettingsStore;
   /** Whether she is free for a staging of her own (CharacterAvailability.isFree). */
   isFree: () => boolean;
@@ -219,6 +220,9 @@ export function wireLocomotion(deps: {
     getGestureCues: () => getConfig().avatar.gesture_cues,
     getWindowSugar: () => getConfig().avatar.window_sugar,
     isWindowSugarEnabled: () => windowSugarSettings.get().enabled,
+    isDropStayEnabled: () => deps.dropStaySettings?.get().enabled ?? true,
+    isFallEnabled: () => fallSettings.get().enabled,
+    getAutoSitMs: () => getConfig().avatar.window_sugar.auto_sit_ms,
     agentNotifySettings,
     state,
     noteAvatarMoved: () => dispatcher.noteAvatarMoved(),

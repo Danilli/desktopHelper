@@ -79,6 +79,8 @@ export interface DispatcherDeps {
     "applyDirective" | "setPerchTarget" | "setPeekTarget" | "playMotion" | "getCurrentMotion"
   >;
   peekConfig: () => PeekConfig;
+  /** Window-sit seat lift in screen px at the current avatar scale (105 S14); absent = 0. */
+  seatLiftPx?: () => number;
   peek?: { enter(): Promise<void>; exit(): Promise<void> };
   backendCaller: BackendCaller;
   /** Guardrails — debounce at arrival, the hourly cap at admission (pure). */
@@ -270,6 +272,7 @@ export function createDispatcher(deps: DispatcherDeps): Dispatcher {
   const tier1 = createTier1Render({
     renderer,
     peekConfig: deps.peekConfig,
+    ...(deps.seatLiftPx ? { seatLiftPx: deps.seatLiftPx } : {}),
     peek: deps.peek,
     log,
   });

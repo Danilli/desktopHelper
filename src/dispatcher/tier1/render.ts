@@ -20,6 +20,8 @@ export interface Tier1RenderDeps {
     "applyDirective" | "setPerchTarget" | "setPeekTarget" | "playMotion" | "getCurrentMotion"
   >;
   peekConfig: () => PeekConfig;
+  /** Window-sit seat lift in screen px at the current avatar scale; absent = 0 (pin on the edge). */
+  seatLiftPx?: () => number;
   peek?: { enter(): Promise<void>; exit(): Promise<void> };
   log: Logger;
 }
@@ -228,7 +230,11 @@ export function createTier1Render(deps: Tier1RenderDeps): Tier1Render {
         return;
       }
       if (isSitDrop(env.event_name) && sitDropEdge !== null) {
-        renderer.setPerchTarget({ edgeLocalYpx: sitDropEdge });
+        // Lift the hip pin off the edge so the contact rests on it instead of sinking in (105 S14).
+        const lift = deps.seatLiftPx?.() ?? 0;
+        renderer.setPerchTarget({
+          edgeLocalYpx: sitDropEdge - Math.round(Number.isFinite(lift) ? lift : 0),
+        });
       }
     } catch (err) {
       log.error("tier1.pin_target_error", { error: String(err) });

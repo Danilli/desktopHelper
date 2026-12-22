@@ -60,6 +60,8 @@ export async function wireStageGestures(deps: {
   register: (teardown: () => void) => void;
   /** Len UX reactions: zones + engine behind taps and pats (replaces the region_* motions). */
   reactions?: TapReactions;
+  /** Masculine motion style: while on, a head-pat hold emits no `proactive.head_pat` cue. */
+  isMasculine?: () => boolean;
 }): Promise<void> {
   const {
     stage,
@@ -81,6 +83,7 @@ export async function wireStageGestures(deps: {
     config: getConfig().avatar.tap,
     getCloseness,
     drainSignals,
+    ...(deps.isMasculine ? { isMasculine: deps.isMasculine } : {}),
     ...(reactions ? { reactions } : {}),
   });
   const dragHold = createDragHoldSource({

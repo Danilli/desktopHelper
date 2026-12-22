@@ -378,6 +378,7 @@ describe("configs/motions.json and its clips", () => {
     const files = clipFiles();
     const discrepancies: string[] = [];
     for (const [id, entry] of Object.entries<any>(m)) {
+      if (id === "masculine") continue; // pools section, not a motion entry (checked below)
       for (const path of clipsOf(entry)) {
         if (path.startsWith("/motions/")) {
           if (!files.has(path.slice("/motions/".length))) {
@@ -400,13 +401,22 @@ describe("configs/motions.json and its clips", () => {
         }
       }
     }
+    // The masculine pools (106 M2/M3) may be empty; any clip they name must exist.
+    for (const field of ["idle_variants", "dance_variants"] as const) {
+      for (const path of m.masculine?.[field] ?? []) {
+        if (!path.startsWith("/motions/") || !files.has(path.slice("/motions/".length))) {
+          discrepancies.push(`masculine.${field}: ${path} has no file under public/motions/`);
+        }
+      }
+    }
     expect(discrepancies).toEqual([]);
   });
 
   it("names every clip file under public/motions/ from one motion", () => {
     const named = new Set(
-      Object.values<any>(m)
-        .flatMap(clipsOf)
+      Object.entries<any>(m)
+        .filter(([id]) => id !== "masculine")
+        .flatMap(([, entry]) => clipsOf(entry))
         .filter((path) => path.startsWith("/motions/")),
     );
     const discrepancies = [...clipFiles()]
@@ -445,6 +455,7 @@ describe("configs/motions.json and its clips", () => {
       listed.add(id);
     }
     for (const id of Object.keys(m)) {
+      if (id === "masculine") continue;
       if (!listed.has(id)) discrepancies.push(`${id} has no row in the catalog table`);
     }
     expect(discrepancies).toEqual([]);

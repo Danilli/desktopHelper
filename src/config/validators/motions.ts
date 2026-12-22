@@ -19,8 +19,36 @@ export function validateMotions(file: string, raw: unknown): MotionRegistry {
   if (!isObject(raw)) throw new ConfigError(file, ["not an object"]);
   const issues: string[] = [];
   const out: MotionRegistry = {};
-  const ids = new Set(Object.keys(raw));
+  const ids = new Set(Object.keys(raw).filter((k) => k !== "masculine"));
+  // `masculine` is a section beside the motion entries: pools attached to idle and dance below.
+  let masculine: { idle_variants?: string[]; dance_variants?: string[] } | undefined;
+  if (raw.masculine !== undefined) {
+    if (!isObject(raw.masculine)) {
+      issues.push(`masculine must be an object (got: ${JSON.stringify(raw.masculine)})`);
+    } else {
+      const m = raw.masculine;
+      for (const key of Object.keys(m)) {
+        if (key !== "idle_variants" && key !== "dance_variants") {
+          issues.push(`masculine.${key} is an unknown key`);
+        }
+      }
+      const pool = (field: "idle_variants" | "dance_variants"): string[] | undefined => {
+        const value = m[field];
+        if (value === undefined) return undefined;
+        if (
+          !Array.isArray(value) ||
+          value.some((v) => typeof v !== "string" || v.length === 0 || !v.endsWith(".vrma"))
+        ) {
+          issues.push(`masculine.${field} must be an array of .vrma paths`);
+          return undefined;
+        }
+        return value as string[];
+      };
+      masculine = { idle_variants: pool("idle_variants"), dance_variants: pool("dance_variants") };
+    }
+  }
   for (const [id, entry] of Object.entries(raw)) {
+    if (id === "masculine") continue;
     if (!isObject(entry)) {
       issues.push(`${id}: entry is not an object`);
       continue;
@@ -272,6 +300,13 @@ export function validateMotions(file: string, raw: unknown): MotionRegistry {
       priority: entry.priority as number,
       interrupt_policy: entry.interrupt_policy as InterruptPolicy,
     } satisfies MotionRegistryEntry;
+  }
+  // Attach the masculine pools to the entries that switch pool under the masculine toggle (106 M2/M3).
+  if (masculine?.idle_variants !== undefined && out.idle) {
+    out.idle = { ...out.idle, masculine_variants: masculine.idle_variants };
+  }
+  if (masculine?.dance_variants !== undefined && out.dance) {
+    out.dance = { ...out.dance, masculine_variants: masculine.dance_variants };
   }
   if (Object.keys(out).length === 0) issues.push("at least one motion must be registered");
   assertValid(file, issues);

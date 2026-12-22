@@ -57,6 +57,62 @@ it("shows the presentation row only on Windows", () => {
   ).toBeNull();
 });
 
+describe("drop-stay and masculine switches (105 S15/S18)", () => {
+  function buildRows() {
+    setLocale("en");
+    const dropStaySettings = createFlagSettings(true);
+    const masculineSettings = createFlagSettings(true);
+    const fallSettings = createFlagSettings(true);
+    const page = renderPage(
+      createMotionPage({
+        windows: false,
+        idleThrottleSettings: createFlagSettings(true),
+        stepAsidePresentationsSettings: createFlagSettings(true),
+        fallSettings,
+        dropStaySettings,
+        masculineSettings,
+        lipsync: createLipsyncSettings({ storage: { load: () => null, save: () => {} } }),
+        playfulReactionsSettings: createFlagSettings(true),
+        excludedAppsSettings: createExcludedAppsSettings(),
+        listOpenApps: async () => [],
+        onPreview: vi.fn(),
+        onPreviewEnd: vi.fn(),
+        log: { debug: vi.fn(), info: vi.fn(), warn: vi.fn(), error: vi.fn() } satisfies Logger,
+      }),
+    );
+    pages.push(page);
+    return { el: page.el, dropStaySettings, masculineSettings, fallSettings };
+  }
+
+  it("renders the drop-stay and masculine rows and disables Falling while drop-stay is on", () => {
+    const { el, dropStaySettings } = buildRows();
+    const falling = within(el).getByRole("switch", { name: "Falling" }) as HTMLButtonElement;
+    expect(falling.disabled).toBe(true);
+    expect(el.textContent).toContain('Works when "Stay where I put you" is off.');
+
+    const dropStay = within(el).getByRole("switch", {
+      name: "Stay where I put you",
+    }) as HTMLButtonElement;
+    expect(dropStay.getAttribute("aria-checked")).toBe("true");
+    expect(within(el).getByRole("switch", { name: "Masculine motion style" })).not.toBeNull();
+
+    act(() => dropStaySettings.setEnabled(false));
+    expect(
+      (within(el).getByRole("switch", { name: "Falling" }) as HTMLButtonElement).disabled,
+    ).toBe(false);
+  });
+
+  it("masculine row toggles its store", () => {
+    const { el, masculineSettings } = buildRows();
+    const masculine = within(el).getByRole("switch", {
+      name: "Masculine motion style",
+    }) as HTMLButtonElement;
+    expect(masculineSettings.get().enabled).toBe(true);
+    fireEvent.click(masculine);
+    expect(masculineSettings.get().enabled).toBe(false);
+  });
+});
+
 it("keeps a keyboard preview running until blur, which ends it and logs the gain", () => {
   const { log, onPreviewEnd, slider } = build();
 

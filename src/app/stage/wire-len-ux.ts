@@ -96,6 +96,8 @@ export function wireLenUx(deps: {
   masculineEnabled?: () => boolean;
   /** She sits or peeks on a window: a reaction then plays its emotion and replica, not its motion. */
   isPerched?: () => boolean;
+  /** Masculine motion style: while on, a head-pat hold is suppressed (106 M-4). */
+  isMasculine?: () => boolean;
   /** Takes her off the window she holds (and lets her fall or step down) before a dance starts. */
   leavePerch?: () => Promise<void>;
 }): LenUxWiring {
@@ -119,8 +121,9 @@ export function wireLenUx(deps: {
   const engine = createReactionEngine(deps.config.get().reactions, {
     world,
     now,
+    ...(deps.isMasculine ? { masculine: deps.isMasculine } : {}),
     log: (e) => {
-      if (e.event === "reaction") deps.log.info("reaction", e.data);
+      if (e.event === "reaction" || e.event === "pat_suppressed") deps.log.info(e.event, e.data);
       else deps.log.debug(e.event, e.data);
     },
   });

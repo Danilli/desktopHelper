@@ -102,6 +102,8 @@ export function wireDispatcher(deps: {
   getEndpoints: () => EndpointsConfig;
   getGuardrails: () => GuardrailsConfig;
   getConfig: () => AppConfig;
+  /** Window-sit seat lift in screen px at the current avatar scale (105 S14). */
+  seatLiftPx?: () => number;
   getSecret: (name: string) => Promise<string | undefined>;
   getFetch: () => Promise<typeof globalThis.fetch | undefined>;
   /** The session readout's usage consumer, shared with the WebSocket transport. */
@@ -319,6 +321,7 @@ export function wireDispatcher(deps: {
       exit: () => peekRef?.exit() ?? Promise.resolve(),
     },
     peekConfig: () => getConfig().avatar.peek,
+    seatLiftPx: deps.seatLiftPx,
     turnLog,
     turnGate: createTurnGate({ enabled: () => oneVoiceSettings.get().enabled }),
     hasOutstandingSpeech: () => voice.turnOutput.hasOutstandingSpeech(),

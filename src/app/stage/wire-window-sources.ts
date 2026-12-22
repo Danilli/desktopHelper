@@ -48,6 +48,12 @@ export function wireWindowSources(deps: {
   /** The window push-back knobs and the user's switch for it. */
   getWindowSugar: () => WindowSugarConfig;
   isWindowSugarEnabled: () => boolean;
+  /** Stay-where-dropped switch (105 S15): ON means a drag release never falls. */
+  isDropStayEnabled?: () => boolean;
+  /** Falling switch, for the drop_settle log mode. */
+  isFallEnabled?: () => boolean;
+  /** Auto-sit hold time over a window's top edge while dragging (105 S16). */
+  getAutoSitMs?: () => number;
   agentNotifySettings: { get(): AgentNotifySettings };
   /** The window's StateSnapshot reader, for the avatar RPC state answer. */
   state: Pick<StateReader, "read">;
@@ -121,7 +127,10 @@ export function wireWindowSources(deps: {
       avatarExecutor?.noteUserDrag();
       windowDropSource?.notePickup();
     },
-    noteUserDragEnd: () => avatarExecutor?.noteUserDragEnd(),
+    noteUserDragEnd: () => {
+      avatarExecutor?.noteUserDragEnd();
+      windowDropSource?.noteDragEnd();
+    },
     getAvatarExecutor: (): AvatarExecutor | null => avatarExecutor,
     adoptSit: (
       windowNumber: number,
@@ -198,6 +207,10 @@ export function wireWindowSources(deps: {
         getPeekConfig,
         playMotion: (signal) => renderer.playMotion(signal),
       },
+      ...(deps.isDropStayEnabled ? { isDropStayEnabled: deps.isDropStayEnabled } : {}),
+      ...(deps.isFallEnabled ? { isFallEnabled: deps.isFallEnabled } : {}),
+      ...(deps.getAutoSitMs ? { getAutoSitMs: deps.getAutoSitMs } : {}),
+      playMotion: (signal) => renderer.playMotion(signal),
     });
     windowResizeSource = (deps.createResizeSource ?? createWindowResizeSource)({
       renderer,

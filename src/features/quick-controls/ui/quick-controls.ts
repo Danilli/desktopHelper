@@ -288,6 +288,8 @@ interface QuickControlsOptions {
   climbSettings?: FlagSettingsStore;
   /** Falling on/off store. If absent, that toggle row won't render. */
   fallSettings?: FlagSettingsStore;
+  dropStaySettings?: FlagSettingsStore;
+  masculineSettings?: FlagSettingsStore;
   windowSugarSettings?: FlagSettingsStore;
   /** Launch entrance on/off store. If absent, that toggle row won't render. */
   entranceSettings?: FlagSettingsStore;
@@ -454,6 +456,8 @@ export function createQuickControls({
   dominantHandSettings,
   climbSettings,
   fallSettings,
+  dropStaySettings,
+  masculineSettings,
   windowSugarSettings,
   entranceSettings,
   agentNotifySettings,
@@ -615,6 +619,8 @@ export function createQuickControls({
     toolPanelsSettings,
     climbSettings,
     fallSettings,
+    dropStaySettings,
+    masculineSettings,
     windowSugarSettings,
     entranceSettings,
     idleThrottleSettings,

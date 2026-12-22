@@ -13,6 +13,7 @@ const KEYS = [
   "input_quiet_ms",
   "peek_ms",
   "push_delay_ms",
+  "auto_sit_ms",
 ] as const;
 
 /** A bound check for an integer key: `[min, max]` inclusive. */
@@ -65,6 +66,7 @@ export function validateWindowSugar(
     (v) => v >= 0 && (sugar.peek_ms === undefined || v <= sugar.peek_ms),
     "an integer in [0, window_sugar.peek_ms]",
   );
+  sugar.auto_sit_ms = ranged("auto_sit_ms", 50, 500);
   requireOrder(
     issues,
     "window_sugar",

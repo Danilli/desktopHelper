@@ -19,7 +19,7 @@ const noopLog: Tier1RenderDeps["log"] = {
   error: vi.fn(),
 };
 
-function harness(opts: { dropsMotion?: boolean } = {}) {
+function harness(opts: { dropsMotion?: boolean; seatLiftPx?: number } = {}) {
   let current: { id: string; vrma_path: string; kind: "oneshot" } | null = null;
   const applyDirective = vi.fn((env: ControlEnvelope): FaceLease | null => {
     if (!opts.dropsMotion && env.motion) {
@@ -41,9 +41,10 @@ function harness(opts: { dropsMotion?: boolean } = {}) {
   const render = createTier1Render({
     renderer,
     peekConfig: () => PEEK_CONFIG,
+    ...(opts.seatLiftPx !== undefined ? { seatLiftPx: () => opts.seatLiftPx as number } : {}),
     log: noopLog,
   });
-  return { render, applyDirective };
+  return { render, applyDirective, renderer };
 }
 
 function env(over: Partial<BusEnvelope> & Pick<BusEnvelope, "event_name">): BusEnvelope {
@@ -100,5 +101,30 @@ describe("createTier1Render — realized reactions", () => {
     const h = harness();
 
     expect(h.render.render(env({ event_name: "user.tap" }))).toEqual({});
+  });
+});
+
+describe("createTier1Render — seat lift", () => {
+  it("sets the perch pin on the edge when no lift is supplied", () => {
+    const h = harness();
+    h.render.render(env({ event_name: "user.window_sit_drop", payload: { edge_local_ypx: 120 } }));
+    expect(h.renderer.setPerchTarget).toHaveBeenCalledWith({ edgeLocalYpx: 120 });
+  });
+
+  it("subtracts the rounded seat lift from the edge", () => {
+    const h = harness({ seatLiftPx: 8 });
+    h.render.render(env({ event_name: "user.window_sit_drop", payload: { edge_local_ypx: 120 } }));
+    expect(h.renderer.setPerchTarget).toHaveBeenCalledWith({ edgeLocalYpx: 112 });
+
+    // 75% avatar scale: 8 × 0.75 = 6 px.
+    const h2 = harness({ seatLiftPx: 6 });
+    h2.render.render(env({ event_name: "avatar.window_sit", payload: { edge_local_ypx: 120 } }));
+    expect(h2.renderer.setPerchTarget).toHaveBeenCalledWith({ edgeLocalYpx: 114 });
+  });
+
+  it("rounds a fractional lift", () => {
+    const h = harness({ seatLiftPx: 7.6 });
+    h.render.render(env({ event_name: "user.window_sit_drop", payload: { edge_local_ypx: 120 } }));
+    expect(h.renderer.setPerchTarget).toHaveBeenCalledWith({ edgeLocalYpx: 112 });
   });
 });

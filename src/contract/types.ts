@@ -107,6 +107,8 @@ export interface MotionRegistryEntry {
   variants?: string[];
   /** Idle only: the pool at a non-neutral closeness, replacing `variants`; each includes `vrma_path`. */
   closeness_variants?: { closer?: string[]; distant?: string[] };
+  /** Masculine-style pool (configs/motions.json → `masculine`), used instead of `variants` when the masculine switch is on. */
+  masculine_variants?: string[];
   /** Id of a registered motion played once when this clip fails to load, before the baseline. */
   fallback?: string;
   /** Selection policy when variants exist. Default "random". */

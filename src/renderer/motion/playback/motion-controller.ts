@@ -10,6 +10,8 @@
  *   createMotionController(registry, opts?) → MotionController
  */
 
+import type { PoseRate } from "../../../config/user-config";
+import { normalizePoseRate } from "../../../config/user-config";
 import type { InterruptPolicy, MotionKind, MotionRegistry, MotionSignal } from "../../../contract";
 import { createLogger } from "../../../logger";
 
@@ -70,6 +72,8 @@ export interface ResolvedMotion {
   mirror: boolean;
   /** A clip override: plays once and never becomes the stable motion or the return target. */
   transient: boolean;
+  /** Settling-frame dwell before a cycle swap, after the pose rate scaling (ms); absent on literals without it. */
+  cycle_dwell_ms?: number;
 }
 
 type MotionDecision =
@@ -89,6 +93,10 @@ interface MotionControllerOptions {
    * result falls through to the entry's own `vrma_path`.
    */
   variantFilter?: (id: string, variants: readonly string[]) => readonly string[];
+  /** Masculine motion style (106 M2/M3): idle/dance pick from the masculine pool when present. */
+  masculine?: boolean;
+  /** Pose change speed per axis (106 M4–M5); default 1.0 each. */
+  poseRate?: PoseRate;
 }
 
 export interface MotionController {
@@ -129,6 +137,12 @@ export interface MotionController {
    * keep their cached resolution, so a held pose still resumes exactly as it was.
    */
   invalidatePool(id: string): void;
+
+  /** Masculine motion style on/off; applies from the next variant pick (the current clip is not restarted). */
+  setMasculine(on: boolean): void;
+
+  /** Pose change speed per axis; applies from the next variant pick and cycle resolve. */
+  setPoseRate(rate: PoseRate): void;
 }
 
 /**
@@ -174,7 +188,33 @@ export function shouldRestartIdle(
 
 const SPEED_MIN = 0.25;
 const SPEED_MAX = 2.5;
+/** Default fade (ms). */
 const DEFAULT_FADE_MS = 500;
+
+/** Motion ids whose pose-change rate and masculine pool apply (106 M6 / R-2). */
+const POSE_RATE_IDS = new Set(["idle", "window_sit"]);
+const MASCULINE_POOL_IDS = new Set(["idle", "dance"]);
+
+/** Random integer in [lo, hi], clamped against an rng() of exactly 1.0 (test stubs). */
+export function randomIntInRange(lo: number, hi: number, rng: () => number): number {
+  return Math.min(hi, lo + Math.floor(rng() * (hi - lo + 1)));
+}
+
+/** `n = max(1, round(raw / rate))` — pose rate 1.0 leaves `raw` unchanged (106 M5). */
+export function scaleCycles(raw: number, rate: number): number {
+  const r = Number.isFinite(rate) && rate > 0 ? rate : 1;
+  return Math.max(1, Math.round(raw / r));
+}
+
+/** Cycles `n` for a pingpong multi-variant motion at `rate` — the pose-rate unit under test (AC-146). */
+export function poseRateCycles(
+  lo: number,
+  hi: number,
+  rate: number,
+  rng: () => number = Math.random,
+): number {
+  return scaleCycles(randomIntInRange(lo, hi, rng), rate);
+}
 
 // ─────────────────────────────────────────────────────────────────────────────
 // Factory
@@ -195,6 +235,10 @@ export function createMotionController(
   const rng = opts?.rng ?? Math.random;
   const warn = opts?.warn ?? ((msg: string) => log.warn(msg));
   const variantFilter = opts?.variantFilter;
+  let masculine = opts?.masculine ?? false;
+  let poseRate = normalizePoseRate(opts?.poseRate);
+  /** Masculine-pool-missing warnings already emitted by this controller (one per field per start). */
+  const warnedMasculineMissing = new Set<string>();
 
   /** Per-id cursor for sequential variant_policy. */
   const seqCursors = new Map<string, number>();
@@ -219,8 +263,22 @@ export function createMotionController(
     const override = signal.clip !== undefined;
     let vrma_path = signal.clip ?? entry.vrma_path;
     let variants: readonly string[] | undefined = override ? undefined : entry.variants;
-    // The filter runs per resolve, so a user selection change lands on the next pick.
-    if (variants && variantFilter) variants = variantFilter(signal.id, variants);
+    let masculinePool = false;
+    // Masculine style: idle and the reaction dance pick from the authored masculine pool; an
+    // empty pool falls back to the normal variants with a single warning per field.
+    if (!override && masculine && MASCULINE_POOL_IDS.has(signal.id)) {
+      const pool = entry.masculine_variants;
+      if (pool && pool.length > 0) {
+        variants = pool;
+        masculinePool = true;
+      } else if (!warnedMasculineMissing.has(signal.id)) {
+        warnedMasculineMissing.add(signal.id);
+        log.warn("masculine_clips_missing", { field: signal.id });
+      }
+    }
+    // The filter runs per resolve, so a user selection change lands on the next pick. The
+    // masculine pool is authored as one set, so the generic idle selection filter leaves it alone.
+    if (variants && variantFilter && !masculinePool) variants = variantFilter(signal.id, variants);
     if (variants && variants.length > 0) {
       const policy = entry.variant_policy ?? "random";
       if (policy === "sequential") {
@@ -257,16 +315,34 @@ export function createMotionController(
     // setLoop(LoopPingPong, 0) downstream (undefined three.js behavior). Load
     // validation already rejects that combo; this is cheap defense in depth.
     const pingpong = !!entry.pingpong && loop;
+    // Pose rate applies to idle and window_sit only; other motions keep their authored timing (106 M6).
+    const rate = POSE_RATE_IDS.has(signal.id)
+      ? signal.id === "idle"
+        ? poseRate.idle
+        : poseRate.sit
+      : 1;
+    const cycleDwellMs = Math.round((entry.cycle_dwell_ms ?? 0) / rate);
     let loop_reps = 0;
+    let cycles = 0;
     if (pingpong) {
       if (variants && variants.length > 1) {
         const [lo, hi] = entry.loop_cycles ?? [1, 1];
-        // Math.min clamp guards rng() === 1.0 (test stubs); load already enforces lo<=hi.
-        const n = Math.min(hi, lo + Math.floor(rng() * (hi - lo + 1))); // int in [lo,hi]
+        const raw = randomIntInRange(lo, hi, rng);
+        const n = scaleCycles(raw, rate);
+        cycles = n;
         loop_reps = 2 * n; // round trips → reps (even)
       } else {
         loop_reps = Infinity; // single-variant → continuous
       }
+    }
+    if (variants && variants.length > 0) {
+      log.debug("motion_variant", {
+        id: signal.id,
+        variant: vrma_path,
+        n: cycles,
+        cycles: loop_reps,
+        dwell: cycleDwellMs,
+      });
     }
 
     return {
@@ -286,6 +362,7 @@ export function createMotionController(
       grounded: !!entry.grounded,
       mirror: signal.mirror === true,
       transient: override,
+      cycle_dwell_ms: cycleDwellMs,
     };
   }
 
@@ -383,6 +460,12 @@ export function createMotionController(
     },
     invalidatePool(id) {
       if (previousStable?.id === id) previousStable = null;
+    },
+    setMasculine(on) {
+      masculine = on;
+    },
+    setPoseRate(rate) {
+      poseRate = normalizePoseRate(rate);
     },
   };
 }
