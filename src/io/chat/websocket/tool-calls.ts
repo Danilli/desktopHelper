@@ -20,6 +20,7 @@ import {
   toolResultText,
 } from "../tools/client-tools";
 import { imageToolResult, textToolResult } from "./tool-results/encode";
+import { traceSpan } from "../record/trace";
 import type { ToolCallFrame, ToolResultFrame } from "./websocket-frames";
 
 export interface WebSocketToolCalls {
@@ -106,6 +107,7 @@ export function createWebSocketToolCalls(deps: WebSocketToolCallsDeps): WebSocke
             reportStatus("running", id);
           }
         : undefined;
+      const wsToolStart = Date.now();
       const result = await deps.execute(
         tool,
         frame.arguments,
@@ -114,7 +116,19 @@ export function createWebSocketToolCalls(deps: WebSocketToolCallsDeps): WebSocke
         frame.turn_id,
         report,
       );
-      reportStatus(toolFailed(tool, result) ? "failed" : "done", statusId);
+      // GR-P0-1: tool_call for the WebSocket path — tool name and outcome only.
+      const wsFailed = toolFailed(tool, result);
+      traceSpan({
+        name: "tool_call",
+        route: "local",
+        turnId: frame.turn_id,
+        tStart: wsToolStart,
+        tEnd: Date.now(),
+        status: signal.aborted && wsFailed ? "cancelled" : wsFailed ? "error" : "ok",
+        errCode: wsFailed ? (signal.aborted ? "aborted" : "tool_failed") : null,
+        attrs: { tool: frame.name },
+      });
+      reportStatus(wsFailed ? "failed" : "done", statusId);
       await answerResult(frame, result);
     } finally {
       held.delete(frame.id);

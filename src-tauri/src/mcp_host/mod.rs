@@ -95,6 +95,7 @@ mod test_support;
 
 use crate::agent_ingress::{SignalsPayload, SIGNALS_INBOX_CHANNEL};
 use crate::process::shell_path::LoginPath;
+use crate::trace_log::TraceLog;
 use host::Host;
 use std::path::Path;
 use std::sync::Arc;
@@ -104,7 +105,13 @@ use time::UtcOffset;
 const SNAPSHOT_EVENT: &str = "plugin-host-snapshot";
 
 /// Manages the host and starts every enabled plugin whose consent holds.
-pub fn setup(app: &App, log_dir: &Path, offset: UtcOffset, login_path: Arc<LoginPath>) {
+pub fn setup(
+    app: &App,
+    log_dir: &Path,
+    offset: UtcOffset,
+    login_path: Arc<LoginPath>,
+    trace: Arc<TraceLog>,
+) {
     let app_data = app.path().app_data_dir().map_err(|e| e.to_string());
     if let Err(e) = &app_data {
         log::error!("mcp_host_app_data_dir_unavailable error={e}");
@@ -133,6 +140,7 @@ pub fn setup(app: &App, log_dir: &Path, offset: UtcOffset, login_path: Arc<Login
             }
         },
         login_path,
+        trace,
     );
     app.manage(host.clone());
     tauri::async_runtime::spawn(async move { host.start_enabled().await });

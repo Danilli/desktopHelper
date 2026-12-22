@@ -7,6 +7,7 @@
 import type { ExpressArgs } from "../../../contract";
 import { type ClientToolRegistry, type ClientToolResult, toolFailed } from "../tools/client-tools";
 import { executeClientTool } from "../tools/execute";
+import { traceSpan } from "../record/trace";
 import type { ChatStreamEvent } from "./chat-client";
 import { isExpressTool, parseToolArgs } from "./stream-helpers";
 
@@ -83,6 +84,7 @@ export async function* runClientCall(
     reports.push(id);
     wake();
   };
+  const toolStart = Date.now();
   const running = executeClientTool(
     tool,
     parsed.args,
@@ -105,6 +107,18 @@ export async function* runClientCall(
     });
   }
   const result = await running;
+  // GR-P0-1: tool_call — tool name and outcome only (never arguments or result text).
+  const failed = toolFailed(tool, result);
+  traceSpan({
+    name: "tool_call",
+    route: "local",
+    ...(turnId !== undefined ? { turnId } : {}),
+    tStart: toolStart,
+    tEnd: Date.now(),
+    status: signal?.aborted && failed ? "cancelled" : failed ? "error" : "ok",
+    errCode: failed ? (signal?.aborted ? "aborted" : "tool_failed") : null,
+    attrs: { tool: name },
+  });
   if (!express_call)
     yield {
       type: "tool_status",

@@ -6,6 +6,7 @@
 import type { ConfigReader } from "./load";
 import type { AvatarConfig } from "./validators/avatar/types";
 import type { GuardrailsConfig } from "./validators/guardrails";
+import { TRACE_DEFAULTS } from "./validators/observability";
 import { validatePersona } from "./validators/persona/persona";
 import type { PersonaConfig } from "./validators/persona/types";
 
@@ -384,6 +385,7 @@ export function goodFixture(): Record<string, unknown> {
     },
     "persona.json": personaFileFixture(),
     "reactions.json": reactionsFixture(),
+    "observability.json": { trace: { ...TRACE_DEFAULTS } },
   };
 }
 

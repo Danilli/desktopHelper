@@ -13,20 +13,40 @@ pub struct DateRotatingFile {
     base: String,
     ext: &'static str,
     offset: UtcOffset,
+    /// Files strictly older than `rotation_date - retention` are pruned on rotation.
+    retention: Duration,
     current_date: Option<Date>,
     inner: Option<File>,
 }
 
 impl DateRotatingFile {
+    /// The default sink: `RETENTION` days of files kept.
     pub fn new(dir: PathBuf, base: String, ext: &'static str, offset: UtcOffset) -> Self {
+        Self::with_retention(dir, base, ext, offset, RETENTION)
+    }
+
+    /// A sink with its own retention window (GR-P0-1: trace keeps `keep_days`, default 7).
+    pub fn with_retention(
+        dir: PathBuf,
+        base: String,
+        ext: &'static str,
+        offset: UtcOffset,
+        retention: Duration,
+    ) -> Self {
         Self {
             dir,
             base,
             ext,
             offset,
+            retention,
             current_date: None,
             inner: None,
         }
+    }
+
+    /// Changes the retention window; the next rotation sweep applies it.
+    pub fn set_retention(&mut self, retention: Duration) {
+        self.retention = retention;
     }
 
     fn dated_path(dir: &Path, base: &str, ext: &str, date: Date) -> PathBuf {
@@ -47,7 +67,7 @@ impl DateRotatingFile {
             let path = Self::dated_path(&self.dir, &self.base, self.ext, date);
             self.inner = Some(OpenOptions::new().create(true).append(true).open(path)?);
             self.current_date = Some(date);
-            prune_older_than(&self.dir, &self.base, self.ext, date - RETENTION);
+            prune_older_than(&self.dir, &self.base, self.ext, date - self.retention);
         }
         self.inner.as_mut().unwrap().write_all(buf)
     }

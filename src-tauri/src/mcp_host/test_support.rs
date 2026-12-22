@@ -105,6 +105,10 @@ pub fn host_sinks(app_data: &Path, catalog: catalog::Config) -> (Arc<Host>, Emit
         move |s| snapshots.lock().unwrap().push(s.clone()),
         move |p| payloads.lock().unwrap().push(p),
         Arc::new(LoginPath::none()),
+        Arc::new(crate::trace_log::TraceLog::new(
+            app_data.join("logs"),
+            UtcOffset::UTC,
+        )),
     );
     (host, emitted, signals)
 }
@@ -122,6 +126,10 @@ pub fn host_with_login_source(
         |_| {},
         |_| {},
         Arc::new(LoginPath::start(read)),
+        Arc::new(crate::trace_log::TraceLog::new(
+            app_data.join("logs"),
+            UtcOffset::UTC,
+        )),
     )
 }
 

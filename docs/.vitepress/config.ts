@@ -95,6 +95,7 @@ const DIAGNOSTICS: DocGroup = {
   text: 'Diagnostics',
   items: [
     { text: 'Logging', link: '/reference/logging' },
+    { text: 'Trace', link: '/reference/trace' },
     { text: 'Witness Log', link: '/reference/witness-log' },
   ],
 }

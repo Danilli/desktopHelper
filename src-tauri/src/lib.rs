@@ -19,6 +19,9 @@ mod log_rotation;
 // Turn-record JSONL append command — speak-rate/suppression analysis source.
 mod turn_log;
 
+// Trace-span JSONL append commands — per-turn timeline source (GR-P0-1).
+mod trace_log;
+
 // Process facts the webview reads (process start time).
 mod process_state;
 

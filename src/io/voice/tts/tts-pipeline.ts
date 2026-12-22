@@ -7,6 +7,7 @@ import type { ExpressArgs, PlaybackOutcome, SentencePlayback } from "../../../co
 import { createLogger, type Logger } from "../../../logger";
 import type { TtsSynthCallOptions } from "../tts-providers/tts-provider-adapter";
 import { type AudioSink, createWebAudioSink } from "./audio-player";
+import { traceSpan } from "../../chat/record/trace";
 import type { TtsSynth } from "./tts-synth";
 import type { VoiceGate } from "./voice-gate";
 
@@ -119,6 +120,8 @@ export function createTtsPipeline(options: TtsPipelineOptions): TtsPipeline {
   let submitted = 0;
   let nextToPlay = 0;
   let pumping = false;
+  // GR-P0-1: tts.first_audio fires once per pipeline (the turn's first sounding clip).
+  let firstAudioNoted = false;
   let held = false;
   // A hold parks the pump at the next sentence boundary, so the rest of her speech waits.
   let holdFlag = false;
@@ -259,6 +262,18 @@ export function createTtsPipeline(options: TtsPipelineOptions): TtsPipeline {
             // A disposed pipeline's clip no longer belongs to the line on screen.
             if (disposed) return;
             if (entry) entry.started = true;
+            // GR-P0-1: tts.first_audio — the first clip of this turn actually started sounding.
+            if (!firstAudioNoted) {
+              firstAudioNoted = true;
+              const at = Date.now();
+              traceSpan({
+                name: "tts.first_audio",
+                route: "render",
+                tStart: at,
+                tEnd: at,
+                status: "ok",
+              });
+            }
             options.onSentencePlayback?.({ sentence: idx, type: "start", durationMs });
           });
           log.debug("playback", { index: idx, state: "end", peak_mouth: peak });

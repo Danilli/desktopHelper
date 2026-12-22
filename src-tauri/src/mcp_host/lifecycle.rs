@@ -6,6 +6,8 @@ use super::launch;
 use super::manifest::ServerSpec;
 use super::server::{self, PluginLog, Server, Stopper};
 use super::snapshot::{ServerEntry, Status};
+use crate::os_event_watcher::epoch_ms;
+use crate::trace_log::{TraceLog, TraceSpan};
 use std::collections::BTreeMap;
 use std::ffi::{OsStr, OsString};
 use std::path::{Path, PathBuf};
@@ -193,6 +195,7 @@ impl Host {
         {
             return;
         }
+        let started_at = epoch_ms();
         let host = Arc::downgrade(self);
         let (plugin_id, server_id, epoch) = (
             ticket.plugin_id.clone(),
@@ -226,7 +229,18 @@ impl Host {
                 {
                     Some(ls) => ls.starting = Some(spawned.stopper()),
                     // Stopped while spawning.
-                    None => return spawned.stop(),
+                    None => {
+                        spawned.stop();
+                        record_start_span(
+                            &self.trace,
+                            &ticket,
+                            started_at,
+                            epoch_ms(),
+                            "cancelled",
+                            Some("stopped"),
+                        );
+                        return;
+                    }
                 }
                 server::connect(spawned, STARTUP_DEADLINE, client, move |reason| {
                     if let Some(host) = host.upgrade() {
@@ -237,6 +251,17 @@ impl Host {
             }
             Err(failure) => Err(failure),
         };
+        match &started {
+            Ok(_) => record_start_span(&self.trace, &ticket, started_at, epoch_ms(), "ok", None),
+            Err(failure) => record_start_span(
+                &self.trace,
+                &ticket,
+                started_at,
+                epoch_ms(),
+                "error",
+                Some(failure.phase.as_str()),
+            ),
+        }
         let stale = {
             let mut inner = self.lock();
             match inner.server_mut(&ticket.plugin_id, &ticket.server_id, epoch) {
@@ -295,6 +320,25 @@ impl Host {
         drop(ls.running.take());
         self.publish(&mut inner);
     }
+}
+
+/// Emits the `mcp.start` span (GR-P0-1 R4): plugin name and the failing phase word only;
+/// the launcher command and failure text stay out of the record. No turn is open at start,
+/// so `trace_id` is `-`.
+fn record_start_span(
+    trace: &TraceLog,
+    ticket: &Ticket,
+    t_start: i64,
+    t_end: i64,
+    status: &'static str,
+    err_code: Option<&'static str>,
+) {
+    let mut span = TraceSpan::new("mcp.start", "mcp", status, t_start, t_end)
+        .with_attr("plugin", ticket.plugin_id.clone());
+    if let Some(code) = err_code {
+        span = span.with_err_code(code);
+    }
+    trace.record_span(span);
 }
 
 #[cfg(all(test, unix))]

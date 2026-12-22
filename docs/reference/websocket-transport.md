@@ -899,6 +899,8 @@ A frame over the size limit is never sent and is dropped unread on arrival. Eith
 
 The app log carries `ws_open`, `ws_ready`, `ws_close` with the close code, and `ws_reconnect` with the delay.
 
+When the trace is enabled, a turn's spans carry the turn's `trace_id`, and an RDP step is tagged through the `rdpqa` `--trace-id` flag or `RDPQA_TRACE_ID`. See [Trace](trace.md).
+
 ## Len UX frames
 
 Declared by `"len"` in `hello.accepts`. They are additive: no base frame changes, and a client without `len` sees none of them. The gateway sends a snapshot (`len.status` then `len.pending`) right after `ready`, again on every reconnect, and then on every change and at least every 5 s.

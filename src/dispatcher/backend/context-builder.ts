@@ -20,6 +20,7 @@ import { targetLabel } from "../../settings/relations/relation-targets";
 import { ADDRESSED_EVENT, focusPayloadOf, mentionOf } from "../core/classify";
 import type { BusEnvelope } from "../core/event-bus";
 import { resolveTriggerFamily, type Tier2TriggerFamily } from "../core/trigger-family";
+import { traceSpan } from "../../io/chat/record/trace";
 import { localIso, resolveTimezone } from "./state-snapshot";
 
 export interface ContextProviders {
@@ -494,10 +495,31 @@ export async function buildContext(
   };
 
   if (providers.getScreenshot) {
+    // GR-P0-1 (AC-14): exactly one capture.screen span per turn that attempted a screenshot;
+    // attrs.screenshot carries the outcome (attached / omitted:<reason>), never the image.
+    const shotStart = Date.now();
     try {
       const screenshot = await providers.getScreenshot();
       if (screenshot) ctx.screenshot = screenshot;
+      traceSpan({
+        name: "capture.screen",
+        route: "local",
+        tStart: shotStart,
+        tEnd: Date.now(),
+        status: screenshot ? "ok" : "skipped",
+        errCode: screenshot ? null : "capture_error",
+        attrs: { screenshot: screenshot ? "attached" : "omitted:capture_error" },
+      });
     } catch (error) {
+      traceSpan({
+        name: "capture.screen",
+        route: "local",
+        tStart: shotStart,
+        tEnd: Date.now(),
+        status: "error",
+        errCode: "capture_error",
+        attrs: { screenshot: "omitted:capture_error" },
+      });
       providers.onScreenshotError?.(error);
     }
   }

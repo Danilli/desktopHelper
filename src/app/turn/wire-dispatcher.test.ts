@@ -383,6 +383,7 @@ describe("wireDispatcher", () => {
     const turn: Turn = {
       id: 7,
       trigger: { source: "user_input_source", event_name: "user.text_submitted", ts: 0 },
+      traceId: "0123456789abcdef",
     };
 
     expect(s.dispatcherDeps.onTurnAdmitted).toBe(s.quotedTurn.admitted);

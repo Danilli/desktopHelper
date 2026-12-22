@@ -77,6 +77,9 @@ pub fn handler() -> impl Fn(Invoke) -> bool + Send + Sync + 'static {
         crate::turn_log::append_turn_record,
         #[cfg(desktop)]
         crate::turn_log::read_candidate_records,
+        crate::trace_log::append_trace_record,
+        crate::trace_log::append_trace_records,
+        crate::trace_log::set_trace_enabled,
         crate::window_frame::set_frame_logical,
         crate::window_frame::window_frame_logical,
         crate::window_create::create_app_window,

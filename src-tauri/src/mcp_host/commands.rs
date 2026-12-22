@@ -106,10 +106,18 @@ pub async fn plugin_host_call(
     call_id: String,
     name: String,
     arguments: Value,
+    trace_id: Option<String>,
 ) -> Result<Value, String> {
     let preset_id = presets.resolve(window.label())?;
-    host.call(window.label(), &call_id, &name, arguments, &preset_id)
-        .await
+    host.call_traced(
+        window.label(),
+        &call_id,
+        &name,
+        arguments,
+        &preset_id,
+        trace_id.as_deref(),
+    )
+    .await
 }
 
 #[tauri::command]

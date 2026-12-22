@@ -7,6 +7,7 @@ import { validateEndpoints } from "./validators/endpoints";
 import { validateGuardrails } from "./validators/guardrails";
 import { validateHotkeys } from "./validators/hotkeys";
 import { validateMotions } from "./validators/motions";
+import { validateObservability } from "./validators/observability";
 import { validatePersona } from "./validators/persona/persona";
 import { validateScreen } from "./validators/screen";
 
@@ -20,6 +21,7 @@ const SHIPPED: Array<[string, (file: string, raw: unknown) => unknown]> = [
   ["configs/hotkeys.json", validateHotkeys],
   ["configs/motions.json", validateMotions],
   ["configs/persona.json", validatePersona],
+  ["configs/observability.json", validateObservability],
 ];
 
 it.each(SHIPPED)("passes the shipped %s through its validator", (file, validate) => {

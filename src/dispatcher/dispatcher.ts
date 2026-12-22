@@ -30,6 +30,7 @@
 import type { PeekConfig } from "../config/validators/avatar/types";
 import type { BodyState, Posture, SignalGroup } from "../contract";
 import type { CandidateOutcome, CandidateReason } from "../io/chat/record/turn-record-log";
+import { setCurrentTurnTrace, traceSpan } from "../io/chat/record/trace";
 import type { Logger, LogLevel } from "../logger";
 import { createLogger } from "../logger";
 import type { Renderer } from "../renderer";
@@ -438,6 +439,17 @@ export function createDispatcher(deps: DispatcherDeps): Dispatcher {
     log.debug("backend_call", { trigger: env.event_name, seq_id: env.seq_id, started_at });
     closeTurn();
     const turn = deps.turnLog.begin(env);
+    // GR-P0-1: the turn's timeline starts here; every later span carries turn.traceId.
+    setCurrentTurnTrace({ traceId: turn.traceId, turnId: String(turn.id) });
+    traceSpan({
+      name: "turn.arrive",
+      route: "local",
+      traceId: turn.traceId,
+      turnId: String(turn.id),
+      tStart: started_at,
+      tEnd: Date.now(),
+      status: "ok",
+    });
     openTurn = {
       id: turn.id,
       trigger: env.event_name,

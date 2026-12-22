@@ -122,7 +122,7 @@ export const SIGNAL_ENVELOPE: SignalEnvelope = {
 
 /** Wraps a trigger in a Turn for BackendCaller.call — id defaults to 1 (irrelevant to most tests). */
 export function turnOf(trigger: BusEnvelope, id = 1): Turn {
-  return { id, trigger };
+  return { id, trigger, traceId: "0123456789abcdef" };
 }
 
 /**

@@ -1,5 +1,6 @@
 /** One stream attempt of a turn: consumes the backend stream, feeds the speech pipeline, and judges how it ended. */
 import type { ControlEnvelope, EndpointsConfig, Usage } from "../../contract";
+import { traceSpan } from "../../io/chat/record/trace";
 import type { ChatRequest, StreamChatOptions, streamChat } from "../../io/chat/stream/chat-client";
 import { createSilenceTokenFilter } from "../../io/chat/stream/silence-token";
 import type { Logger } from "../../logger";
@@ -76,6 +77,23 @@ export function createStreamAttempt(
     const silenceFilter = createSilenceTokenFilter();
     // The previous attempt's cycle and running tool die before this one streams.
     deps.turnFeed?.ended(owner);
+    // GR-P0-1: llm.first_token — the first real output of this attempt (speech or a cue).
+    const attemptStart = Date.now();
+    let firstTokenSent = false;
+    const noteFirstToken = (chars: number): void => {
+      if (firstTokenSent) return;
+      firstTokenSent = true;
+      traceSpan({
+        name: "llm.first_token",
+        route: "llm",
+        traceId: turn.traceId,
+        turnId: String(turn.id),
+        tStart: attemptStart,
+        tEnd: Date.now(),
+        status: "ok",
+        attrs: { chars },
+      });
+    };
     let streamError: string | undefined;
     // HTTP status carried by stream error event (openai SDK APIError.status) — distinguish
     // 401/403 as http_4xx_drop (auth-ish) instead of network_drop.
@@ -104,6 +122,7 @@ export function createStreamAttempt(
                 turn_id: String(turn.id),
                 event_name: turn.trigger.event_name,
               });
+              noteFirstToken(speech.length);
               streamedAny = true;
             }
             break;
@@ -114,6 +133,7 @@ export function createStreamAttempt(
             // Pass the entire cue as-is — TTS pipeline applies audio-timed at sentence playback.
             deps.turnOutput?.cue(ev.args);
             deps.turnOutput?.activity(turn.id);
+            noteFirstToken(0);
             cueStreamed = true;
             break;
           case "usage":
@@ -136,6 +156,11 @@ export function createStreamAttempt(
           case "completed":
             envelope = ev.envelope;
             deps.turnFeed?.replied(owner);
+            // A single-shot reply (no deltas or cues before `completed`) still has a first output:
+            // use this arrival time so llm.first_token exists on every HTTP turn (GR-P0-1).
+            noteFirstToken(
+              typeof ev.envelope.speech_text === "string" ? ev.envelope.speech_text.length : 0,
+            );
             break;
           case "error":
             streamError = ev.message;

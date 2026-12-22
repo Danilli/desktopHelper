@@ -6,6 +6,7 @@
  */
 
 import { describe, expect, it, vi } from "vitest";
+import { setCurrentTurnTrace } from "../chat/record/trace";
 import { createMcpHost, type PluginHostSnapshot } from "./mcp-host";
 
 const mocks = vi.hoisted(() => ({ invoke: vi.fn(), listen: vi.fn() }));
@@ -140,6 +141,24 @@ describe("createMcpHost", () => {
       callId: "c1",
       name: "echo_args",
       arguments: { n: 1 },
+    });
+  });
+
+  it("passes the open turn's trace id so the mcp.call span joins the turn", async () => {
+    mockHost(1);
+    const host = createMcpHost();
+    setCurrentTurnTrace({ traceId: "9c1f0a7b32e4d518", turnId: "7" });
+    try {
+      await host.call("c1", "echo_args", { n: 1 });
+    } finally {
+      setCurrentTurnTrace(null);
+    }
+
+    expect(mocks.invoke).toHaveBeenCalledWith("plugin_host_call", {
+      callId: "c1",
+      name: "echo_args",
+      arguments: { n: 1 },
+      traceId: "9c1f0a7b32e4d518",
     });
   });
 

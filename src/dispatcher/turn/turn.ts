@@ -6,10 +6,13 @@
  */
 
 import type { BusEnvelope } from "../core/event-bus";
+import { newTraceId } from "../../io/chat/record/trace";
 
 export interface Turn {
   readonly id: number;
   readonly trigger: BusEnvelope;
+  /** Trace id of this turn (16 hex, GR-P0-1): the same id on every span the turn emits. */
+  readonly traceId: string;
 }
 
 export interface TurnLog {
@@ -60,7 +63,7 @@ export function createTurnLog(): TurnLog {
   return {
     begin(trigger) {
       const wasOver = isOver();
-      const turn: Turn = { id: nextId++, trigger };
+      const turn: Turn = { id: nextId++, trigger, traceId: newTraceId() };
       current = turn;
       settled = false;
       audioOwed = false;
