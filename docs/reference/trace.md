@@ -16,10 +16,10 @@ The log holds ids, durations, statuses and whitelisted scalar attributes only. I
 |---|---|---|
 | `trace.enabled` | `false` | Master switch. Off means no trace file and no trace work. |
 | `trace.sample_rate` | `1.0` | Share of `ok` spans kept, from 0 to 1. Other statuses are always kept. |
-| `trace.keep_days` | `7` | Days of `trace_YYYY-MM-DD.jsonl` files kept by the log's retention sweep. |
-| `trace.max_record_bytes` | `2048` | Hard cap of one line. Above it the `attrs` are dropped and `truncated: true` is set. |
-| `trace.flush_ms` | `500` | The TypeScript buffer flushes after this long, even below `flush_records`. |
-| `trace.flush_records` | `50` | The TypeScript buffer flushes at once when it holds this many lines. |
+| `trace.keep_days` | `7` | Days of `trace_YYYY-MM-DD.jsonl` files kept by the log's retention sweep (integer ≥ 1). |
+| `trace.max_record_bytes` | `2048` | Hard cap of one line (integer ≥ 128). Above it the `attrs` are dropped and `truncated: true` is set. |
+| `trace.flush_ms` | `500` | The TypeScript buffer flushes after this long, even below `flush_records` (integer ≥ 0). |
+| `trace.flush_records` | `50` | The TypeScript buffer flushes at once when it holds this many lines (integer ≥ 1). |
 
 ## Location and rotation
 

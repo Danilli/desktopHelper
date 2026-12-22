@@ -62,11 +62,19 @@ export function validateObservability(file: string, raw: unknown): Observability
     trace.enabled = traceRaw.enabled;
   }
 
-  // integral non-negative numbers: keep_days, max_record_bytes, flush_ms, flush_records
+  // integral numbers with per-key minimums: a zero max_record_bytes would never fit a span line,
+  // and zero flush_records / keep_days disable buffering or retention (review M-minor).
+  const TRACE_MIN = {
+    keep_days: 1,
+    max_record_bytes: 128,
+    flush_ms: 0,
+    flush_records: 1,
+  } as const;
   for (const key of ["keep_days", "max_record_bytes", "flush_ms", "flush_records"] as const) {
     const v = traceRaw[key];
-    if (typeof v !== "number" || !Number.isFinite(v) || v < 0 || !Number.isInteger(v)) {
-      issues.push(`trace.${key} must be a non-negative integer (got: ${JSON.stringify(v)})`);
+    const min = TRACE_MIN[key];
+    if (typeof v !== "number" || !Number.isFinite(v) || v < min || !Number.isInteger(v)) {
+      issues.push(`trace.${key} must be an integer >= ${min} (got: ${JSON.stringify(v)})`);
       continue;
     }
     trace[key] = v;

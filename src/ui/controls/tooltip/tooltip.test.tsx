@@ -54,6 +54,25 @@ describe("Tip", () => {
     expect(shownTip()).toBe("Rename");
   });
 
+  it("a Tip delayMs overrides the 150 ms hover delay", () => {
+    render(
+      <TooltipHost>
+        <Tip text="Slow" delayMs={300}>
+          <button type="button" data-k="slow">
+            s
+          </button>
+        </Tip>
+      </TooltipHost>,
+      { container: document.body.appendChild(document.createElement("div")) },
+    );
+    const slow = document.querySelector<HTMLElement>('[data-k="slow"]')!;
+    hoverTip(slow);
+    tick(299);
+    expect(shownTip()).toBeUndefined();
+    tick(1);
+    expect(shownTip()).toBe("Slow");
+  });
+
   it("keyboard focus after Tab opens at once", () => {
     const { a } = mount();
     keyboardFocus(a);

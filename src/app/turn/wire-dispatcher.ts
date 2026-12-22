@@ -2,6 +2,7 @@
 import type { AppConfig } from "../../config/load";
 import { CHAT_API_KEY_SECRET } from "../../config/secrets";
 import type { EndpointsConfig, Usage } from "../../contract";
+import { isWebSocketApi } from "../../contract";
 import { createBackendCaller as createRealBackendCaller } from "../../dispatcher/backend/backend-caller";
 import type { CandidateRecorder } from "../../dispatcher/backend/candidate-recorder";
 import type { ContextProviders } from "../../dispatcher/backend/context-builder";
@@ -264,9 +265,27 @@ export function wireDispatcher(deps: {
       ...contextProviders,
       getScreenshot: async () => {
         const screenshot = screenshotSettings.get();
-        if (!screenshot.enabled) return undefined;
+        // AC-ARCH-14 outcomes: switch off, backend without image capability, OS-blocked
+        // permission, real capture failure. Only a stated WS max_turn_bytes admits images.
+        if (!screenshot.enabled) return { outcome: "omitted:no_request" } as const;
+        if (
+          isWebSocketApi(getEndpoints().chat_api) &&
+          webSocketClient?.getMaxTurnBytes() === undefined
+        ) {
+          return { outcome: "omitted:no_capability" } as const;
+        }
         const capture = await screenCapturer.capture(screenshot.source);
-        return buildScreenshotBlock(screenshot, capture ?? undefined);
+        if (capture === "blocked") {
+          const block = buildScreenshotBlock(screenshot, "blocked");
+          return block
+            ? { outcome: "omitted:no_capability" as const, screenshot: block }
+            : { outcome: "omitted:no_capability" as const };
+        }
+        if (!capture) return { outcome: "omitted:capture_error" } as const;
+        const block = buildScreenshotBlock(screenshot, capture);
+        return block
+          ? { outcome: "attached" as const, screenshot: block }
+          : { outcome: "omitted:no_request" as const };
       },
       getPrevious: previousTurn.get,
       getToolSwitches: () => turnTools().switches(),

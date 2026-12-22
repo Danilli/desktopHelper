@@ -862,7 +862,8 @@ const realFactories: ConfiguredBootstrapFactories = {
         accelerator: cfg.hotkeys.len_step_aside_resume ?? "",
         onPress: () => {
           if (!stepAside.isAway()) {
-            log.debug("step_aside_resume_noop");
+            // AC-118 criterion event: warn so it is visible in the release (warn+) log too.
+            log.warn("step_aside_resume_noop");
             return;
           }
           void stepAside

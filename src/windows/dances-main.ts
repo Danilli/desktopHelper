@@ -90,6 +90,7 @@ async function bootstrap(): Promise<void> {
       store.setEntries(entries, folder);
       const available = new Set(entries.map((entry) => entry.id));
       store.setQueue(store.get().queue.filter((item) => available.has(item.id)));
+      log.info("dances_scanned", { count: entries.length, folder });
     } catch (err) {
       store.setScanError(String(err));
       log.warn("scan_failed", { error: String(err) });
@@ -117,6 +118,7 @@ async function bootstrap(): Promise<void> {
       onScan: doScan,
       onOpenFolder: openFolder,
       onHide: () => void hideWindow(),
+      log,
     }),
   );
 

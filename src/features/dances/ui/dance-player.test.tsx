@@ -16,11 +16,13 @@ const entry = (id: string, clipDurationS = 60): DanceEntry => ({
   durationS: null,
 });
 
-function mount(store: DanceStore) {
+function mount(store: DanceStore, log = { info: vi.fn() }) {
   const onScan = vi.fn();
   const onOpenFolder = vi.fn();
-  const utils = render(<DancePlayer store={store} onScan={onScan} onOpenFolder={onOpenFolder} />);
-  return { ...utils, onScan, onOpenFolder };
+  const utils = render(
+    <DancePlayer store={store} onScan={onScan} onOpenFolder={onOpenFolder} log={log} />,
+  );
+  return { ...utils, onScan, onOpenFolder, log };
 }
 
 /** Real-time wait inside act, so the 100 ms clip clock's store updates are flushed. */
@@ -233,7 +235,7 @@ describe("DancePlayer header (AC-132)", () => {
     expect(onScan).toHaveBeenCalledOnce();
   });
 
-  it("shows the tooltip on hover after the shared delay", () => {
+  it("shows the tooltip on hover after the 300 ms header delay (AC-132)", () => {
     vi.useFakeTimers();
     try {
       const store = createDanceStore();
@@ -241,10 +243,72 @@ describe("DancePlayer header (AC-132)", () => {
       const { container } = mount(store);
       const folder = container.querySelector('button[aria-label="Открыть папку"]')!;
       hoverTip(folder);
-      act(() => vi.advanceTimersByTime(150));
+      act(() => vi.advanceTimersByTime(299));
+      expect(shownTip()).toBeUndefined();
+      act(() => vi.advanceTimersByTime(1));
       expect(shownTip()).toBe("Открыть папку");
     } finally {
       vi.useRealTimers();
     }
+  });
+});
+
+describe("DancePlayer log contract (AC-133/134)", () => {
+  const events = (log: { info: ReturnType<typeof vi.fn> }) =>
+    log.info.mock.calls.map(([name, fields]) => ({ name, fields }));
+
+  it("repeat=off on the library logs dance_play, dance_ended {reason:next,next} and the next dance_play", async () => {
+    const store = createDanceStore();
+    store.setEntries([entry("a", 0.02), entry("b")], "/dances");
+    const log = { info: vi.fn() };
+    const { container } = mount(store, log);
+
+    act(() => fireEvent.click(container.querySelector(".yui-dances__play")!));
+    await waitClip();
+
+    expect(events(log)).toEqual([
+      { name: "dance_play", fields: expect.objectContaining({ id: "a", loop: false }) },
+      {
+        name: "dance_ended",
+        fields: expect.objectContaining({ id: "a", reason: "next", next: "b" }),
+      },
+      { name: "dance_play", fields: expect.objectContaining({ id: "b", loop: false }) },
+    ]);
+  });
+
+  it("one queue item at repeat=off ends with dance_ended {reason:stop,next:null} and no dance_stop", async () => {
+    const store = createDanceStore();
+    store.setEntries([entry("a", 0.02)], "/dances");
+    store.setQueue([{ id: "a", plays: 1 }]);
+    store.setPlaySource("queue");
+    store.select("a");
+    const log = { info: vi.fn() };
+    const { container } = mount(store, log);
+
+    act(() => fireEvent.click(container.querySelector(".yui-dances__play")!));
+    await waitClip();
+
+    expect(events(log).filter((e) => e.name === "dance_ended")).toEqual([
+      {
+        name: "dance_ended",
+        fields: expect.objectContaining({ id: "a", reason: "stop", next: null }),
+      },
+    ]);
+    expect(events(log).some((e) => e.name === "dance_stop")).toBe(false);
+  });
+
+  it("Stop logs dance_stop {reason:user, id}", () => {
+    const store = createDanceStore();
+    store.setEntries([entry("a")], "/dances");
+    const log = { info: vi.fn() };
+    const { container } = mount(store, log);
+
+    act(() => fireEvent.click(container.querySelector(".yui-dances__play")!));
+    act(() => fireEvent.click(container.querySelector(".yui-dances__stop")!));
+
+    expect(events(log)).toContainEqual({
+      name: "dance_stop",
+      fields: expect.objectContaining({ reason: "user", id: "a" }),
+    });
   });
 });

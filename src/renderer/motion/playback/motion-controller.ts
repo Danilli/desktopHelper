@@ -314,7 +314,9 @@ export function createMotionController(
     // `&& loop` guard is NON-NEGOTIABLE: a true pingpong with loop=false would yield
     // setLoop(LoopPingPong, 0) downstream (undefined three.js behavior). Load
     // validation already rejects that combo; this is cheap defense in depth.
-    const pingpong = !!entry.pingpong && loop;
+    // A clip override is a transient dance clip: it never pingpongs, even over a pingpong idle
+    // entry, or a dance with a song would play forward-backward instead of spinning (AC-134).
+    const pingpong = !override && !!entry.pingpong && loop;
     // Pose rate applies to idle and window_sit only; other motions keep their authored timing (106 M6).
     const rate = POSE_RATE_IDS.has(signal.id)
       ? signal.id === "idle"

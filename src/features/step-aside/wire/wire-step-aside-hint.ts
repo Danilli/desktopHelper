@@ -4,6 +4,7 @@
  * 140 ms leave fade) and logs `step_aside_hint`.
  */
 import type { Logger } from "../../../logger";
+import { t } from "../../../ui/i18n";
 import type { StepAsideClient, StepAsideState } from "../io/step-aside-client";
 
 export interface StepAsideHintSurface {
@@ -15,10 +16,10 @@ export interface StepAsideHintSurface {
 const DEFAULT_HINT_MS = 1500;
 const MAX_HINT_MS = 5000;
 
-/** «Отошёл · вернуть: <акселератор>»; an empty accelerator names the tray path instead. */
+/** The hint line from the i18n bundle; an empty accelerator names the tray path instead. */
 export function stepAsideHintText(accelerator: string): string {
   const accel = accelerator.trim();
-  return accel === "" ? "Отошёл · вернуть: трей → Resume" : `Отошёл · вернуть: ${accel}`;
+  return accel === "" ? t("step_aside.hint_tray") : t("step_aside.hint", { accelerator: accel });
 }
 
 /** Clamps the configured hint duration: out of 0…5000 falls back to the 1500 ms default. */

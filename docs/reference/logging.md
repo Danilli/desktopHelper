@@ -39,7 +39,7 @@ Some modules log under a namespace taken from the file name, while their event n
 | `info` | State transitions and lifecycle milestones | `vrm_loaded`, `state_change`, `backend_call`, `fire`, `turn` |
 | `debug` | High-frequency or per-item detail | per-segment `synth`, per-frame work, poll ticks |
 
-The level is `debug` in a development build and `warn` in a release build, unless `VITE_YUI_LOG_LEVEL` overrides it. A release log therefore holds only `warn` and `error` lines: `dance_leave_perch`, `dances_play`, `dances_stop`, `reaction`, and the debug lines below do not appear in it, while `perch.cover`, `window_sugar.skipped`, and `dance_skipped` do.
+The level is `debug` in a development build and `warn` in a release build, unless `VITE_YUI_LOG_LEVEL` overrides it. A release log therefore holds only `warn` and `error` lines: `dance_leave_perch`, `reaction`, and the debug lines below do not appear in it, while `perch.cover`, `window_sugar.skipped`, and `dance_skipped` do.
 
 ## Len UX and dances events
 
@@ -68,8 +68,6 @@ The level is `debug` in a development build and `warn` in a release build, unles
 | `bootstrap` | `reactions_config_invalid` | warn | `error` |
 | `bootstrap` | `len_overlay_state_failed` | warn | `error` |
 | `bootstrap` | `len_overlay_ready_listen_failed` | warn | `error` |
-| `bootstrap` | `dances_play` | info | `vrmaPath` |
-| `bootstrap` | `dances_stop` | info | none |
 | `bootstrap` | `dance_leave_perch` | info | `sitting`, `peeking` |
 | `bootstrap` | `dance_leave_perch_timeout` | warn | `maxWaitMs` |
 | `bootstrap` | `dance_leave_perch_failed` | warn | `degrade: true`, `error` |
@@ -79,6 +77,10 @@ The level is `debug` in a development build and `warn` in a release build, unles
 | `dances-main` | `scan_failed` | warn | `error` |
 | `dances-main` | `open_folder_failed` | warn | `error` |
 | `dances-main` | `boot_failed` | error | `error` |
+| `dances-main` | `dances_scanned` | info | `count`, `folder` |
+| `dances-main` | `dance_play` | info | `id`, `source`, `loop`, `order_index`, `order_total`, `item_play`, `item_plays` |
+| `dances-main` | `dance_ended` | info | `id`, `reason`, `next`, `mode`, `shuffle`, `item_play`, `item_plays` |
+| `dances-main` | `dance_stop` | info | `reason`, `id` |
 | `len-overlay` | `boot_failed` | error | `error` |
 | `len-overlay` | `overlay_state_failed` | warn | `error` |
 | `len-overlay` | `plank_hit_failed` | warn | `error` |
