@@ -90,8 +90,13 @@ A span whose closed endpoint is missing, or whose outcome is a failure, carries 
 | `client-tool-run.ts`, `websocket/tool-calls.ts` | `tool_call` with `attrs.tool` |
 | `render-turn.ts` | `render.start`, `render.end` |
 | `tts-pipeline.ts` | `tts.first_audio` |
+| `src-tauri/src/screenshot.rs` | `capture.screen` with `dur_ms` and `attrs.screenshot`, only while `trace.enabled` is true |
+| `src-tauri/src/mcp_host/calls.rs` | `mcp.call` with `attrs.tool`, `attrs.wait_ms`, `status`, `err_code` (`server_exited` when the server ended) |
+| `src-tauri/src/mcp_host/lifecycle.rs` | `mcp.start` with `attrs.plugin`; a failed start carries the phase word as `err_code` |
 
 Timestamps come from the client clock in ms. A span with no explicit `trace_id` takes the ambient turn id, or `-` when no turn is open.
+
+The Rust emitters write through `append_trace_record(s)` using the same field contract. `plugin_host_call` and `capture_screen` take an optional `traceId`; without it the span carries `trace_id: "-"`. `configureTrace` pushes `trace.enabled` to the shell through `set_trace_enabled`, so Rust spans create no file while the trace is off.
 
 ## RDP trace id
 

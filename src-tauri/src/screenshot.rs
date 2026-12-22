@@ -7,8 +7,11 @@
 //! - Resize and JPEG encode run in `crate::image_encode`.
 
 use crate::image_encode::encode_capture;
+use crate::os_event_watcher::epoch_ms;
+use crate::trace_log::{TraceLog, TraceSpan};
 use serde::{Deserialize, Serialize};
-use tauri::command;
+use std::sync::Arc;
+use tauri::{command, State};
 use xcap::image::{ImageBuffer, Rgba};
 
 #[cfg(target_os = "macos")]
@@ -138,10 +141,17 @@ pub fn list_screen_sources() -> Result<Vec<ScreenSourceDto>, String> {
 /// Capture display at `index` and return a JPEG data URL with long edge ≤ `max_edge`.
 ///
 /// Runs the blocking grab + encode off the main thread so the UI never freezes.
-/// `max_edge == 0` skips resize entirely.
+/// `max_edge == 0` skips resize entirely. `trace_id` is the calling turn's id (GR-P0-1 R4);
+/// absent it records `-`, so an older caller keeps working.
 #[command]
-pub async fn capture_screen(index: u32, max_edge: u32) -> Result<CaptureDto, String> {
-    tauri::async_runtime::spawn_blocking(move || {
+pub async fn capture_screen(
+    index: u32,
+    max_edge: u32,
+    trace_id: Option<String>,
+    trace: State<'_, Arc<TraceLog>>,
+) -> Result<CaptureDto, String> {
+    let t_start = epoch_ms();
+    let outcome = tauri::async_runtime::spawn_blocking(move || {
         capture_gate(screen_capture_preflight())?;
         let monitors = xcap::Monitor::all().map_err(|e| {
             log::error!("monitor_enumeration_failed error={e}");
@@ -161,10 +171,33 @@ pub async fn capture_screen(index: u32, max_edge: u32) -> Result<CaptureDto, Str
         encode_capture(raw, max_edge).map(|data_url| CaptureDto { data_url })
     })
     .await
-    .map_err(|e| {
+    .unwrap_or_else(|e| {
         log::error!("capture_screen_join_failed error={e}");
-        e.to_string()
-    })?
+        Err(e.to_string())
+    });
+    // GR-P0-1 R4/AC-14: duration and outcome word only — never the image.
+    let captured = outcome.is_ok();
+    let mut span = TraceSpan::new(
+        "capture.screen",
+        "local",
+        if captured { "ok" } else { "error" },
+        t_start,
+        epoch_ms(),
+    )
+    .with_trace_id(trace_id.as_deref())
+    .with_attr(
+        "screenshot",
+        if captured {
+            "attached"
+        } else {
+            "omitted:capture_error"
+        },
+    );
+    if !captured {
+        span = span.with_err_code("capture_error");
+    }
+    trace.record_span(span);
+    outcome
 }
 
 /// Capture the display containing a logical desktop point off the main thread.

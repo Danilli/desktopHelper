@@ -2,6 +2,7 @@
 //! cancels that arrived before their call registered.
 
 use super::snapshot::ToolEntry;
+use crate::trace_log::{TraceLog, TraceSpan};
 use rmcp::model::{
     CallToolRequestParams, CancelledNotification, CancelledNotificationParam, ClientRequest,
     MetaObject, Request, RequestMetaObject, ServerResult,
@@ -19,6 +20,10 @@ const WAIT_MS_META_KEY: &str = "io.github.yw0nam.yui/wait_ms";
 const DEFAULT_WAIT_MS: u64 = 30_000;
 const MAX_WAIT_MS: u64 = 120_000;
 const EARLY_CANCEL_CAP: usize = 64;
+
+/// Fixed error strings of `Calls::call`, matched by `outcome_of` for the `mcp.call` span.
+pub(super) const TOOL_CANCELLED: &str = "plugin tool cancelled";
+pub(super) const TOOL_TIMEOUT_PREFIX: &str = "plugin tool timed out after ";
 
 type Key = (String, String);
 
@@ -94,14 +99,7 @@ impl Calls {
             token,
             cancel_rx,
         } = call;
-        let wait_ms = tool
-            .meta
-            .as_ref()
-            .and_then(|m| m.get(WAIT_MS_META_KEY))
-            .and_then(Value::as_u64)
-            .filter(|&ms| ms > 0)
-            .unwrap_or(DEFAULT_WAIT_MS)
-            .min(MAX_WAIT_MS);
+        let wait_ms = wait_ms_of(tool);
         let mut params = CallToolRequestParams::new(tool.name.clone());
         params.arguments = arguments.as_object().filter(|a| !a.is_empty()).cloned();
         let mut meta = MetaObject::new();
@@ -124,7 +122,7 @@ impl Calls {
             Ok(sent) = cancel_rx => {
                 notify_cancelled(&cancel_peer, request_id, "stopped by client").await;
                 let _ = sent.send(());
-                return Err("plugin tool cancelled".into());
+                return Err(TOOL_CANCELLED.into());
             }
         };
         self.remove(&key, token);
@@ -137,7 +135,7 @@ impl Calls {
             Some(Err(e)) => Err(e.to_string()),
             None => {
                 notify_cancelled(&cancel_peer, request_id, "timed out").await;
-                Err(format!("plugin tool timed out after {wait_ms} ms"))
+                Err(format!("{TOOL_TIMEOUT_PREFIX}{wait_ms} ms"))
             }
         }
     }
@@ -201,6 +199,56 @@ impl State {
         }
         self.early.push(key);
     }
+}
+
+/// The tool's deadline in ms (30 s default, 120 s cap); also the span's `attrs.wait_ms`.
+pub(super) fn wait_ms_of(tool: &ToolEntry) -> u64 {
+    tool.meta
+        .as_ref()
+        .and_then(|m| m.get(WAIT_MS_META_KEY))
+        .and_then(Value::as_u64)
+        .filter(|&ms| ms > 0)
+        .unwrap_or(DEFAULT_WAIT_MS)
+        .min(MAX_WAIT_MS)
+}
+
+/// Maps a call's result to the `mcp.call` span's fixed `status` and `err_code` words (R3/R4).
+/// `server_exited` is the host's answer after the call failed (AC-13).
+pub(super) fn outcome_of(
+    result: &Result<Value, String>,
+    server_exited: bool,
+) -> (&'static str, Option<&'static str>) {
+    match result {
+        Ok(value) if value.get("isError").and_then(Value::as_bool) == Some(true) => {
+            ("error", Some("tool_error"))
+        }
+        Ok(_) => ("ok", None),
+        Err(e) if e == TOOL_CANCELLED => ("cancelled", Some("cancelled")),
+        Err(e) if e.starts_with(TOOL_TIMEOUT_PREFIX) => ("timeout", Some("tool_timeout")),
+        Err(_) if server_exited => ("error", Some("server_exited")),
+        Err(_) => ("error", Some("call_failed")),
+    }
+}
+
+/// Records the `mcp.call` span (R4): tool name, wait and outcome word only — never arguments
+/// or result text. A missing `trace_id` from the caller records `-`.
+pub(super) fn record_call_span(
+    trace: &TraceLog,
+    trace_id: Option<&str>,
+    tool: &ToolEntry,
+    t_start: i64,
+    t_end: i64,
+    status: &'static str,
+    err_code: Option<&'static str>,
+) {
+    let mut span = TraceSpan::new("mcp.call", "mcp", status, t_start, t_end)
+        .with_trace_id(trace_id)
+        .with_attr("tool", tool.name.clone())
+        .with_attr("wait_ms", wait_ms_of(tool));
+    if let Some(code) = err_code {
+        span = span.with_err_code(code);
+    }
+    trace.record_span(span);
 }
 
 async fn notify_cancelled(
@@ -355,5 +403,69 @@ mod tests {
         let calls = Calls::default();
         calls.cancel("w2", "c1");
         assert_eq!(calls.register("w", "c1", "s").map(|_| ()), Ok(()));
+    }
+
+    #[test]
+    fn call_outcomes_map_to_fixed_status_and_err_code_words() {
+        use super::{outcome_of, TOOL_CANCELLED, TOOL_TIMEOUT_PREFIX};
+        let err = |message: &str| -> Result<Value, String> { Err(message.to_string()) };
+
+        assert_eq!(
+            outcome_of(&Ok(json!({"isError": false})), true),
+            ("ok", None)
+        );
+        assert_eq!(
+            outcome_of(&Ok(json!({"isError": true})), false),
+            ("error", Some("tool_error"))
+        );
+        assert_eq!(
+            outcome_of(&err(TOOL_CANCELLED), false),
+            ("cancelled", Some("cancelled"))
+        );
+        assert_eq!(
+            outcome_of(&err(&format!("{TOOL_TIMEOUT_PREFIX}1500 ms")), false),
+            ("timeout", Some("tool_timeout"))
+        );
+        assert_eq!(
+            outcome_of(&err("connection closed"), true),
+            ("error", Some("server_exited"))
+        );
+        assert_eq!(
+            outcome_of(&err("connection closed"), false),
+            ("error", Some("call_failed"))
+        );
+    }
+
+    #[test]
+    fn a_call_span_carries_only_tool_wait_trace_and_status() {
+        use super::super::snapshot::ToolEntry;
+        use super::record_call_span;
+        use crate::trace_log::TraceLog;
+        use time::UtcOffset;
+
+        let dir = std::env::temp_dir().join(format!("yui_calls_trace_{}", std::process::id()));
+        let _ = std::fs::remove_dir_all(&dir);
+        let log = TraceLog::new(dir.clone(), UtcOffset::UTC);
+        log.set_enabled(true);
+        let tool = ToolEntry {
+            name: "echo".into(),
+            server: "yui-test/main".into(),
+            description: None,
+            input_schema: json!({}),
+            meta: Some(json!({"io.github.yw0nam.yui/wait_ms": 1500})),
+        };
+        record_call_span(&log, Some("9c1f0a7b32e4d518"), &tool, 100, 175, "ok", None);
+
+        let files: Vec<_> = std::fs::read_dir(&dir).unwrap().collect();
+        assert_eq!(files.len(), 1);
+        let line = std::fs::read_to_string(files[0].as_ref().unwrap().path()).unwrap();
+        let v: Value = serde_json::from_str(line.trim()).unwrap();
+        assert_eq!(v["name"], "mcp.call");
+        assert_eq!(v["route"], "mcp");
+        assert_eq!(v["trace_id"], "9c1f0a7b32e4d518");
+        assert_eq!(v["status"], "ok");
+        assert_eq!(v["dur_ms"], 75);
+        assert_eq!(v["attrs"]["tool"], "echo");
+        assert_eq!(v["attrs"]["wait_ms"], 1500);
     }
 }

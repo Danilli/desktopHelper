@@ -4,6 +4,7 @@ import { invoke } from "@tauri-apps/api/core";
 import { listen } from "@tauri-apps/api/event";
 import { createLogger } from "../../logger";
 import { isTauri } from "../../tauri-env";
+import { currentTurnTrace } from "../chat/record/trace";
 
 /** One declared tool of a running server, as `tools/list` gave it. */
 export interface PluginHostTool {
@@ -218,8 +219,17 @@ export function createMcpHost(): McpHost & { dispose(): void } {
 
   return {
     snapshot: () => latest,
-    call: (callId, name, args) =>
-      invoke<PluginToolResult>("plugin_host_call", { callId, name, arguments: args }),
+    call: (callId, name, args) => {
+      // The Rust-side mcp.call span joins the current turn (GR-P0-1 R4); absent a turn the
+      // field is omitted and the host records trace_id "-".
+      const traceId = currentTurnTrace()?.traceId;
+      return invoke<PluginToolResult>("plugin_host_call", {
+        callId,
+        name,
+        arguments: args,
+        ...(traceId ? { traceId } : {}),
+      });
+    },
     cancel: (callId) => invoke<void>("plugin_host_cancel", { callId }),
     skill: (name, pluginId) => invoke<string>("plugin_host_skill", { name, pluginId }),
     subscribe: (listener) => {

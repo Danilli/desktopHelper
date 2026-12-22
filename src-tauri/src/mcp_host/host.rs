@@ -12,10 +12,12 @@ use super::manifest::{self, Manifest};
 use super::orphans::ProcessGroups;
 use super::server::PluginLog;
 use super::skill_doc;
-use super::snapshot::{self, PluginEntry, ServerView, Snapshot};
+use super::snapshot::{self, PluginEntry, ServerView, Snapshot, Status};
 use super::store::{self, Source, State, StoredPlugin};
 use crate::agent_ingress::SignalsPayload;
+use crate::os_event_watcher::epoch_ms;
 use crate::process::shell_path::LoginPath;
+use crate::trace_log::TraceLog;
 use std::collections::{BTreeMap, HashMap, HashSet};
 use std::path::{Path, PathBuf};
 use std::sync::{Arc, Mutex, MutexGuard};
@@ -42,6 +44,8 @@ pub struct Host {
     /// The running servers' process groups, in `groups.json`.
     pub(super) groups: Arc<ProcessGroups>,
     pub(super) login_path: Arc<LoginPath>,
+    /// The app-wide trace sink for `mcp.start` / `mcp.call` spans (GR-P0-1 R4).
+    pub(super) trace: Arc<TraceLog>,
 }
 
 pub(super) struct Inner {
@@ -85,6 +89,7 @@ impl Host {
         emit: impl Fn(&Snapshot) + Send + Sync + 'static,
         signals: impl Fn(SignalsPayload) + Send + Sync + 'static,
         login_path: Arc<LoginPath>,
+        trace: Arc<TraceLog>,
     ) -> Arc<Self> {
         // Without an app data dir the state is `Err`, so nothing ever reads or writes `dir`.
         let dir = app_data.as_deref().unwrap_or(Path::new("")).join("plugins");
@@ -139,6 +144,7 @@ impl Host {
             calls: Calls::default(),
             groups,
             login_path,
+            trace,
         })
     }
 
@@ -292,6 +298,21 @@ impl Host {
         arguments: serde_json::Value,
         preset_id: &str,
     ) -> Result<serde_json::Value, String> {
+        self.call_traced(window, call_id, name, arguments, preset_id, None)
+            .await
+    }
+
+    /// `call` with the turn's `trace_id` for the `mcp.call` span; `None` records `-` (R4).
+    pub async fn call_traced(
+        &self,
+        window: &str,
+        call_id: &str,
+        name: &str,
+        arguments: serde_json::Value,
+        preset_id: &str,
+        trace_id: Option<&str>,
+    ) -> Result<serde_json::Value, String> {
+        let t_start = epoch_ms();
         // Registered under the host lock, so a stop that takes this server afterwards cancels it.
         let (call, peer, tool) = {
             let inner = self.lock();
@@ -314,9 +335,33 @@ impl Host {
                     Ok((call, peer, tool))
                 })?
         };
-        self.calls
+        let result = self
+            .calls
             .call(call, &peer, &tool, arguments, preset_id)
-            .await
+            .await;
+        let t_end = epoch_ms();
+        let exited = self.server_exited(&tool.server);
+        let (status, err_code) = super::calls::outcome_of(&result, exited);
+        super::calls::record_call_span(
+            &self.trace,
+            trace_id,
+            &tool,
+            t_start,
+            t_end,
+            status,
+            err_code,
+        );
+        result
+    }
+
+    /// True when the tool's server has ended by itself (AC-13 `err_code=server_exited`).
+    fn server_exited(&self, server_id: &str) -> bool {
+        let inner = self.lock();
+        inner
+            .live
+            .values()
+            .flat_map(|live| &live.servers)
+            .any(|ls| ls.entry.id == server_id && ls.entry.status == Status::Exited)
     }
 
     pub fn cancel(&self, window: &str, call_id: &str) {
@@ -933,6 +978,7 @@ YUI starts the server on the user's computer, not where this agent runs.
             |_| {},
             |_| {},
             Arc::new(LoginPath::none()),
+            Arc::new(crate::trace_log::TraceLog::new(temp_dir(), UtcOffset::UTC)),
         );
         assert!(host.snapshot().plugins.is_empty());
         let refused = Err("plugin state unreadable: no home folder".to_string());

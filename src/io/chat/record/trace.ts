@@ -328,6 +328,12 @@ export function traceLog(): TraceLog {
 /** Applies configs/observability.json's trace block (called once after config load). */
 export function configureTrace(cfg: TraceConfig): void {
   traceLog().configure(cfg);
+  // Rust-side spans (capture.screen, mcp.start, mcp.call) honour the same master switch, so a
+  // disabled trace creates no file even before any TypeScript span flushes (R2).
+  if (!isTauri()) return;
+  void defaultDeps()
+    .then((deps) => deps?.invoke("set_trace_enabled", { enabled: cfg.enabled }))
+    .catch((err) => log.debug("trace_configure_failed", { error: String(err) }));
 }
 
 /** Records one finished span on the app-wide log. Cheap no-op while disabled. */
