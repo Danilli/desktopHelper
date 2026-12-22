@@ -1,0 +1,231 @@
+/* Developer Tools shell styles. */
+html,
+body,
+#app {
+  width: 100%;
+  height: 100%;
+  margin: 0;
+  overflow: hidden;
+  background: var(--yui-panel-bg);
+}
+
+.devtools {
+  display: grid;
+  grid-template-rows: 2.8rem minmax(0, 1fr);
+  width: 100%;
+  height: 100%;
+  color: var(--yui-text);
+  background: var(--yui-panel-bg);
+  font-family: var(--yui-font);
+}
+
+.devtools-header {
+  display: flex;
+  align-items: center;
+  padding: 0 1.1rem;
+  border-bottom: 1px solid var(--yui-edge);
+  color: var(--yui-text-dim);
+  font-size: 0.8rem;
+  font-weight: 600;
+  letter-spacing: 0.07em;
+  text-transform: uppercase;
+}
+
+.devtools-body {
+  display: grid;
+  grid-template-columns: 11rem minmax(0, 1fr);
+  min-height: 0;
+}
+
+.devtools-nav {
+  display: flex;
+  flex-direction: column;
+  gap: 0.2rem;
+  padding: 0.8rem 0.55rem;
+  border-right: 1px solid var(--yui-edge);
+}
+
+.devtools-nav .yui-tab {
+  justify-content: flex-start;
+  width: 100%;
+  min-height: 2.35rem;
+  padding-inline: 0.75rem;
+  color: var(--yui-text-mute);
+  text-align: left;
+}
+
+.devtools-nav .yui-tab[aria-selected="true"] {
+  color: var(--yui-text);
+  background: var(--yui-selected);
+}
+
+.devtools-content,
+.devtools-panel {
+  min-width: 0;
+  min-height: 0;
+  height: 100%;
+}
+
+.devtools-panel[hidden] {
+  display: none;
+}
+
+.devtools-inspector {
+  display: grid;
+  grid-template-columns: minmax(13rem, 30%) minmax(0, 1fr);
+}
+
+.devtools-turns {
+  min-height: 0;
+  overflow: auto;
+  border-right: 1px solid var(--yui-edge);
+  padding: 0.45rem;
+}
+
+.devtools-turn {
+  display: flex;
+  flex-direction: column;
+  gap: 0.38rem;
+  width: 100%;
+  padding: 0.72rem 0.65rem;
+  border: 0;
+  border-radius: var(--yui-radius-row);
+  background: transparent;
+  color: var(--yui-text-dim);
+  font: inherit;
+  text-align: left;
+  cursor: pointer;
+}
+
+.devtools-turn:hover,
+.devtools-turn[aria-selected="true"] {
+  background: var(--yui-hover);
+}
+
+.devtools-turn[aria-selected="true"] {
+  color: var(--yui-text);
+}
+
+.devtools-turn__top,
+.devtools-detail-header {
+  display: flex;
+  align-items: center;
+  gap: 0.55rem;
+}
+
+.devtools-turn time,
+.devtools-detail-header time {
+  font-variant-numeric: tabular-nums;
+}
+
+.devtools-kind {
+  display: inline-flex;
+  align-items: center;
+  width: fit-content;
+  min-height: 1.35rem;
+  padding: 0.12rem 0.48rem;
+  border: 1px solid var(--yui-edge);
+  border-radius: var(--yui-radius-chip);
+  color: var(--yui-text-dim);
+  background: var(--yui-group-bg);
+  font-size: 0.68rem;
+}
+
+.devtools-turn__summary {
+  overflow: hidden;
+  color: var(--yui-text-mute);
+  font-size: 0.72rem;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+.devtools-context-detail {
+  display: grid;
+  grid-template-rows: auto auto minmax(0, 1fr);
+  min-width: 0;
+  min-height: 0;
+  padding: 1rem 1.1rem 1.1rem;
+}
+
+.devtools-detail-header {
+  min-width: 0;
+  padding-bottom: 0.75rem;
+  border-bottom: 1px solid var(--yui-edge);
+  color: var(--yui-text-dim);
+  font-size: 0.78rem;
+}
+
+.devtools-event {
+  overflow: hidden;
+  color: var(--yui-text-mute);
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+.devtools-json {
+  min-height: 0;
+  margin: 0;
+  overflow: auto;
+  padding: 0.9rem 1rem;
+  border: 1px solid var(--yui-edge);
+  border-radius: var(--yui-radius-input);
+  color: var(--yui-text-dim);
+  background: var(--yui-field);
+  font-family: ui-monospace, "SFMono-Regular", Consolas, monospace;
+  font-size: 0.72rem;
+  line-height: 1.55;
+  tab-size: 2;
+}
+
+.devtools-empty,
+.devtools-loading,
+.devtools-error {
+  display: grid;
+  place-content: center;
+  align-content: center;
+  height: 100%;
+  color: var(--yui-text-mute);
+  text-align: center;
+}
+
+.devtools-empty strong {
+  color: var(--yui-text-dim);
+  font-size: 0.95rem;
+}
+
+.devtools-empty span {
+  margin-top: 0.35rem;
+  font-size: 0.76rem;
+}
+
+.devtools-advanced {
+  overflow: auto;
+  padding: 1.1rem clamp(1rem, 5vw, 3rem) 2rem;
+}
+
+.devtools-section-title {
+  margin: 0 0 0.45rem;
+  color: var(--yui-text-mute);
+  font-size: 0.69rem;
+  font-weight: 600;
+  letter-spacing: 0.08em;
+  text-transform: uppercase;
+}
+
+@media (max-width: 760px) {
+  .devtools-body {
+    grid-template-columns: 8.5rem minmax(0, 1fr);
+  }
+
+  .devtools-inspector {
+    grid-template-columns: 11rem minmax(0, 1fr);
+  }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .devtools *,
+  .devtools *::before,
+  .devtools *::after {
+    scroll-behavior: auto !important;
+  }
+}

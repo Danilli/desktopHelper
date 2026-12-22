@@ -1,0 +1,30 @@
+/* ── The shared tooltip: a floating explanation over its trigger ── */
+/* Above the panel's popovers. */
+.yui-hint-tip-pos {
+  z-index: 101;
+}
+
+.yui-hint-tip {
+  max-width: 16rem;
+  padding: 0.4rem 0.6rem;
+  border-radius: var(--yui-radius-control);
+  border: 1px solid var(--yui-edge-strong);
+  background: var(--yui-scrim-strong);
+  box-shadow: var(--yui-float);
+  color: var(--yui-text-dim);
+  font-size: var(--yui-fs-sub);
+  line-height: 1.35;
+  pointer-events: none;
+  opacity: 1;
+  transition: opacity var(--yui-dur-fast) var(--yui-ease);
+}
+
+.yui-hint-tip[data-starting-style],
+.yui-hint-tip[data-ending-style] {
+  opacity: 0;
+}
+
+/* A tip that swaps to another trigger in the warm window appears without the fade. */
+.yui-hint-tip[data-instant="delay"] {
+  transition-duration: 0ms;
+}

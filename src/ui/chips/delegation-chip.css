@@ -1,0 +1,188 @@
+/* YUI delegation chip — the backend's background work as a pill beside the avatar, with its
+   tap-to-open list and the folded dot variant. Same pill family as the status label.
+   Tokens live in ./tokens.css. */
+
+.yui-deleg {
+  position: relative;
+  display: inline-flex;
+  flex-direction: column;
+  align-items: flex-start;
+  font-family: var(--yui-font);
+  pointer-events: none;
+
+  opacity: 0;
+  transform: translateY(-6px);
+  transition:
+    opacity var(--yui-dur) var(--yui-ease),
+    transform var(--yui-dur) var(--yui-ease);
+}
+
+/* display: inline-flex beats the UA's [hidden] rule, so hide it explicitly (zero running). */
+.yui-deleg[hidden] {
+  display: none;
+}
+
+.yui-deleg.is-visible {
+  opacity: 1;
+  transform: translateY(0);
+  pointer-events: auto;
+}
+
+.yui-deleg__chip {
+  display: inline-flex;
+  align-items: center;
+  gap: 0.45rem;
+  padding: 0.3rem 0.66rem;
+  border-radius: var(--yui-radius-pill);
+  background: var(--yui-scrim-strong);
+  border: 1px solid var(--yui-edge);
+  box-shadow: var(--yui-float);
+  color: var(--yui-text-dim);
+  font-size: var(--yui-fs-sub);
+  font-weight: 500;
+  letter-spacing: 0.01em;
+  white-space: nowrap;
+  max-width: 100%;
+  cursor: pointer;
+  user-select: none;
+}
+
+/* A long lost-state label ends in an ellipsis inside the chip column, as the status label does. */
+.yui-deleg__label {
+  min-width: 0;
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+
+.yui-deleg__chip:hover {
+  border-color: var(--yui-edge-strong);
+}
+
+/* Steady amber dot — backend work is running; the status label's dot is the window's one pulse. */
+.yui-deleg__dot {
+  width: 0.5rem;
+  height: 0.5rem;
+  border-radius: 50%;
+  background: var(--yui-accent);
+  box-shadow: 0 0 0 3px var(--yui-accent-faint);
+  flex: 0 0 auto;
+}
+
+/* Lost connection: the same pill in Ember Red. */
+.yui-deleg.is-lost .yui-deleg__dot {
+  background: var(--yui-danger);
+  box-shadow: 0 0 0 3px var(--yui-danger-faint);
+}
+
+/* Folded (is-mini): the chip shrinks to its dot with the running count as a badge. */
+.yui-deleg__count {
+  display: none;
+  place-items: center;
+  position: absolute;
+  top: -0.35rem;
+  right: -0.35rem;
+  min-width: 1rem;
+  height: 1rem;
+  padding: 0 0.2rem;
+  border-radius: var(--yui-radius-pill);
+  background: var(--yui-accent);
+  color: var(--yui-ink);
+  font-size: calc(0.65rem * var(--yui-text-scale, 1));
+  font-weight: 600;
+}
+
+.yui-deleg.is-mini .yui-deleg__label {
+  display: none;
+}
+
+.yui-deleg.is-mini .yui-deleg__chip {
+  position: relative;
+  gap: 0;
+  padding: 0.3rem 0.4rem;
+}
+
+.yui-deleg.is-mini .yui-deleg__count {
+  display: grid;
+}
+
+/* In a chip column under 9rem (surfaces.css), a signal-pill-tall dot then count; the message window keeps the label. */
+@container (width < 9rem) {
+  .yui-chip-column .yui-deleg__label {
+    display: none;
+  }
+
+  .yui-chip-column .yui-deleg__chip {
+    box-sizing: border-box;
+    height: var(--yui-sigchip-h);
+    gap: 0.4rem;
+    padding: 0 0.55rem 0 0.4rem;
+  }
+
+  .yui-chip-column .yui-deleg__count {
+    display: inline;
+    position: static;
+    min-width: 0;
+    height: auto;
+    padding: 0;
+    background: none;
+    color: var(--yui-text-dim);
+    font-size: var(--yui-fs-sub);
+    font-variant-numeric: tabular-nums;
+  }
+}
+
+/* No count belongs on a folded dot that reports a connection rather than a queue. */
+.yui-deleg.is-lost .yui-deleg__count {
+  display: none;
+}
+
+.yui-deleg__list {
+  position: absolute;
+  top: calc(100% + 0.4rem);
+  right: 0.5rem;
+  left: auto;
+  width: min(18rem, calc(100vw - 1rem));
+  padding: 0.5rem 0.6rem;
+  border-radius: var(--yui-radius-control);
+  background: var(--yui-scrim-strong);
+  border: 1px solid var(--yui-edge-strong);
+  box-shadow: var(--yui-float);
+
+  opacity: 0;
+  transform: translateY(-4px);
+  transition:
+    opacity var(--yui-dur-fast) var(--yui-ease),
+    transform var(--yui-dur-fast) var(--yui-ease);
+}
+
+/* On screen left the list hangs from the chip's own left edge, 0.5rem inside the window. */
+.yui-chip-column[data-side="left"] .yui-deleg__list {
+  right: auto;
+  left: 0;
+}
+
+.yui-deleg__list[hidden] {
+  display: none;
+}
+
+.yui-deleg__list.is-open {
+  opacity: 1;
+  transform: translateY(0);
+}
+
+.yui-deleg__list-title {
+  margin: 0 0 0.25rem;
+  color: var(--yui-text-mute);
+  font-size: var(--yui-fs-caption);
+  font-weight: 500;
+  letter-spacing: 0.02em;
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .yui-deleg,
+  .yui-deleg__list {
+    transition-duration: var(--yui-dur-fast) !important;
+    transition-property: opacity !important;
+    transform: none !important;
+  }
+}

@@ -1,0 +1,136 @@
+import { readFileSync } from "node:fs";
+import { resolve } from "node:path";
+import { describe, expect, it } from "vitest";
+import { defaultUserConfig, parseUserConfig, type UserConfig } from "../../../../config/user-config";
+import { validateReactions } from "../../../../config/validators/reactions/reactions";
+import {
+  buildCards,
+  buildUserConfig,
+  countChanges,
+  createDraft,
+  factoryDraft,
+  phraseGroups,
+  updateCard,
+  validateDraft,
+} from "./len-model";
+
+const shipped = (): any => JSON.parse(readFileSync(resolve(process.cwd(), "configs/reactions.json"), "utf-8"));
+const base = () => validateReactions("reactions.json", shipped());
+const MOTION_IDS = new Set(Object.keys(JSON.parse(readFileSync(resolve(process.cwd(), "configs/motions.json"), "utf-8"))));
+
+describe("len-model: cards from the shipped config", () => {
+  it("builds 14 cards: 8 tap + 6 action, with pat/action.pat twins collapsed", () => {
+    const cards = buildCards(base());
+    expect(cards).toHaveLength(14);
+    expect(cards.filter((c) => c.section === "tap")).toHaveLength(8);
+    expect(cards.filter((c) => c.section === "action")).toHaveLength(6);
+    const pat = cards.find((c) => c.key === "pat.default")!;
+    expect(pat.ruleIds).toEqual(["pat.default", "action.pat.default"]);
+    expect(pat.title).toBe("Погладить");
+    const dance = cards.find((c) => c.key === "pat.dance")!;
+    expect(dance.ruleIds).toEqual(["pat.dance", "action.pat.dance"]);
+    expect(dance.condition).toBe("заряд ≥ 3");
+    expect(cards.find((c) => c.key === "tap.head")!.title).toBe("Голова");
+    expect(cards.find((c) => c.key === "tap.shoulders")!.title).toBe("Плечи");
+    expect(cards.find((c) => c.key === "tap.late")!.condition).toBe("после 23:00 · Лен в покое");
+  });
+
+  it("shows 7 phrase groups and 11 phrases from the shipped config", () => {
+    const cards = buildCards(base());
+    const draft = createDraft(cards, defaultUserConfig());
+    const groups = phraseGroups(cards, draft);
+    expect(groups).toHaveLength(7);
+    expect(groups.reduce((n, g) => n + draft.cards[g.key]!.replica.length, 0)).toBe(11);
+  });
+});
+
+describe("len-model: draft, validation and diff serialization", () => {
+  const cards = buildCards(base());
+  const user = (over: Partial<UserConfig> = {}): UserConfig => ({ ...defaultUserConfig(), ...over });
+
+  it("editing one phrase writes only that rule's replica override, no emotion/motion", () => {
+    let draft = createDraft(cards, user());
+    draft = updateCard(draft, cards, "action.praise", { replica: ["Спасибо, родной!"] });
+    const out = buildUserConfig(cards, draft, user());
+    expect(out.reaction_rules).toEqual({ "action.praise": { replica: { text: "Спасибо, родной!" } } });
+    expect(out.avatar_scale_pct).toBe(100);
+    const parsed = parseUserConfig(out);
+    expect(parsed.kind).toBe("ok");
+  });
+
+  it("two phrases become a random pool; clearing all writes replica: null", () => {
+    let draft = createDraft(cards, user());
+    draft = updateCard(draft, cards, "tap.legs.ticklish", { replica: ["Ой, щекотно!", "Не надо!"] });
+    expect(buildUserConfig(cards, draft, user()).reaction_rules["tap.legs.ticklish"]).toEqual({
+      replica: { random: [{ text: "Ой, щекотно!" }, { text: "Не надо!" }] },
+    });
+    draft = updateCard(draft, cards, "tap.legs.ticklish", { replica: [] });
+    expect(buildUserConfig(cards, draft, user()).reaction_rules["tap.legs.ticklish"]).toEqual({
+      replica: null,
+    });
+  });
+
+  it("changing only the motion keeps the base replica pool and weights (no override written)", () => {
+    let draft = createDraft(cards, user());
+    draft = updateCard(draft, cards, "tap.head", { motion: "laugh" });
+    const out = buildUserConfig(cards, draft, user());
+    expect(out.reaction_rules).toEqual({ "tap.head": { motion: { id: "laugh" } } });
+    // the untouched emotion pool stays the shipped random one
+    expect(draft.cards["tap.head"]!.emotion).toBe("happy");
+  });
+
+  it("a paired pat card writes the same override into both rule ids", () => {
+    let draft = createDraft(cards, user());
+    draft = updateCard(draft, cards, "pat.default", { emotion: "happy" });
+    const out = buildUserConfig(cards, draft, user());
+    expect(out.reaction_rules["pat.default"]).toEqual({ emotion: { id: "happy" } });
+    expect(out.reaction_rules["action.pat.default"]).toEqual({ emotion: { id: "happy" } });
+  });
+
+  it("keeps orphan rule overrides from the saved file untouched", () => {
+    const saved = user({
+      reaction_rules: { "gone.rule": { replica: { text: "Старое" } } },
+    });
+    let draft = createDraft(cards, saved);
+    draft = updateCard(draft, cards, "action.rest", { replica: ["Отдыхаю"] });
+    const out = buildUserConfig(cards, draft, saved);
+    expect(out.reaction_rules["gone.rule"]).toEqual({ replica: { text: "Старое" } });
+    expect(out.reaction_rules["action.rest"]).toEqual({ replica: { text: "Отдыхаю" } });
+  });
+
+  it("counts changed fields and the avatar scale; validation blocks empty/long/unknown motion", () => {
+    const saved = createDraft(cards, user());
+    let draft = createDraft(cards, user());
+    expect(countChanges(cards, draft, saved)).toBe(0);
+    draft = updateCard(draft, cards, "tap.head", { replica: ["x".repeat(81)], motion: "nope" });
+    draft = { ...draft, avatarScalePct: 80 };
+    expect(countChanges(cards, draft, saved)).toBe(3);
+    const issues = validateDraft(cards, draft, MOTION_IDS, user());
+    expect(issues.some((i) => i.kind === "long" && i.blocking && i.cardKey === "tap.head")).toBe(true);
+    expect(issues.some((i) => i.kind === "motion" && i.blocking && i.cardKey === "tap.head")).toBe(true);
+    const withEmpty = updateCard(createDraft(cards, user()), cards, "tap.head", { replica: ["  "] });
+    expect(validateDraft(cards, withEmpty, MOTION_IDS).some((i) => i.kind === "empty" && i.blocking)).toBe(true);
+    const dup = updateCard(createDraft(cards, user()), cards, "tap.head", { replica: ["a", "a"] });
+    const dupIssue = validateDraft(cards, dup, MOTION_IDS).find((i) => i.kind === "duplicate");
+    expect(dupIssue?.blocking).toBe(false);
+  });
+
+  it("factory reset returns the shipped values (100 %, no overrides)", () => {
+    const draft = factoryDraft(cards);
+    expect(draft.avatarScalePct).toBe(100);
+    expect(buildUserConfig(cards, draft, defaultUserConfig()).reaction_rules).toEqual({});
+    const changed = updateCard(draft, cards, "tap.head", { emotion: "surprised" });
+    const out = buildUserConfig(cards, changed, defaultUserConfig());
+    const parsed = parseUserConfig(out);
+    expect(parsed.kind).toBe("ok");
+    const merged = validateReactions("reactions.json", {
+      ...shipped(),
+      rules: shipped().rules.map((r: any) =>
+        r.id === "tap.head"
+          ? { ...r, do: { ...r.do, emotion: out.reaction_rules["tap.head"]!.emotion } }
+          : r,
+      ),
+    });
+    expect(merged.rules.find((r) => r.id === "tap.head")!.do.emotion).toEqual({ id: "surprised" });
+  });
+});

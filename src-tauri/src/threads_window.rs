@@ -1,0 +1,76 @@
+//! The Threads window at the native level: its window number, and an order-front that takes no focus.
+
+use tauri::{AppHandle, Runtime};
+#[cfg(any(target_os = "macos", target_os = "windows"))]
+use tauri::Manager;
+#[cfg(target_os = "macos")]
+use tauri::WebviewWindow;
+
+pub(crate) const LABEL: &str = "threads";
+
+/// The Threads window's native window number, `None` when it does not exist or has none yet.
+#[cfg(any(target_os = "macos", target_os = "windows"))]
+pub(crate) fn window_number<R: Runtime>(app: &AppHandle<R>) -> Option<u32> {
+    let window = app.get_webview_window(LABEL)?;
+    #[cfg(target_os = "macos")]
+    {
+        with_ns_window(&window, |ns| Ok(ns.windowNumber()))
+            .ok()
+            .filter(|n| *n > 0)
+            .map(|n| n as u32)
+    }
+    #[cfg(target_os = "windows")]
+    {
+        window.hwnd().ok().map(|hwnd| hwnd.0 as usize as u32)
+    }
+}
+
+/// Orders the Threads window to the front without making it key or activating YUI.
+///
+/// Tauri's `show()` is not used: on macOS it is `makeKeyAndOrderFront`
+/// (`tao-0.35.3/src/platform_impl/macos/window.rs:668-672`), which takes key status.
+#[tauri::command]
+pub fn threads_order_front<R: Runtime>(app: AppHandle<R>) -> Result<(), String> {
+    #[cfg(any(target_os = "macos", target_os = "windows"))]
+    {
+        let window = app
+            .get_webview_window(LABEL)
+            .ok_or_else(|| format!("no window {LABEL}"))?;
+        crate::window_order::order_front(&window, false)
+    }
+    #[cfg(not(any(target_os = "macos", target_os = "windows")))]
+    {
+        let _ = app;
+        Ok(())
+    }
+}
+
+/// Runs `f` on the main thread with the window's NSWindow, blocking until it returns.
+#[cfg(target_os = "macos")]
+pub(crate) fn with_ns_window<R: Runtime, T: Send + 'static>(
+    window: &WebviewWindow<R>,
+    f: impl FnOnce(&objc2_app_kit::NSWindow) -> Result<T, String> + Send + 'static,
+) -> Result<T, String> {
+    use objc2::MainThreadMarker;
+    use objc2_app_kit::NSWindow;
+    use std::sync::mpsc;
+
+    let run = |w: &WebviewWindow<R>| -> Result<T, String> {
+        let ptr = w.ns_window().map_err(|e| e.to_string())?;
+        // SAFETY: on the main thread (checked or hopped to below), `ptr` is the live
+        // NSWindow* of `w`, valid for the duration of this call.
+        let ns = unsafe { &*(ptr as *const NSWindow) };
+        f(ns)
+    };
+    if MainThreadMarker::new().is_some() {
+        return run(window);
+    }
+    let (tx, rx) = mpsc::channel();
+    let on_main = window.clone();
+    window
+        .run_on_main_thread(move || {
+            let _ = tx.send(run(&on_main));
+        })
+        .map_err(|e| e.to_string())?;
+    rx.recv().map_err(|e| e.to_string())?
+}

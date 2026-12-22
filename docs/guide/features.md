@@ -1,0 +1,102 @@
+# Features
+
+Everything YUI does, grouped by area. [What she can do](capabilities.md) covers the same in prose.
+
+## Character
+
+| Feature | What it does |
+| --- | --- |
+| Models | VRM 1.0 and 0.x with hot-swap, the bundled AvatarSample A, and imports you can rename or delete |
+| Emotions and motions | Every expression, reaction and ambient clip she plays ([catalog](motions.md)) |
+| Cursor gaze | Her head and eyes follow the cursor on screen, with small damped eye saccades at rest and while she tracks a target |
+| Lipsync | Mouth movement that follows speech amplitude, with a gain slider |
+| Idle liveliness | Blinking, swaying, breathing, looking around, and small eye saccades at rest, quieter under reduced motion |
+| Camera | Auto-framing, zoom with the wheel, orbit with Shift+drag, and a reset to the front view |
+| Relations | Her feelings toward you and the other characters, set by hand or by the backend |
+| Len panel | A status bubble above her head in 10 states, with a thought cloud of the latest `len.thought` lines, up to 60 characters each and a full-text tooltip ([Len UX](len-ux.md)) |
+| Len settings | On Settings › Лен: the bubble phrases, the reaction cards, and her avatar scale from 60% to 120% ([Settings](settings.md#len)) |
+
+The backend can pick all 10 emotions and the motions each character allows (8 shipped, plus the user's custom motions). Each emotion has a fallback.
+
+## Desktop pet
+
+| Feature | What it does |
+| --- | --- |
+| Overlay | Transparent, frameless, and always on top, with clicks passing through empty pixels |
+| Drag and resize | Native dragging across monitors, and resizing with Ctrl+wheel at her feet |
+| Perch and peek | She follows a moved or resized host window, and peeks around its side edge. When the active window covers her seat, she first tries a rescue: peek out, wait for input to pause, and nudge the window aside |
+| Window push-back | On Windows, a rescue nudges the covering window 32 to 96 pt sideways, or pushes it in a series of steps when her seat is farther than one push. At most 3 pushes per 60 s, with a 5 s cooldown per window; a cover inside the cooldown leaves her seated |
+| Locomotion | Walking, window-top jumps, falls that end in a landing, and climbing |
+| Touch | Clicks in six body zones play local reactions from `configs/reactions.json`: emotion, motion, and a bubble line. Four quick clicks in 3 s are boredom; a held head pat sends its cue once a minute |
+| Actions panel | Middle-click opens seven action tiles (Подбодрить, Погладить, Похвалить, Остановить ход, Позвать, Отдохнуть, Танцы) and a STOP held for 1.5 s |
+| Dances | A 440 × 620 window with a library, queue, player, volume, speed from 0.5× to 1.5×, and favorites ([Dances](dances.md)) |
+| Summon and tray | A global summon shortcut, and a tray menu with Settings, Terminal, and Quit |
+
+## Conversation and voice
+
+| Feature | What it does |
+| --- | --- |
+| Speech bubble | Streaming markdown at 40 ms per character, with **Backlog** |
+| Text input | Up to 6 image attachments by paste, drag, or picker |
+| Voice input | Voice detection through any OpenAI-compatible STT endpoint, with barge-in, or Push to talk: hold a shortcut in any app while you speak |
+| Voice output | Sentence-by-sentence TTS on Irodori, OpenAI, Fish Audio, or Qwen3-TTS ([voice direction](tts-emotion/)) |
+| Pronunciation list | `word=reading` pairs that change the voice, never the bubble |
+| Waiting filler | A thinking motion and short lines while a reply is pending, editable per language |
+| History and message window | History on the device with every Signal, and an optional message window |
+| Unified chat window | One window for every open character, with a cast row |
+| Threads | Outside conversations from coding agents, read in the Threads window; the Waiting for you chip marks those that need you, and Attach to chat hands one to her with your next send |
+| Ask window | A WebSocket backend's question in her own window beside her, answered by choice or text; a timed one shows the time left |
+
+## Backend
+
+| Feature | What it does |
+| --- | --- |
+| Chat protocols | WebSocket for an agent (OpenClaw, Hermes Agent), or Chat Completions, set on Connection ([WebSocket transport](../reference/websocket-transport.md)) |
+| Expression cues | `generate_express` for emotion, motion, and voice direction ([contract](../reference/client-context.md)) |
+| Browser tool | Web pages in ego lite, in a task space per character, from the official `browser` plugin |
+| Provider presets | OpenClaw and Hermes Agent, and a custom endpoint set by hand on Chat Completions |
+| Per-turn context | The time, the frontmost app, a screenshot, posture, and the last outcome ([format](../reference/client-context.md)) |
+| Silence | An empty reply or a bare `[SILENT]` token, taken as a silent turn |
+| Delegated tasks | On WebSocket, a chip for background work, with saved history |
+| Backend commands | Slash commands a WebSocket backend offers, run from the text input |
+| Agent setup | The Connection page connects OpenClaw or Hermes Agent through a copied setup prompt |
+| Reasoning effort | How deeply the model thinks, set on Connection; a WebSocket backend decides it itself |
+
+## Proactive and context
+
+| Feature | What it does |
+| --- | --- |
+| Scheduled greetings and Quiet for a while | Greetings at 09:00, 12:00, 18:00, and 23:00, and reactions after 5, 10, or 30 quiet minutes |
+| Screen changes | App switches after 10 minutes, and every 45 minutes in one app; shows a still eye icon on the status label while on; off by default |
+| First activity of the day | A cue on your first activity of the day; part of Scheduled greetings, and off when they are off |
+| Guardrails | Per-source debounce, hourly caps, a 2-turn chain cap, and a 10-minute proactive gap |
+| Active hours | Per-character time spans that make her speak up first more or less often, or not at all |
+| Loopback ingress | A local listener for hooks, signals, and avatar RPC; off by default |
+| Signals ingress | `POST /signals` for batches of external signals ([envelope](../reference/signals-ingress.md)) |
+| Daily briefing | Speaks dated briefings on first activity or on request, with Scheduled greetings on ([skill](https://github.com/yw0nam/YUI/blob/main/skills/yui-daily-briefing/SKILL.md)) |
+| Witness log | App switches and idle periods, kept for 14 days ([format](../reference/witness-log.md)) |
+| Workflows | Saved endpoints fired from a button on Proactive; the first run is a connection test |
+
+## Extensibility
+
+| Feature | What it does |
+| --- | --- |
+| Plugins | MCP servers and skills from [official and community plugins](https://github.com/yw0nam/YUI/tree/main/plugins) |
+| Plugins page | Installs catalog plugins and starts their servers once you approve them ([Plugins](plugins.md)) |
+| Terminal | Shells on this device, opened from the Terminal tab or by her backend |
+| Integrations | Wiring for one backend agent under `integrations/`, such as OpenClaw and Hermes |
+
+On a terminal, her first read or write asks you for Allow. That approval lasts until you press **Take back**.
+
+## Platform
+
+| Feature | What it does |
+| --- | --- |
+| Languages | English, Japanese, and Korean UI, with the OS language first. The Len page, the actions panel, the STOP plank, the confirmation card, the Dances window, and the built-in dance names use Russian labels in every UI language |
+| Appearance | Dawn and Hearth themes, following the OS by default |
+| Text size | Bubbles, chips, Threads, and settings scale; the terminal keeps its own size |
+| Configuration | Settings validated at load, with hot-reload in development |
+| Logs | One file per day, with frontend and Rust lines together ([convention](../reference/logging.md)) |
+| Platforms | macOS Apple Silicon and Windows x64; Intel Mac and Linux are not officially supported |
+
+For each release, see [What's new](whats-new.md).

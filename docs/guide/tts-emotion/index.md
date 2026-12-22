@@ -1,0 +1,45 @@
+# Voice direction
+
+> Every TTS provider declares the `voice` object its speech requests take.
+
+## What voice direction is
+
+Voice direction is the `voice` field of a `generate_express` cue: per-sentence direction for the TTS voice, in the shape the active TTS provider declares. It is separate from `emotion_id`, the VRM face blendshape. A happy face and a whispered line can fire at the same time.
+
+The model behind the active chat endpoint writes `voice` through a `generate_express` tool call. YUI consumes whatever arrives. In Chat Completions mode it comes from `chat.completion.chunk` tool-call deltas. On WebSocket, it arrives as a frame.
+
+YUI hands it to the TTS provider beside the sentence. It is never spoken or shown in the speech bubble.
+
+In WebSocket mode the cue arrives in the `segments[].cues` of `render` and `speech` frames, and the client sends the vocabulary in its `hello` and `vocabulary` frames ([WebSocket transport](../../reference/websocket-transport.md)).
+
+## The declared voice schema
+
+Each provider adapter declares its voice schema: the fields `voice` accepts, a description for each, and the bounds. The client publishes it in the tool definition, and in the WebSocket `hello` and `vocabulary` frames as `voice_schema` with a `voice_spec_id`.
+
+A provider that takes no per-sentence direction declares no schema. The tool then has no `voice` property, and the client drops every `voice` a call carries.
+
+The client validates a `voice` at one gate, for every transport, in `TtsProviderAdapter.synthesize`, against the live schema. The `voice` is dropped whole when any of these holds:
+
+- the provider or model declares no schema;
+- the call carries a `voice_spec_id` that differs from the schema's id;
+- a field fails the schema.
+
+The sentence, `emotion_id` and `motion_id` still play. A failing voice is never trimmed, truncated or repaired.
+
+## Provider shapes
+
+| Provider | `voice` | What the adapter sends |
+|---|---|---|
+| [Irodori](./irodori.md) | `tags`: up to four of the 39 emoji of the Irodori table, repeats allowed; `caption`: free text, at most 200 characters | the joined `tags` ahead of the input, and `caption` as `irodori.caption` |
+| OpenAI | `instructions`: free text, at most 200 characters | `instructions`; a `tts-1` model takes none, so the adapter declares no schema there |
+| Qwen3-TTS Base | No cue direction | The selected reference ID goes in the speech request's `voice` field. |
+| Style-Bert-VITS2 | No cue direction | The server uses `Neutral`. **Voice tuning** sets style weight and length. |
+| Fish Audio | `direction`: free text, at most 200 characters | one `[...]` pair ahead of the text; a `[` or `]` inside the direction is removed, because Fish reads it as the edge of a direction |
+
+The full rules of the schema subset are in [`client-context.md` § Voice schema](../../reference/client-context.md#voice-schema). To add a provider, see [Add a TTS provider](../add-a-tts-provider.md).
+
+## See also
+
+- [`client-context.md`](../../reference/client-context.md): the `generate_express` cue contract handed to the backend agent.
+- [`configuration.md`](../../reference/configuration.md#voice): every voice key, and what each provider sends.
+- [`src/contract/types.ts`](https://github.com/yw0nam/YUI/blob/main/src/contract/types.ts): the contract shapes, `VoiceSchema` included.

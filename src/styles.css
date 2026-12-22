@@ -1,0 +1,101 @@
+/* YUI global styles.
+   Transparent desktop-pet window: body background transparent — paired with tauri.conf.json app.windows[0].transparent=true. */
+
+@import "./ui/tokens.css";
+
+/* Bundled variable font — one file covers Korean, Japanese and Latin. */
+@font-face {
+  font-family: "Pretendard JP Variable";
+  font-weight: 45 920;
+  font-display: swap;
+  src: url("/fonts/PretendardJPVariable.woff2") format("woff2-variations");
+}
+
+:root {
+  font-family: var(--yui-font);
+  /* Pet window chrome (AC-27): left gutter for the 66 px rail, top band for the status bubble and
+     the thought cloud. The avatar stage keeps its 400×600 box and does not move on screen. */
+  --yui-pet-chrome-left: 76px;
+  --yui-pet-chrome-top: 112px;
+}
+
+html,
+body {
+  margin: 0;
+  padding: 0;
+  /* Transparent window: leave everything outside the character silhouette empty (click-through is Rust hit-test). */
+  background: transparent;
+  /* Fixed stage — no scroll. Windows draws classic scrollbars even for sub-1px overflow
+     from fractional-DPI rounding, so block it at the source. */
+  overflow: hidden;
+}
+
+#app {
+  width: 100vw;
+  height: 100vh;
+}
+
+/* Root — positioning context. Stacks the stage (drag) + .yui-ui overlay. */
+.yui-root {
+  position: relative;
+  width: 100%;
+  height: 100%;
+}
+
+/* VRM stage — the full transparent area. The renderer fills its canvas here. */
+.yui-stage {
+  position: absolute;
+  inset: 0;
+}
+
+/* Pet window only: the stage box sits inside the chrome (see --yui-pet-chrome-*) so the rail and
+   the status bubble have room in the window while the avatar stays where it was on screen. */
+.yui-root > .yui-stage {
+  left: var(--yui-pet-chrome-left);
+  top: var(--yui-pet-chrome-top);
+}
+
+/* The overlay surfaces (speech bubble, input, chips) sit on the stage box as well, so their
+   alignment with the avatar is exactly what it was before the chrome. */
+.yui-root > .yui-ui {
+  left: var(--yui-pet-chrome-left);
+  top: var(--yui-pet-chrome-top);
+  width: calc(100% - var(--yui-pet-chrome-left));
+}
+
+/* The WebGL canvas fills the stage. Background is transparent via renderer alpha. */
+.yui-stage canvas {
+  display: block;
+  width: 100%;
+  height: 100%;
+}
+
+/* Step aside: the stage fades out before the shell hides the window and back in on Resume. */
+.yui-stage {
+  transition:
+    opacity var(--yui-dur) var(--yui-ease),
+    transform var(--yui-dur) var(--yui-ease);
+}
+
+.yui-stage.is-away {
+  opacity: 0;
+  transform: translateY(6px);
+  pointer-events: none;
+  transition-duration: var(--yui-dur-fast);
+}
+
+/* Launch entrance: hides the stage until the first entrance_peek frame renders. */
+.yui-stage.is-entrance-hidden {
+  visibility: hidden;
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .yui-stage {
+    transition: opacity var(--yui-dur) var(--yui-ease);
+  }
+
+  .yui-stage.is-away {
+    transform: none;
+    transition-duration: var(--yui-dur-fast);
+  }
+}

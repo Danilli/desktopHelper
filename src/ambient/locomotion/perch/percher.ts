@@ -1,0 +1,910 @@
+/**
+ * Ambient perched walking — while the character sits on a foreign window she dwells,
+ * stands up on the window's top edge, strolls a short way along it, and sits back down.
+ *
+ * The sit pin is suspended for the length of the walk and restored from wherever the
+ * window actually landed, so the loop owns the seat the whole time: it either resumes it
+ * or abandons it, and only a lost host takes the published exit path. She stands up before
+ * the walk and sits down before the seat is taken, the window easing up and down over the
+ * crossfade.
+ *
+ * A stroll with no window to jump across to now and then walks off the host's nearer edge
+ * instead and lets the fall take her. The same loop takes the seat at the other end: a
+ * fall that comes down on a window top hands it back through landOn().
+ */
+
+import type {
+  FallConfig,
+  JumpConfig,
+  PerchWalkConfig,
+} from "../../../config/validators/avatar/types";
+import type { MotionKind, WindowRect } from "../../../contract";
+import type { WindowDropSource } from "../../../dispatcher/sources/gesture/window-drop/window-drop-source";
+import type { ReadFootprint } from "../../../io/window/geometry/footprint";
+import {
+  MOVE_TH,
+  PERCH_AMBIGUOUS_LOST_TICKS,
+  PERCH_MOTION_ID,
+  PERCH_POLL_MS,
+  uncoveredSpan,
+} from "../../../io/window/geometry/perch";
+import {
+  monitorAtLogical,
+  type ScreenMonitor,
+  type ScreenWindow,
+} from "../../../io/window/geometry/screen-geometry";
+import { createLogger } from "../../../logger";
+import type { TickFn } from "../../../renderer";
+import { type Rng, randRange } from "../../liveliness/cues";
+import { prefersReducedMotion } from "../../liveliness/tier1";
+import type { Sitter } from "../sitter";
+import { WALK_YAW_EASE_MS } from "../walk/walker";
+import { type JumpOutcome, type JumpPlan, pickJumpTarget } from "./jumper";
+
+const log = createLogger("percher");
+
+export function nextPerchDwell(cfg: PerchWalkConfig, rng: Rng = Math.random): number {
+  return randRange(cfg.dwell_min_ms, cfg.dwell_max_ms, rng);
+}
+
+export function planPerchStroll(opts: {
+  currentX: number;
+  winLeft: number;
+  winRight: number;
+  charHpx: number;
+  cfg: PerchWalkConfig;
+  rng?: Rng;
+}): { centerX: number; direction: -1 | 1 } | null {
+  const rng = opts.rng ?? Math.random;
+  const margin = opts.cfg.edge_margin_frac * opts.charHpx;
+  const left = opts.winLeft + margin;
+  const right = opts.winRight - margin;
+  if (right < left) return null;
+  const roomLeft = opts.currentX - left;
+  const roomRight = right - opts.currentX;
+  const leftOk = roomLeft >= opts.cfg.distance_min_px;
+  const rightOk = roomRight >= opts.cfg.distance_min_px;
+  if (!leftOk && !rightOk) return null;
+  const direction: -1 | 1 = leftOk && rightOk ? (rng() < 0.5 ? -1 : 1) : leftOk ? -1 : 1;
+  const room = direction < 0 ? roomLeft : roomRight;
+  const max = Math.min(opts.cfg.distance_max_px, room);
+  const distance = randRange(opts.cfg.distance_min_px, max, rng);
+  const centerX = Math.min(right, Math.max(left, opts.currentX + direction * distance));
+  return { centerX, direction };
+}
+
+/**
+ * Where a step-off walks to: the nearer end of the walkable stretch, and a width past it.
+ * A spot outside the work area is off the screen she is on, where nothing would catch her
+ * and no floor is in reach, so that edge is passed over for the other one.
+ */
+export function planStepOff(opts: {
+  currentX: number;
+  span: { left: number; right: number };
+  /** How far past the edge she walks — the same room a landing surface has to offer. */
+  roomPx: number;
+  /** Screen-point x range she has to come down inside; `right` is the first x past it. */
+  workArea: { left: number; right: number };
+  rng: Rng;
+}): { edge: "left" | "right"; toX: number } | null {
+  const { currentX, span, roomPx, workArea, rng } = opts;
+  if (span.right < span.left) return null;
+  const toLeft = currentX - span.left;
+  const toRight = span.right - currentX;
+  const nearer: "left" | "right" =
+    toLeft === toRight ? (rng() < 0.5 ? "left" : "right") : toLeft < toRight ? "left" : "right";
+  for (const edge of [nearer, nearer === "left" ? "right" : "left"] as const) {
+    const toX = edge === "left" ? span.left - roomPx : span.right + roomPx;
+    if (toX >= workArea.left && toX < workArea.right) return { edge, toX };
+  }
+  return null;
+}
+
+/**
+ * The whole stretch she can walk from the host: its own uncovered top, plus every window
+ * whose top is level with it within `tolerancePx` and butts against or overlaps the end
+ * reached so far. Heights are measured against the host itself, so a chain of neighbours
+ * cannot drift further than the tolerance from the surface she started on.
+ */
+export function walkableLedge(args: {
+  /** Front-to-back, topmost first. */
+  windows: WindowRect[];
+  hostIndex: number;
+  currentX: number;
+  tolerancePx: number;
+}): { left: number; right: number; surfaces: WindowRect[] } {
+  const { windows, hostIndex, currentX, tolerancePx } = args;
+  const host = windows[hostIndex];
+  const span = uncoveredSpan(windows, hostIndex, currentX);
+  const surfaces = [host];
+  const taken = new Set([hostIndex]);
+  let { left, right } = span;
+
+  /** The front-most window that carries the ledge past `end`, and how far it carries it. */
+  function beyond(end: number, side: "left" | "right"): { index: number; end: number } | null {
+    for (const [index, candidate] of windows.entries()) {
+      if (taken.has(index)) continue;
+      if (Math.abs(candidate.y - host.y) > tolerancePx) continue;
+      const reaches =
+        side === "right"
+          ? candidate.x <= end && candidate.x + candidate.width > end
+          : candidate.x + candidate.width >= end && candidate.x < end;
+      if (!reaches) continue;
+      // Its own stretch is measured just past the seam: a window in front covering the
+      // seam leaves that stretch short of it, and there is nothing to step onto.
+      const reach = uncoveredSpan(windows, index, side === "right" ? end + 1 : end - 1);
+      if (side === "right" ? reach.left > end : reach.right < end) continue;
+      return { index, end: side === "right" ? reach.right : reach.left };
+    }
+    return null;
+  }
+
+  for (let next = beyond(right, "right"); next; next = beyond(next.end, "right")) {
+    right = next.end;
+    taken.add(next.index);
+    surfaces.push(windows[next.index]);
+  }
+  for (let next = beyond(left, "left"); next; next = beyond(next.end, "left")) {
+    left = next.end;
+    taken.add(next.index);
+    surfaces.push(windows[next.index]);
+  }
+  return { left, right, surfaces };
+}
+
+/** Whether a window has slid far enough to no longer be the one a plan was made on. */
+function hasMoved(now: WindowRect, then: { x: number; y: number }): boolean {
+  return Math.abs(now.x - then.x) > MOVE_TH || Math.abs(now.y - then.y) > MOVE_TH;
+}
+
+/** The window the perch loop drives: reads its frame, writes its origin. */
+export type PercherWindow = Pick<ScreenWindow, "frame" | "moveTo">;
+
+export interface PercherDeps {
+  renderer: {
+    onTick(fn: TickFn): () => void;
+    setBodyYaw(rad: number, easeMs: number): void;
+    /** The committed motion and its registry kind. null when nothing is playing. */
+    getCurrentMotion(): { id: string; kind: MotionKind } | null;
+  };
+  getWindow(): PercherWindow;
+  /** Where she is on screen, in screen points. */
+  footprint: ReadFootprint;
+  listWindows(): Promise<WindowRect[]>;
+  listMonitors(): Promise<ScreenMonitor[]>;
+  getConfig(): PerchWalkConfig;
+  getJumpConfig(): JumpConfig;
+  /** The fall's knobs — the step-off rolls against them and walks by their landing room. */
+  getFallConfig(): FallConfig;
+  walker: {
+    walkTo(toX: number, onAccepted?: () => void): Promise<"arrived" | "lost">;
+    cancel(): void;
+  };
+  jumper: {
+    jump(
+      plan: JumpPlan,
+      at: { anchor: { x: number; y: number }; charHpx: number },
+      onTakeoff?: () => void,
+    ): Promise<JumpOutcome>;
+    cancel(): void;
+  };
+  /** The seat transitions: the stand before a walk, the sit before a seat is taken. */
+  sitter: Pick<Sitter, "sitDown" | "standUp" | "cancel">;
+  dropSource: Pick<
+    WindowDropSource,
+    "armedSit" | "suspendSit" | "resumeSit" | "abandonSit" | "adoptSit" | "release"
+  >;
+  /** A turn is in flight or speech is still playing. */
+  isBusy(): boolean;
+  onWalkStart(): void;
+  onWalkEnd(): void;
+  onWalkCancel(): void;
+  onSit(target: WindowRect, edgeLocalYpx: number): void;
+  /** The host went away — the character is left standing on nothing. */
+  onHostLost(): void;
+  /** A jump lost the window it was aimed at — the character is left in mid-air. */
+  onTargetLost(): void;
+  /** The jump clip has the body and the old seat is gone — she is committed to the arc. */
+  onTakeoff(): void;
+  /** She walked off the host's edge on purpose and is standing on nothing. */
+  onStepOff(): void;
+  rng?: Rng;
+  /** Defaults to the OS setting; injected in tests. */
+  reducedMotion?: () => boolean;
+}
+
+export interface Percher {
+  start(): void;
+  /**
+   * A fall came down on `target` — take the seat there once the body is back on the
+   * ambient baseline. The window is watched until then, and one that closes or slides
+   * away starts the next fall instead.
+   */
+  landOn(target: WindowRect): void;
+  cancel(): void;
+  stop(): void;
+}
+
+export function createPercher(deps: PercherDeps): Percher {
+  const rng = deps.rng ?? Math.random;
+  const reducedMotion = deps.reducedMotion ?? prefersReducedMotion;
+  let unsub: (() => void) | null = null;
+  let stopped = true;
+  let generation = 0;
+  let dwellAtMs = -1;
+  let nowMs = 0;
+  let starting = false;
+  /** Generation holding a suspended sit, if any — whoever owns it must resume or abandon it. */
+  let suspendedAt: number | null = null;
+  /** A walk cue is out and owes its close, whether or not a host is being watched. */
+  let walkCueOpen = false;
+  /**
+   * A window a fall put her on, waiting for the body to come back before it is taken. The
+   * touchdown clip runs for seconds, so the window is watched for the whole wait.
+   */
+  let landing: { target: WindowRect; nextWatchAtMs: number; watching: boolean } | null = null;
+  let stroll: {
+    /** The ledge she is walking, host first — her feet may end on any of them. */
+    surfaces: WindowRect[];
+    /** The surface last found under her feet, as it was when the ledge was measured. */
+    under: WindowRect;
+    /** The leg walks off the ledge on purpose, so an empty patch under the feet is the plan. */
+    stepOff: boolean;
+    nextWatchAtMs: number;
+    lostStreak: number;
+    watching: boolean;
+  } | null = null;
+
+  function alive(startedAt: number): boolean {
+    return !stopped && generation === startedAt;
+  }
+
+  /** Drop a live suspension without a cue — the seat is gone and nothing announces it. */
+  function abandonSuspension(): void {
+    if (suspendedAt === null) return;
+    suspendedAt = null;
+    deps.dropSource.abandonSit();
+  }
+
+  /** Open the walk cue, once per attempt however many legs it turns out to have. */
+  function startWalkCue(): void {
+    if (walkCueOpen) return;
+    walkCueOpen = true;
+    deps.onWalkStart();
+  }
+
+  function endWalkCue(): void {
+    if (!walkCueOpen) return;
+    walkCueOpen = false;
+    deps.onWalkEnd();
+  }
+
+  /** Close it the interrupted way — the posture and the hit test still need the news. */
+  function cancelWalkCue(): void {
+    if (!walkCueOpen) return;
+    walkCueOpen = false;
+    deps.onWalkCancel();
+  }
+
+  function rearmDwell(): void {
+    dwellAtMs = nowMs + nextPerchDwell(deps.getConfig(), rng);
+  }
+
+  /**
+   * Whether the body is on a clip this loop may take it from: the perch hold is its own
+   * baseline, and every other clip — its own kind included — outranks it.
+   */
+  function onBaseline(): boolean {
+    const motion = deps.renderer.getCurrentMotion();
+    return motion !== null && (motion.kind === "ambient" || motion.id === PERCH_MOTION_ID);
+  }
+
+  function cancel(): void {
+    generation++;
+    dwellAtMs = -1;
+    starting = false;
+    landing = null;
+    if (stroll) deps.walker.cancel();
+    stroll = null;
+    deps.jumper.cancel();
+    deps.sitter.cancel();
+    cancelWalkCue();
+    abandonSuspension();
+  }
+
+  function loseHost(startedAt: number, lost: WindowRect): void {
+    if (!alive(startedAt)) return;
+    log.info("host_lost", { windowNumber: lost.windowNumber });
+    generation++;
+    stroll = null;
+    dwellAtMs = -1;
+    starting = false;
+    suspendedAt = null;
+    deps.walker.cancel();
+    endWalkCue();
+    deps.dropSource.release();
+    deps.onHostLost();
+  }
+
+  /**
+   * Which of the ledge's windows holds her feet, front-most first in the stack as it is
+   * now, paired with the rect it had when the ledge was measured.
+   */
+  function underFeet(
+    windows: WindowRect[],
+    surfaces: WindowRect[],
+    feetX: number,
+  ): { index: number; fresh: WindowRect; recorded: WindowRect } | null {
+    for (const [index, fresh] of windows.entries()) {
+      const recorded = surfaces.find((s) => s.windowNumber === fresh.windowNumber);
+      if (!recorded || feetX < fresh.x || feetX > fresh.x + fresh.width) continue;
+      return { index, fresh, recorded };
+    }
+    return null;
+  }
+
+  /** Whether a window raised in front of the surface at `index` reaches over her feet. */
+  function feetCovered(windows: WindowRect[], index: number, feetX: number): boolean {
+    const span = uncoveredSpan(windows, index, feetX);
+    return feetX < span.left || feetX > span.right;
+  }
+
+  /** Whether any of the walked surfaces is still in the stack. */
+  function ledgeStanding(windows: WindowRect[], surfaces: WindowRect[]): boolean {
+    return surfaces.some((surface) => windows.some((w) => w.windowNumber === surface.windowNumber));
+  }
+
+  /**
+   * Watch whichever of the ledge's windows her feet are over, which changes as she walks
+   * across a seam. Nothing under them, a surface dragged away, or one covered where she
+   * stands leaves her over nothing, and the published exit hands her to the fall.
+   */
+  function watchHost(): void {
+    const active = stroll;
+    if (!active || active.watching || nowMs < active.nextWatchAtMs) return;
+    active.nextWatchAtMs = nowMs + PERCH_POLL_MS;
+    active.watching = true;
+    const startedAt = generation;
+    void Promise.all([deps.listWindows(), deps.footprint()])
+      .then(([windows, footprint]) => {
+        if (!alive(startedAt) || stroll !== active || !footprint) return;
+        const feetX = footprint.feet.x;
+        const under = underFeet(windows, active.surfaces, feetX);
+        if (!under) {
+          // The last stretch of a step-off is past the ledge's outer edge, where there is
+          // no surface by construction; the arrival hands her to the fall. A ledge that has
+          // gone with her feet still on it is the other empty patch, and that one is a loss.
+          if (active.stepOff && ledgeStanding(windows, active.surfaces)) return;
+          loseHost(startedAt, active.under);
+          return;
+        }
+        active.lostStreak = hasMoved(under.fresh, under.recorded) ? active.lostStreak + 1 : 0;
+        if (active.lostStreak >= PERCH_AMBIGUOUS_LOST_TICKS) {
+          loseHost(startedAt, under.recorded);
+          return;
+        }
+        if (feetCovered(windows, under.index, feetX)) {
+          loseHost(startedAt, under.recorded);
+          return;
+        }
+        active.under = under.recorded;
+      })
+      .catch((error) => log.warn("host_watch_failed", { degrade: true, error: String(error) }))
+      .finally(() => {
+        active.watching = false;
+      });
+  }
+
+  /**
+   * Cross to the neighbour she has just walked to the edge for. The host is given up on
+   * the takeoff beat and not a moment sooner, so a jump that never leaves the ground still
+   * has a seat to put back, while one that leaves and loses its target hangs in mid-air
+   * for the fall to take.
+   */
+  async function runJump(
+    startedAt: number,
+    plan: JumpPlan,
+    host: WindowRect,
+    anchor: { x: number; y: number },
+    charHpx: number,
+    win: PercherWindow,
+  ): Promise<JumpOutcome> {
+    const target = plan.target;
+    const outcome = await deps.jumper.jump(plan, { anchor, charHpx }, () => {
+      // Point of no return: the clip has the body and the target is confirmed, so the
+      // host goes for good. No exit cue — the seat was not lost, she jumped off it.
+      startWalkCue();
+      abandonSuspension();
+      log.info("jump_start", {
+        from: host.windowNumber,
+        to: target.windowNumber,
+        gap: Math.round(Math.abs(plan.landingX - plan.takeoffX)),
+        dy: Math.round(target.y - host.y),
+      });
+      deps.onTakeoff();
+    });
+    if (!alive(startedAt)) return "cancelled";
+    if (outcome === "refused" || outcome === "cancelled") return outcome;
+    if (outcome === "lost") {
+      log.info("jump_lost", { windowNumber: target.windowNumber });
+      endWalkCue();
+      // Nothing else squares her up on the way down, and she fell out of a turn.
+      deps.renderer.setBodyYaw(0, WALK_YAW_EASE_MS);
+      deps.onTargetLost();
+      return outcome;
+    }
+    await settleOn(startedAt, target, plan.landingX, anchor, charHpx, win, "jump");
+    return outcome;
+  }
+
+  /**
+   * Take the seat on the window she has come to rest on, pinned to where that window
+   * actually is. Ends the walk and starts the next dwell.
+   */
+  function commitSit(surface: WindowRect, windowY: number, charHpx: number): void {
+    const edgeLocalYpx = surface.y - windowY;
+    // A leg that ran squares her up on its way out, but one that never started or never
+    // arrived does not, and she would sit down still side-on.
+    deps.renderer.setBodyYaw(0, WALK_YAW_EASE_MS);
+    // The cue closes before the seat event, so the posture settles on sitting, not standing.
+    endWalkCue();
+    deps.onSit(surface, edgeLocalYpx);
+    deps.dropSource.adoptSit(
+      surface.windowNumber,
+      { x: surface.x, y: surface.y },
+      charHpx,
+      "commit",
+    );
+    rearmDwell();
+  }
+
+  /**
+   * Sit down where she stands, the window easing down with the crossfade, and read back where that
+   * leaves it. null when the transition was cut short or the loop has moved on.
+   */
+  async function sitDownHere(
+    startedAt: number,
+    win: PercherWindow,
+  ): Promise<{ x: number; y: number } | null> {
+    if ((await deps.sitter.sitDown({ win })) !== "done" || !alive(startedAt)) return null;
+    const applied = await win.frame();
+    return alive(startedAt) ? { x: applied.x, y: applied.y } : null;
+  }
+
+  /**
+   * Take the seat on a window top she is already standing on, whether a jump or a fall put
+   * her there: a short leg along the uncovered stretch, then the sit read from where the
+   * window actually ended up. A target that has closed or moved by the time the stack is
+   * read leaves her over nothing, and the fall takes her.
+   */
+  async function settleOn(
+    startedAt: number,
+    target: WindowRect,
+    landingX: number,
+    anchor: { x: number; y: number },
+    charHpx: number,
+    win: PercherWindow,
+    from: "jump" | "fall",
+  ): Promise<void> {
+    // The stack she planned against is a walk and a flight old by now; a window that has
+    // slid over the target's top since then bounds this leg.
+    const windows = await deps.listWindows();
+    if (!alive(startedAt)) return;
+    const targetIndex = windows.findIndex((w) => w.windowNumber === target.windowNumber);
+    const host = windows[targetIndex];
+    // The window she came to rest on is the one the stack has now. Closed, slid out from
+    // under her feet, or covered where she stands, and she is over nothing — which is what
+    // the fall is for; sitting her on the rect it used to have would pin her to mid-air.
+    const lost = landingLoss(windows, targetIndex, target, landingX);
+    if (lost !== null) {
+      log.info("perch_landing_lost", { windowNumber: target.windowNumber, from, reason: lost });
+      endWalkCue();
+      deps.renderer.setBodyYaw(0, WALK_YAW_EASE_MS);
+      deps.onTargetLost();
+      return;
+    }
+    const span = uncoveredSpan(windows, targetIndex, landingX);
+    // A user who asked for no motion gets the seat and none of the walk to it.
+    const leg = reducedMotion()
+      ? null
+      : planPerchStroll({
+          currentX: landingX,
+          winLeft: span.left,
+          winRight: span.right,
+          charHpx,
+          cfg: deps.getConfig(),
+          rng,
+        });
+    if (leg) {
+      // She is standing on the target now, so the last stretch watches that window.
+      const walked = await deps.walker.walkTo(leg.centerX - anchor.x, () => {
+        startWalkCue();
+        stroll = {
+          surfaces: [host],
+          under: host,
+          stepOff: false,
+          nextWatchAtMs: nowMs + PERCH_POLL_MS,
+          lostStreak: 0,
+          watching: false,
+        };
+      });
+      if (!alive(startedAt)) return;
+      stroll = null;
+      // A leg that stopped short still stopped somewhere on the target's top, and the
+      // seat is read from where she actually is — so she sits there rather than being
+      // left standing with nothing armed and nothing scheduled to move her again.
+      if (walked !== "arrived") log.debug("perch_leg_short", { windowNumber: host.windowNumber });
+    }
+    const applied = await sitDownHere(startedAt, win);
+    if (!applied) {
+      // A cancelled loop has closed the cue already; a lost sit-down owes the close itself.
+      endWalkCue();
+      return;
+    }
+    log.info("perch_landed", {
+      windowNumber: host.windowNumber,
+      x: Math.round(applied.x + anchor.x),
+      from,
+    });
+    commitSit(host, applied.y, charHpx);
+  }
+
+  /** Read what the tail needs about the body and the screen, then take the seat. */
+  async function runLanding(startedAt: number, target: WindowRect): Promise<void> {
+    const win = deps.getWindow();
+    const [frame, footprint] = await Promise.all([win.frame(), deps.footprint()]);
+    if (!alive(startedAt)) return;
+    // A body the renderer cannot project yet leaves the landing where it is, for a later
+    // tick to take — dropping it would strand her standing on the window she came down on.
+    if (!footprint) return;
+    landing = null;
+    // The feet's offset inside the window, which every walk target is measured from.
+    const anchor = { x: footprint.feet.x - frame.x, y: footprint.feet.y - frame.y };
+    await settleOn(startedAt, target, footprint.feet.x, anchor, footprint.box.height, win, "fall");
+  }
+
+  async function strollOnce(): Promise<void> {
+    const startedAt = generation;
+    const armed = deps.dropSource.armedSit();
+    if (armed?.origin !== "commit") return;
+    // The same ownership order the floor stroll keeps, except that the perch hold is this
+    // loop's own baseline: it holds the body for as long as the sit lasts, so waiting for it
+    // to end would mean never strolling.
+    if (reducedMotion() || deps.isBusy() || !onBaseline()) {
+      log.debug("stroll_skipped", { reason: "gated" });
+      rearmDwell();
+      return;
+    }
+    const win = deps.getWindow();
+    const [frame, windows, monitors, footprint] = await Promise.all([
+      win.frame(),
+      deps.listWindows(),
+      deps.listMonitors(),
+      deps.footprint(),
+    ]);
+    if (!alive(startedAt)) return;
+    if (!footprint) return;
+    // The feet's offset inside the window, which every walk target is measured from.
+    const anchor = { x: footprint.feet.x - frame.x, y: footprint.feet.y - frame.y };
+    const charHpx = footprint.box.height;
+    const charWpx = footprint.box.width;
+    const hostIndex = windows.findIndex(
+      (candidate) => candidate.windowNumber === armed.windowNumber,
+    );
+    const host = windows[hostIndex];
+    if (!host) {
+      deps.dropSource.release();
+      deps.onHostLost();
+      return;
+    }
+    // Standing puts the feet on the host's top edge; a window the work area would clamp
+    // off that edge is no surface to walk, so the sit stays. The screen is the one the feet
+    // are on — a window straddling a screen edge has its origin off every monitor.
+    const monitor = monitorAtLogical(monitors, footprint.feet.x, footprint.feet.y);
+    const standingY = host.y - anchor.y;
+    if (!monitor || standingY < monitor.workArea.y) {
+      log.debug("stroll_skipped", { reason: "work_area" });
+      rearmDwell();
+      return;
+    }
+    const fromX = footprint.feet.x;
+    const cfg = deps.getConfig();
+    const ledge = walkableLedge({
+      windows,
+      hostIndex,
+      currentX: fromX,
+      tolerancePx: cfg.level_tolerance_px,
+    });
+    // A neighbour she could cross to turns the stroll into a walk to the host's edge on
+    // that side, now and then. Rolling only once one exists keeps the draw meaningful.
+    const jumpCfg = deps.getJumpConfig();
+    const neighbour = pickJumpTarget({
+      windows,
+      hostIndex,
+      currentX: fromX,
+      charHpx,
+      charWpx,
+      perchCfg: cfg,
+      jumpCfg,
+      minStandingTop: monitor.workArea.y + anchor.y,
+      levelTolerancePx: cfg.level_tolerance_px,
+    });
+    const jumpTo = neighbour !== null && rng() < jumpCfg.probability ? neighbour : null;
+    const plan = jumpTo
+      ? null
+      : planPerchStroll({
+          currentX: fromX,
+          winLeft: ledge.left,
+          winRight: ledge.right,
+          charHpx,
+          cfg,
+          rng,
+        });
+    // Nowhere to cross to is what makes stepping off the edge the interesting way out,
+    // narrow ledges included. The roll comes last so a stroll draws the same either way.
+    const fallCfg = deps.getFallConfig();
+    const stepOff =
+      neighbour === null && rng() < fallCfg.step_off_probability
+        ? planStepOff({
+            currentX: fromX,
+            span: ledge,
+            roomPx: fallCfg.land_room_frac * charWpx,
+            workArea: {
+              left: monitor.workArea.x,
+              right: monitor.workArea.x + monitor.workArea.width,
+            },
+            rng,
+          })
+        : null;
+    if (!jumpTo && !stepOff && !plan) {
+      log.debug("stroll_skipped", { reason: "no_room" });
+      rearmDwell();
+      return;
+    }
+    const toX = jumpTo ? jumpTo.takeoffX : (stepOff?.toX ?? plan?.centerX ?? fromX);
+    const suspended = deps.dropSource.suspendSit();
+    if (!suspended) return;
+    suspendedAt = startedAt;
+    try {
+      if (suspended.origin !== "commit") return;
+      if ((await deps.sitter.standUp(win, standingY)) !== "done") return;
+      if (!alive(startedAt)) return;
+      // Where the window manager actually put the window, which is what decides whether the
+      // feet ended up on the edge or somewhere down the window's face.
+      const stood = await win.frame();
+      if (!alive(startedAt)) return;
+      let accepted = false;
+      const walked = await deps.walker.walkTo(toX - anchor.x, () => {
+        accepted = true;
+        startWalkCue();
+        stroll = {
+          surfaces: ledge.surfaces,
+          under: host,
+          stepOff: stepOff !== null,
+          nextWatchAtMs: nowMs + PERCH_POLL_MS,
+          lostStreak: 0,
+          watching: false,
+        };
+        if (stepOff) {
+          log.info("step_off_start", {
+            windowNumber: host.windowNumber,
+            edge: stepOff.edge,
+            toX: Math.round(toX),
+          });
+          return;
+        }
+        log.info("stroll_start", {
+          windowNumber: host.windowNumber,
+          ...(ledge.surfaces.length > 1
+            ? { ledge: ledge.surfaces.map((surface) => surface.windowNumber) }
+            : {}),
+          fromX: Math.round(fromX),
+          toX: Math.round(toX),
+          direction: plan?.direction ?? (toX >= fromX ? 1 : -1),
+          hostTop: host.y,
+          anchorY: anchor.y,
+          standingY: Math.round(standingY),
+          windowY: Math.round(stood.y),
+        });
+      });
+      if (!alive(startedAt)) return;
+      stroll = null;
+      // Her feet are past the host's edge now, so the fall the drop starts finds the next
+      // surface below rather than the window she just left. No exit cue: she left on
+      // purpose, and no clip of her own — the fall's own posture takes it from here.
+      if (stepOff && walked === "arrived") {
+        abandonSuspension();
+        endWalkCue();
+        deps.onStepOff();
+        return;
+      }
+      // Arriving is the whole question: a walk resolves "arrived" without accepting when
+      // she already stands on the spot, and a jump from there still owes a walk cue —
+      // which the takeoff opens, so a jump that never leaves owes nothing.
+      if (jumpTo && walked === "arrived") {
+        // Only a refusal leaves her still on the host, with the seat to put back.
+        if ((await runJump(startedAt, jumpTo, host, anchor, charHpx, win)) !== "refused") {
+          return;
+        }
+        if (!alive(startedAt)) return;
+        // The jump turned her toward a neighbour she is not going to after all; square
+        // her up before she sits back down on the host.
+        deps.renderer.setBodyYaw(0, WALK_YAW_EASE_MS);
+      }
+      if (!accepted) log.debug("stroll_skipped", { reason: "not_accepted" });
+      // Which of the ledge's windows the leg left her over decides the seat: the host she
+      // started on, a surface across a seam, or nothing at all.
+      const [applied, arrived] = await Promise.all([win.frame(), deps.listWindows()]);
+      if (!alive(startedAt)) return;
+      const appliedX = applied.x + anchor.x;
+      if (stepOff) {
+        // Her feet read out past the ledge either way, so the host itself answers it: still
+        // standing and it is hers to sit back on, gone and there is nothing under her.
+        if (!ledgeStanding(arrived, [host])) {
+          loseHost(startedAt, host);
+          return;
+        }
+      } else {
+        const under = underFeet(arrived, ledge.surfaces, appliedX);
+        // A surface raised over between the last poll and this read is no seat either.
+        if (!under || feetCovered(arrived, under.index, appliedX)) {
+          loseHost(startedAt, host);
+          return;
+        }
+        if (under.fresh.windowNumber !== host.windowNumber) {
+          const seated = await sitDownHere(startedAt, win);
+          if (!seated) return;
+          abandonSuspension();
+          log.info("perch_crossed", {
+            from: host.windowNumber,
+            to: under.fresh.windowNumber,
+            x: Math.round(appliedX),
+          });
+          commitSit(under.fresh, seated.y, charHpx);
+          return;
+        }
+      }
+      const seated = await sitDownHere(startedAt, win);
+      if (!seated) return;
+      const edgeLocalYpx = host.y - seated.y;
+      suspendedAt = null;
+      deps.dropSource.resumeSit(edgeLocalYpx);
+      endWalkCue();
+      log.info("resit", {
+        windowNumber: host.windowNumber,
+        x: Math.round(appliedX),
+        edgeLocalYpx: Math.round(edgeLocalYpx),
+        windowY: Math.round(seated.y),
+      });
+      deps.onSit(host, edgeLocalYpx);
+      rearmDwell();
+    } finally {
+      if (alive(startedAt)) {
+        if (stroll) {
+          stroll = null;
+          deps.walker.cancel();
+        }
+        // Every exit from the attempt owes the cue its close; a completed seat closed it already.
+        endWalkCue();
+      }
+      // Anything but a completed re-sit leaves the seat unrecoverable — drop it silently
+      // rather than leave the drop source armed on a suspension nobody owns.
+      if (suspendedAt === startedAt) abandonSuspension();
+    }
+  }
+
+  /**
+   * Why the window she came down on is no longer a seat: closed, slid out from under her,
+   * or covered where she stands by a window raised in front of it. The feet point itself
+   * has to lie on the uncovered stretch; how much room it leaves either side is the walk's
+   * business. Null while the window still holds her, and while the feet x cannot be read.
+   */
+  function landingLoss(
+    windows: WindowRect[],
+    index: number,
+    target: WindowRect,
+    feetX: number | null,
+  ): "gone" | "moved" | "covered" | null {
+    const now = index < 0 ? undefined : windows[index];
+    if (now === undefined) return "gone";
+    if (hasMoved(now, target)) return "moved";
+    if (feetX === null) return null;
+    const span = uncoveredSpan(windows, index, feetX);
+    return feetX < span.left || feetX > span.right ? "covered" : null;
+  }
+
+  /**
+   * Watch the window she came down on while the touchdown clip still holds the body. It is
+   * seconds long, and a window closed, dragged away or raised over her feet in that time
+   * leaves her over nothing: the fall starts at once — `falling` outranks the clip — rather
+   * than at the clip's end.
+   */
+  function watchLanding(): void {
+    const pending = landing;
+    if (!pending || pending.watching || nowMs < pending.nextWatchAtMs) return;
+    pending.nextWatchAtMs = nowMs + PERCH_POLL_MS;
+    pending.watching = true;
+    const startedAt = generation;
+    void Promise.all([deps.listWindows(), deps.footprint()])
+      .then(([windows, footprint]) => {
+        if (!alive(startedAt) || landing !== pending) return;
+        const index = windows.findIndex((w) => w.windowNumber === pending.target.windowNumber);
+        const feetX = footprint === null ? null : footprint.feet.x;
+        const lost = landingLoss(windows, index, pending.target, feetX);
+        if (lost === null) return;
+        log.info("landing_lost", { windowNumber: pending.target.windowNumber, reason: lost });
+        landing = null;
+        deps.onTargetLost();
+      })
+      .catch((error) => log.warn("landing_watch_failed", { degrade: true, error: String(error) }))
+      .finally(() => {
+        pending.watching = false;
+      });
+  }
+
+  /** Take a pending landing the moment the touchdown clip hands the body back. */
+  function beginLanding(target: WindowRect): void {
+    if (!onBaseline()) return;
+    starting = true;
+    const startedAt = generation;
+    void runLanding(startedAt, target)
+      .catch((error) => log.warn("landing_failed", { degrade: true, error: String(error) }))
+      .finally(() => {
+        if (generation === startedAt) starting = false;
+      });
+  }
+
+  function tick(ctx: { elapsed: number }): void {
+    nowMs = ctx.elapsed * 1000;
+    if (stroll) {
+      watchHost();
+      return;
+    }
+    if (starting) return;
+    if (landing) {
+      watchLanding();
+      if (landing) beginLanding(landing.target);
+      return;
+    }
+    const sit = deps.dropSource.armedSit();
+    if (sit?.origin !== "commit") {
+      dwellAtMs = -1;
+      return;
+    }
+    if (dwellAtMs < 0) {
+      rearmDwell();
+      return;
+    }
+    if (nowMs < dwellAtMs) return;
+    dwellAtMs = -1;
+    starting = true;
+    const startedAt = generation;
+    void strollOnce()
+      .catch((error) => log.warn("stroll_failed", { degrade: true, error: String(error) }))
+      .finally(() => {
+        // A cancelled attempt already handed `starting` to whatever came after it.
+        if (generation === startedAt) starting = false;
+      });
+  }
+
+  return {
+    start() {
+      if (unsub) return;
+      stopped = false;
+      dwellAtMs = -1;
+      unsub = deps.renderer.onTick(tick);
+    },
+    landOn(target) {
+      if (stopped) return;
+      landing = { target, nextWatchAtMs: nowMs + PERCH_POLL_MS, watching: false };
+      dwellAtMs = -1;
+    },
+    cancel,
+    stop() {
+      stopped = true;
+      cancel();
+      unsub?.();
+      unsub = null;
+    },
+  };
+}

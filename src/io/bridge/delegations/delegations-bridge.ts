@@ -1,0 +1,47 @@
+/** Each pet window owns one socket; its companions mirror delegations over preset-scoped channels. */
+
+import type { DelegationItem } from "../../chat/websocket/websocket-frames";
+import { channelMirror } from "../core/channel-table";
+import { channels, type SettingsBridge } from "../settings-bridge";
+
+type DelegationsBridge = Pick<
+  SettingsBridge,
+  "emitDelegations" | "onDelegations" | "emitDelegationsAsk" | "onDelegationsAsk"
+>;
+
+/** The delegations list as another window sees it — the shape the settings panel's section needs. */
+export interface DelegationsMirror {
+  get(): DelegationItem[];
+  runningCount(): number;
+  subscribe(cb: (items: DelegationItem[]) => void): () => void;
+  /** Ask the owner again — for a window that opened before the list had anything on it. */
+  refresh(): void;
+  dispose(): void;
+}
+
+/**
+ * Owner side: publishes every list change and answers a newly opened window's ask with the list as
+ * it stands. Returns its teardown.
+ */
+export function publishDelegations(deps: {
+  store: {
+    get(): DelegationItem[];
+    subscribe(cb: (items: DelegationItem[]) => void): () => void;
+  };
+  bridge: DelegationsBridge;
+}): () => void {
+  return channelMirror(channels, "Delegations", deps.bridge).publish(deps.store);
+}
+
+/**
+ * Reader side: mirrors the owner's list. It starts empty and asks at once, so a window opened long
+ * after the pet window settled still shows where the work stands.
+ */
+export function createMirroredDelegations(deps: { bridge: DelegationsBridge }): DelegationsMirror {
+  const mirror = channelMirror(channels, "Delegations", deps.bridge).create();
+
+  return {
+    ...mirror,
+    runningCount: () => mirror.get().filter((item) => item.state === "running").length,
+  };
+}

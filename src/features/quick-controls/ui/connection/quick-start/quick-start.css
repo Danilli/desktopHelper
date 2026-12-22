@@ -1,0 +1,31 @@
+/* concept-owner: yui-start */
+/* The install guides stack at the recommendation row's end. */
+.yui-start__guides {
+  display: flex;
+  flex-direction: column;
+  align-items: flex-end;
+  gap: 0.375rem;
+}
+
+/* Rows that appear after a pick rise 6 px as they fade. */
+.yui-start__rise {
+  animation: yui-start-rise var(--yui-dur) var(--yui-ease) both;
+}
+
+@keyframes yui-start-rise {
+  from {
+    opacity: 0;
+    transform: translateY(6px);
+  }
+  to {
+    opacity: 1;
+    transform: translateY(0);
+  }
+}
+
+/* Reduced motion fades with yui-check-fade from check-line.css. */
+@media (prefers-reduced-motion: reduce) {
+  .yui-start__rise {
+    animation-name: yui-check-fade;
+  }
+}

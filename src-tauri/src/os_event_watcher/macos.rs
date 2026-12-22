@@ -1,0 +1,611 @@
+//! macOS OS polling — idle (CGEventSource FFI), window enumeration
+//! (CGWindowList raw FFI), camera best-effort.
+
+use super::{
+    emit_os_event, epoch_ms, pure_helpers::idle_ms_from_secs, OsEventData, OsEventPayload,
+    WindowAtPoint,
+};
+use block2::RcBlock;
+use core_graphics::display::CGDisplay;
+use core_graphics::geometry::{CGPoint, CGRect, CGSize};
+use objc2::rc::Retained;
+use objc2::runtime::{NSObjectProtocol, ProtocolObject};
+use objc2_foundation::{NSDistributedNotificationCenter, NSNotification, NSString};
+use std::cell::RefCell;
+use std::ffi::c_void;
+use std::ptr::NonNull;
+
+// ─── Session lock probe ──────────────────────────────────────────────────────
+//
+// The distributed notifications the login session posts when it locks or unlocks.
+
+const LOCK_NOTIFICATIONS: [(&str, &str); 2] = [
+    ("com.apple.screenIsLocked", "os_screen_lock"),
+    ("com.apple.screenIsUnlocked", "os_screen_unlock"),
+];
+
+type Observer = Retained<ProtocolObject<dyn NSObjectProtocol>>;
+
+thread_local! {
+    /// The lock observers, kept alive for the app's lifetime; registered on the main thread only.
+    static LOCK_OBSERVERS: RefCell<Vec<Observer>> = const { RefCell::new(Vec::new()) };
+}
+
+/// Emits `os_screen_lock` / `os_screen_unlock` each time the session locks or unlocks.
+pub(super) fn start_lock_probe(app: &super::AppHandle) {
+    LOCK_OBSERVERS.with(|observers| {
+        let mut observers = observers.borrow_mut();
+        if !observers.is_empty() {
+            return;
+        }
+        let center = NSDistributedNotificationCenter::defaultCenter();
+        for (name, event_name) in LOCK_NOTIFICATIONS {
+            let app = app.clone();
+            let block = RcBlock::new(move |_: NonNull<NSNotification>| {
+                let _ = emit_os_event(
+                    &app,
+                    OsEventPayload {
+                        event_name: event_name.into(),
+                        ts: epoch_ms(),
+                        data: OsEventData::default(),
+                    },
+                );
+            });
+            let name = NSString::from_str(name);
+            // SAFETY: registered on the main thread; with no queue the block runs on that thread's run loop, and the token lives for the app's lifetime.
+            let token = unsafe {
+                center.addObserverForName_object_queue_usingBlock(Some(&name), None, None, &block)
+            };
+            observers.push(token);
+        }
+    });
+}
+
+// ─── Raw Core Foundation + Core Graphics FFI ─────────────────────────────────
+
+type CFTypeRef = *const c_void;
+type CFArrayRef = *const c_void;
+type CFDictionaryRef = *const c_void;
+type CFStringRef = *const c_void;
+type CFNumberRef = *const c_void;
+type CFIndex = isize;
+type CGWindowID = u32;
+type CGWindowListOption = u32;
+
+const K_CG_NULL_WINDOW_ID: CGWindowID = 0;
+const K_CG_WINDOW_LIST_OPTION_ON_SCREEN_ONLY: CGWindowListOption = 1 << 0;
+const K_CG_WINDOW_LIST_OPTION_INCLUDING_WINDOW: CGWindowListOption = 1 << 3;
+
+#[repr(i32)]
+enum CFNumberType {
+    Int64 = 4,
+    Int32 = 9,
+    Double = 13,
+}
+
+#[link(name = "CoreGraphics", kind = "framework")]
+extern "C" {
+    /// OS-wide idle time in seconds (HIDSystemState = 1, kCGAnyInputEventType = 14).
+    fn CGEventSourceSecondsSinceLastEventType(stateID: i32, eventType: u32) -> f64;
+
+    fn CGWindowListCopyWindowInfo(
+        option: CGWindowListOption,
+        relativeToWindow: CGWindowID,
+    ) -> CFArrayRef;
+
+    // Release detection — read the left mouse-button state.
+    // `stateID` = kCGEventSourceStateCombinedSessionState (0); `button` = left (0).
+    fn CGEventSourceButtonState(stateID: i32, button: u32) -> bool;
+}
+
+#[link(name = "CoreFoundation", kind = "framework")]
+extern "C" {
+    fn CFArrayGetCount(theArray: CFArrayRef) -> CFIndex;
+    fn CFArrayGetValueAtIndex(theArray: CFArrayRef, idx: CFIndex) -> CFTypeRef;
+    fn CFDictionaryGetValue(theDict: CFDictionaryRef, key: CFStringRef) -> CFTypeRef;
+    fn CFNumberGetValue(number: CFNumberRef, theType: i32, valuePtr: *mut c_void) -> bool;
+    fn CFStringGetLength(theString: CFStringRef) -> CFIndex;
+    fn CFStringGetCString(
+        theString: CFStringRef,
+        buffer: *mut u8,
+        bufferSize: CFIndex,
+        encoding: u32,
+    ) -> bool;
+    fn CFRelease(cf: CFTypeRef);
+}
+
+// Static CGWindowList property keys (declared in CoreGraphics).
+#[link(name = "CoreGraphics", kind = "framework")]
+extern "C" {
+    static kCGWindowNumber: CFStringRef;
+    static kCGWindowOwnerPID: CFStringRef;
+    static kCGWindowOwnerName: CFStringRef;
+    static kCGWindowName: CFStringRef;
+    static kCGWindowLayer: CFStringRef;
+    static kCGWindowBounds: CFStringRef;
+}
+
+const K_CF_STRING_ENCODING_UTF8: u32 = 0x08000100;
+
+// ─── libproc — non-localized executable name ─────────────────────────────────
+//
+// `kCGWindowOwnerName` is the localized display name, so it cannot identify an
+// app across locales. libproc is plain C and thread-safe, unlike AppKit.
+
+extern "C" {
+    /// Writes the absolute executable path of `pid`; returns the byte length,
+    /// or 0 on failure.
+    fn proc_pidpath(pid: i32, buffer: *mut c_void, buffersize: u32) -> i32;
+}
+
+/// `PROC_PIDPATHINFO_MAXSIZE` (4 × MAXPATHLEN).
+const PROC_PIDPATHINFO_MAXSIZE: usize = 4 * 1024;
+
+/// Executable base name of `pid`, read via `proc_pidpath`.
+fn process_base_name(pid: i32) -> Option<String> {
+    if pid <= 0 {
+        return None;
+    }
+    let mut buf = vec![0u8; PROC_PIDPATHINFO_MAXSIZE];
+    let len = unsafe { proc_pidpath(pid, buf.as_mut_ptr() as *mut c_void, buf.len() as u32) };
+    if len <= 0 {
+        return None;
+    }
+    executable_base_name(&String::from_utf8_lossy(&buf[..len as usize]))
+}
+
+/// Strips the directory from an executable path.
+fn executable_base_name(path: &str) -> Option<String> {
+    super::sanitise_window_title(path.rsplit('/').next()?)
+}
+
+// ─── idle time ────────────────────────────────────────────────────────────────
+
+// CGEventSourceStateID 1 = HIDSystemState; 14 = kCGAnyInputEventType.
+const HID_SYSTEM_STATE: i32 = 1;
+const K_CG_ANY_INPUT_EVENT_TYPE: u32 = 14;
+
+/// OS-wide idle milliseconds.
+pub fn os_idle_ms() -> u64 {
+    let secs = unsafe {
+        CGEventSourceSecondsSinceLastEventType(HID_SYSTEM_STATE, K_CG_ANY_INPUT_EVENT_TYPE)
+    };
+    idle_ms_from_secs(secs)
+}
+
+// ─── CFString → String ────────────────────────────────────────────────────────
+
+/// Copies a CFStringRef into a Rust String. Returns None on failure.
+///
+/// # Safety
+/// `s` must be a valid CFStringRef (non-null).
+unsafe fn cfstring_to_string(s: CFStringRef) -> Option<String> {
+    if s.is_null() {
+        return None;
+    }
+    let len = CFStringGetLength(s);
+    // 3 bytes per char for UTF-8 (max expansion) + null.
+    let buf_size = (len * 4 + 1) as usize;
+    let mut buf = vec![0u8; buf_size];
+    let ok = CFStringGetCString(
+        s,
+        buf.as_mut_ptr(),
+        buf_size as CFIndex,
+        K_CF_STRING_ENCODING_UTF8,
+    );
+    if !ok {
+        return None;
+    }
+    let nul = buf.iter().position(|&b| b == 0).unwrap_or(buf.len());
+    String::from_utf8(buf[..nul].to_vec()).ok()
+}
+
+/// Reads a f64 from a nested CFDictionary by UTF-8 key.
+unsafe fn dict_get_f64(dict: CFDictionaryRef, key: &str) -> Option<f64> {
+    let key_cf = make_cfstring(key);
+    if key_cf.is_null() {
+        return None;
+    }
+    let v = CFDictionaryGetValue(dict, key_cf);
+    CFRelease(key_cf);
+    if v.is_null() {
+        return None;
+    }
+    let mut out: f64 = 0.0;
+    if CFNumberGetValue(
+        v,
+        CFNumberType::Double as i32,
+        &mut out as *mut f64 as *mut c_void,
+    ) {
+        Some(out)
+    } else {
+        None
+    }
+}
+
+/// Creates a CFStringRef from a Rust &str (must be CFRelease'd by caller).
+unsafe fn make_cfstring(s: &str) -> CFStringRef {
+    use std::ffi::CString;
+    // Use CoreFoundation CFStringCreateWithCString.
+    extern "C" {
+        fn CFStringCreateWithCString(
+            alloc: *const c_void,
+            cStr: *const i8,
+            encoding: u32,
+        ) -> CFStringRef;
+    }
+    let cs = CString::new(s).unwrap_or_default();
+    CFStringCreateWithCString(std::ptr::null(), cs.as_ptr(), K_CF_STRING_ENCODING_UTF8)
+}
+
+// ─── Drop-release detection + window enumeration ─────────────────────────────
+//
+// After `start_dragging()` hands control to the OS-modal drag loop, a poll
+// thread detects the mouse release and emits `window_drop_release` with the
+// dragged window's label; `platform_windows` enumerates the on-screen windows.
+
+// kCGEventSourceStateCombinedSessionState = 0; left mouse button = 0.
+const CG_EVENT_SOURCE_STATE_COMBINED: i32 = 0;
+const CG_MOUSE_BUTTON_LEFT: u32 = 0;
+
+pub(super) fn platform_lbutton_is_down() -> bool {
+    unsafe { CGEventSourceButtonState(CG_EVENT_SOURCE_STATE_COMBINED, CG_MOUSE_BUTTON_LEFT) }
+}
+
+/// Axis-aligned screen rect in CGWindowBounds space (points, top-left origin).
+#[derive(Debug, Clone, Copy, PartialEq)]
+pub struct ScreenRect {
+    pub x: f64,
+    pub y: f64,
+    pub width: f64,
+    pub height: f64,
+}
+
+/// One enumerated on-screen window: rect (points), layer, owner pid/name, optional window name.
+#[derive(Debug, Clone, PartialEq)]
+pub struct WindowRect {
+    pub rect: ScreenRect,
+    pub layer: i32,
+    pub pid: i32,
+    pub name: Option<String>,
+    pub owner_name: Option<String>,
+    pub window_number: u32,
+}
+
+/// Reads a bounds CFDictionary (`kCGWindowBounds`) into a ScreenRect.
+///
+/// # Safety
+/// `bounds_dict` must be a valid CGWindowBounds dictionary.
+unsafe fn bounds_to_rect(bounds_dict: CFDictionaryRef) -> Option<ScreenRect> {
+    let x = dict_get_f64(bounds_dict, "X")?;
+    let y = dict_get_f64(bounds_dict, "Y")?;
+    let width = dict_get_f64(bounds_dict, "Width")?;
+    let height = dict_get_f64(bounds_dict, "Height")?;
+    Some(ScreenRect {
+        x,
+        y,
+        width,
+        height,
+    })
+}
+
+/// Every on-screen window, YUI's own included, in front-to-back order.
+pub(super) fn platform_windows() -> Vec<WindowAtPoint> {
+    enumerate_windows()
+        .into_iter()
+        .map(window_rect_to_at_point)
+        .collect()
+}
+
+/// One window's current bounds in points, `None` when `window_number` no longer exists.
+pub fn window_bounds(window_number: u32) -> Option<WindowAtPoint> {
+    enumerate(K_CG_WINDOW_LIST_OPTION_INCLUDING_WINDOW, window_number)
+        .into_iter()
+        .find(|w| w.layer == 0)
+        .map(window_rect_to_at_point)
+}
+
+/// Maps an enumerated `WindowRect` into the serializable `WindowAtPoint`.
+fn window_rect_to_at_point(w: WindowRect) -> WindowAtPoint {
+    WindowAtPoint {
+        x: w.rect.x,
+        y: w.rect.y,
+        width: w.rect.width,
+        height: w.rect.height,
+        name: w.name,
+        owner_name: w.owner_name,
+        pid: w.pid,
+        window_number: w.window_number,
+        threads_window: false,
+    }
+}
+
+/// Enumerates on-screen windows into `WindowRect`s in CGWindowBounds space
+/// (points, top-left origin), preserving CGWindowList front-to-back order.
+///
+/// Keeps only layer-0 app windows; system chrome sits at other layers.
+fn enumerate_windows() -> Vec<WindowRect> {
+    enumerate(K_CG_WINDOW_LIST_OPTION_ON_SCREEN_ONLY, K_CG_NULL_WINDOW_ID)
+        .into_iter()
+        .filter(|w| w.layer == 0)
+        .collect()
+}
+
+/// `enumerate_windows` for any `CGWindowListCopyWindowInfo` option and reference window.
+/// Returns every on-screen layer; callers filter layer 0 for app windows or layer 24 for the menu bar.
+fn enumerate(option: CGWindowListOption, relative_to: CGWindowID) -> Vec<WindowRect> {
+    let windows = unsafe { CGWindowListCopyWindowInfo(option, relative_to) };
+    if windows.is_null() {
+        log::debug!("enumerate_windows_null skipped=true");
+        return Vec::new();
+    }
+
+    let count = unsafe { CFArrayGetCount(windows) };
+    let mut collected: Vec<WindowRect> = Vec::new();
+
+    for i in 0..count {
+        let dict = unsafe { CFArrayGetValueAtIndex(windows, i) };
+        if dict.is_null() {
+            continue;
+        }
+
+        // Layer: normal app windows are at 0; the menu bar is at 24.
+        let layer = unsafe {
+            let v = CFDictionaryGetValue(dict, kCGWindowLayer);
+            if v.is_null() {
+                continue;
+            }
+            let mut out: i32 = 0;
+            if !CFNumberGetValue(
+                v,
+                CFNumberType::Int32 as i32,
+                &mut out as *mut i32 as *mut c_void,
+            ) {
+                continue;
+            }
+            out
+        };
+
+        // Owner pid.
+        let pid = unsafe {
+            let v = CFDictionaryGetValue(dict, kCGWindowOwnerPID);
+            if v.is_null() {
+                continue;
+            }
+            let mut out: i32 = 0;
+            if !CFNumberGetValue(
+                v,
+                CFNumberType::Int32 as i32,
+                &mut out as *mut i32 as *mut c_void,
+            ) {
+                continue;
+            }
+            out
+        };
+
+        // Window number: stable CGWindowID identity (read i64, cast u32).
+        let window_number = unsafe {
+            let v = CFDictionaryGetValue(dict, kCGWindowNumber);
+            if v.is_null() {
+                continue;
+            }
+            let mut out: i64 = 0;
+            if !CFNumberGetValue(
+                v,
+                CFNumberType::Int64 as i32,
+                &mut out as *mut i64 as *mut c_void,
+            ) {
+                continue;
+            }
+            out as u32
+        };
+
+        // Bounds rect.
+        let rect = unsafe {
+            let bounds_dict = CFDictionaryGetValue(dict, kCGWindowBounds);
+            if bounds_dict.is_null() {
+                continue;
+            }
+            match bounds_to_rect(bounds_dict) {
+                Some(r) => r,
+                None => continue,
+            }
+        };
+
+        // Name (optional — many windows report none).
+        let name = unsafe {
+            let name_ref = CFDictionaryGetValue(dict, kCGWindowName);
+            if name_ref.is_null() {
+                None
+            } else {
+                cfstring_to_string(name_ref).filter(|s| !s.is_empty())
+            }
+        };
+
+        let owner_name = unsafe {
+            let owner_name_ref = CFDictionaryGetValue(dict, kCGWindowOwnerName);
+            if owner_name_ref.is_null() {
+                None
+            } else {
+                cfstring_to_string(owner_name_ref).filter(|s| !s.is_empty())
+            }
+        };
+
+        collected.push(WindowRect {
+            rect,
+            layer,
+            pid,
+            name,
+            owner_name,
+            window_number,
+        });
+    }
+
+    unsafe { CFRelease(windows) };
+
+    collected
+}
+
+pub(super) fn platform_idle_ms() -> Option<u64> {
+    Some(os_idle_ms())
+}
+
+/// Tolerance in points between a window rect and its display's bounds.
+const FULLSCREEN_TOLERANCE: f64 = 2.0;
+
+/// CoreGraphics window layer of the menu bar.
+const MENU_BAR_WINDOW_LAYER: i32 = 24;
+
+/// Frontmost user window and whether it covers its display, from one window-list snapshot.
+pub(super) fn sample_frontmost_and_fullscreen() -> super::FrontmostSample {
+    let windows = enumerate(K_CG_WINDOW_LIST_OPTION_ON_SCREEN_ONLY, K_CG_NULL_WINDOW_ID);
+    let own_pid = std::process::id() as i32;
+    let listed = super::pure_helpers::filter_listed(
+        windows
+            .iter()
+            .filter(|w| w.layer == 0)
+            .cloned()
+            .map(window_rect_to_at_point)
+            .collect(),
+        own_pid,
+        None,
+    );
+    let Some(frontmost) = super::pure_helpers::first_user_window(listed, process_base_name) else {
+        return super::FrontmostSample {
+            app: None,
+            title: None,
+            fullscreen: false,
+        };
+    };
+    let fullscreen = window_covers_display(&frontmost, &windows);
+    super::FrontmostSample {
+        app: frontmost.owner_name,
+        title: frontmost.name,
+        fullscreen,
+    }
+}
+
+/// True when the frontmost window covers the display it intersects.
+fn window_covers_display(window: &WindowAtPoint, windows: &[WindowRect]) -> bool {
+    // The display query needs CGDisplay::main() to initialise the window-server connection.
+    let _ = CGDisplay::main();
+    let rect = CGRect::new(
+        &CGPoint::new(window.x, window.y),
+        &CGSize::new(window.width, window.height),
+    );
+    let Ok((displays, count)) = CGDisplay::displays_with_rect(rect, 1) else {
+        return false;
+    };
+    if count == 0 {
+        return false;
+    }
+    let bounds = CGDisplay::new(displays[0]).bounds();
+    let display = (
+        bounds.origin.x,
+        bounds.origin.y,
+        bounds.size.width,
+        bounds.size.height,
+    );
+    super::pure_helpers::is_rect_covering_display(
+        (window.x, window.y, window.width, window.height),
+        display,
+        FULLSCREEN_TOLERANCE,
+        menu_bar_present_on(windows, display),
+    )
+}
+
+/// True when a layer-24 menu-bar window overlaps the display's top strip.
+fn menu_bar_present_on(windows: &[WindowRect], display: (f64, f64, f64, f64)) -> bool {
+    let (disp_x, disp_y, disp_w, _) = display;
+    let strip_bottom = disp_y + super::pure_helpers::FULLSCREEN_TOP_ALLOWANCE;
+    windows.iter().any(|w| {
+        w.layer == MENU_BAR_WINDOW_LAYER
+            && w.rect.x < disp_x + disp_w
+            && w.rect.x + w.rect.width > disp_x
+            && w.rect.y < strip_bottom
+            && w.rect.y + w.rect.height > disp_y
+    })
+}
+
+// ─── Tests ────────────────────────────────────────────────────────────────────
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    #[link(name = "CoreGraphics", kind = "framework")]
+    extern "C" {
+        /// The current window-server session, or null when the process has none (a sandbox).
+        fn CGSessionCopyCurrentDictionary() -> CFDictionaryRef;
+    }
+
+    #[test]
+    fn os_idle_ms_returns_plausible_value() {
+        // Without a window-server session (a sandbox) CGEventSource blocks instead of answering.
+        let session = unsafe { CGSessionCopyCurrentDictionary() };
+        if session.is_null() {
+            return;
+        }
+        unsafe { CFRelease(session) };
+        let ms = os_idle_ms();
+        // Must not panic and must be within 24 h.
+        assert!(ms < 86_400_000);
+    }
+
+    #[test]
+    fn cfstring_roundtrip() {
+        unsafe {
+            let s = make_cfstring("Hello, macOS!");
+            assert!(!s.is_null());
+            let result = cfstring_to_string(s);
+            CFRelease(s);
+            assert_eq!(result, Some("Hello, macOS!".into()));
+        }
+    }
+
+    #[test]
+    fn cfstring_empty() {
+        unsafe {
+            let s = make_cfstring("");
+            let result = cfstring_to_string(s);
+            CFRelease(s);
+            // Empty string still round-trips through CFString itself.
+            assert_eq!(result, Some("".into()));
+        }
+    }
+
+    // ── executable name resolution (proc_pidpath) ──────────────────────────
+
+    #[test]
+    fn executable_base_name_strips_the_bundle_path() {
+        assert_eq!(
+            executable_base_name(
+                "/System/Library/CoreServices/ControlCenter.app/Contents/MacOS/ControlCenter"
+            ),
+            Some("ControlCenter".into())
+        );
+    }
+
+    #[test]
+    fn executable_base_name_keeps_a_bare_name() {
+        assert_eq!(executable_base_name("Spotlight"), Some("Spotlight".into()));
+    }
+
+    #[test]
+    fn executable_base_name_rejects_a_pathless_input() {
+        assert_eq!(executable_base_name(""), None);
+        assert_eq!(executable_base_name("/usr/bin/"), None);
+    }
+
+    #[test]
+    fn process_base_name_resolves_the_running_process() {
+        let own = process_base_name(std::process::id() as i32);
+        assert!(own.is_some_and(|n| !n.is_empty()), "own pid must resolve");
+    }
+
+    #[test]
+    fn process_base_name_rejects_an_unreadable_pid() {
+        assert_eq!(process_base_name(0), None);
+        assert_eq!(process_base_name(-1), None);
+    }
+}

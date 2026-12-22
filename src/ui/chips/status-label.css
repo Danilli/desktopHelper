@@ -1,0 +1,397 @@
+/* YUI status label — every tell rests as an icon button at the top of the character window and
+   reveals its detail in place. Its dot is the only thing that pulses in that window. Tokens live in ../tokens.css. */
+
+.yui-status {
+  position: absolute;
+  top: 4.5%;
+  left: 50%;
+  transform: translate(-50%, -6px);
+  display: inline-flex;
+  align-items: center;
+  gap: 0.25rem;
+  box-sizing: border-box;
+  max-width: calc(100% - 1.5rem);
+  height: 1.75rem;
+  padding: 0 0.4rem;
+  border: 1px solid var(--yui-edge);
+  border-radius: var(--yui-radius-pill);
+  background: var(--yui-scrim-strong);
+  box-shadow: var(--yui-float);
+  color: var(--yui-text-dim);
+  font-family: var(--yui-font);
+  font-size: var(--yui-fs-sub);
+  font-weight: 500;
+  white-space: nowrap;
+  user-select: none;
+  pointer-events: none;
+
+  opacity: 0;
+  transition:
+    opacity var(--yui-dur) var(--yui-ease),
+    transform var(--yui-dur) var(--yui-ease),
+    border-color var(--yui-dur-fast) var(--yui-ease);
+}
+
+/* display: inline-flex beats the UA's [hidden] rule, so hide the label and its segments explicitly. */
+.yui-status[hidden],
+.yui-status [hidden] {
+  display: none;
+}
+
+.yui-status.is-visible {
+  opacity: 1;
+  transform: translate(-50%, 0);
+}
+
+.yui-status.has-failure {
+  border-color: var(--yui-danger-soft);
+}
+
+/* Standing Allow all commands cue alone takes an Amber edge; Danger is reserved for failures. */
+.yui-status.is-allow-all-only {
+  border-color: var(--yui-accent-soft);
+}
+
+.yui-status__seg {
+  display: inline-flex;
+  align-items: center;
+  min-width: 0;
+  flex: 0 0 auto;
+}
+
+.yui-status__seg.is-open {
+  flex: 0 1 auto;
+  pointer-events: auto;
+}
+
+.yui-status__btn {
+  position: relative;
+  flex: none;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  gap: 0.25rem;
+  height: 1.45rem;
+  min-width: 1.45rem;
+  padding: 0 0.25rem;
+  border: 0;
+  border-radius: var(--yui-radius-pill);
+  background: transparent;
+  color: var(--yui-text-dim);
+  font: inherit;
+  cursor: pointer;
+  pointer-events: auto;
+  transition:
+    color var(--yui-dur-fast) var(--yui-ease),
+    background-color var(--yui-dur-fast) var(--yui-ease);
+}
+
+@media (hover: hover) and (pointer: fine) {
+  .yui-status__btn:hover {
+    color: var(--yui-text);
+    background: var(--yui-hover);
+  }
+}
+
+.yui-status__seg.is-open > .yui-status__btn {
+  color: var(--yui-text);
+  background: var(--yui-selected);
+}
+
+.yui-status__btn:focus-visible {
+  outline: 2px solid var(--yui-accent-soft);
+  outline-offset: 1px;
+}
+
+.yui-status__icon {
+  width: 0.9rem;
+  height: 0.9rem;
+}
+
+/* Steady amber point on the lens corner — an always-on privacy cue that never pulses. */
+.yui-status__capture-dot {
+  position: absolute;
+  top: 0.14rem;
+  right: 0.14rem;
+  width: 0.35rem;
+  height: 0.35rem;
+  border-radius: 50%;
+  background: var(--yui-accent);
+}
+
+/* Icon color only: the error never adds a second dot. */
+.yui-status__voice[data-voice="error"] {
+  color: var(--yui-danger);
+}
+
+/* Rest and Click-through: still icons in Text mute, no dot, so the One-Pulse Rule holds. */
+.yui-status__dnd,
+.yui-status__passthrough {
+  color: var(--yui-text-mute);
+}
+
+/* Standing permission (All commands): unlocked padlock in Amber ink, distinct from Danger failures. */
+.yui-status__allow-all-btn {
+  color: var(--yui-accent-ink);
+}
+
+@media (hover: hover) and (pointer: fine) {
+  .yui-status__allow-all-btn:hover {
+    color: var(--yui-accent-ink);
+    background: var(--yui-accent-faint);
+  }
+}
+
+.yui-status__seg.is-open > .yui-status__allow-all-btn {
+  color: var(--yui-accent-ink);
+  background: var(--yui-accent-faint);
+}
+
+/* Failure notice: exclamation-in-circle in Danger. */
+.yui-status__failure {
+  color: var(--yui-danger);
+  background: var(--yui-danger-faint);
+}
+
+@media (hover: hover) and (pointer: fine) {
+  .yui-status__failure:hover {
+    color: var(--yui-danger);
+    background: var(--yui-danger-faint);
+  }
+}
+
+.yui-status__seg.is-open > .yui-status__failure {
+  color: var(--yui-danger);
+  background: var(--yui-danger-faint);
+}
+
+.yui-status__failure:focus-visible {
+  outline-color: var(--yui-danger-soft);
+}
+
+.yui-status__sep {
+  flex: none;
+  width: 1px;
+  height: 0.85rem;
+  background: var(--yui-edge-strong);
+}
+
+/* Revealed detail beside the active icon: enters with a 4px slide and fade via @starting-style. */
+.yui-status__detail {
+  display: inline-flex;
+  align-items: center;
+  gap: 0.4rem;
+  min-width: 0;
+  padding-left: 0.35rem;
+  padding-right: 0.3rem;
+  overflow: hidden;
+  pointer-events: auto;
+  color: var(--yui-text);
+  opacity: 1;
+  transform: translateX(0);
+  transition:
+    opacity var(--yui-dur-fast) var(--yui-ease),
+    transform var(--yui-dur-fast) var(--yui-ease);
+}
+
+@starting-style {
+  .yui-status__detail {
+    opacity: 0;
+    transform: translateX(-4px);
+  }
+}
+
+/* A server message or a wrapped failure widens the label to the window's width less its gutters. */
+.yui-status[data-message] {
+  width: max-content;
+}
+
+.yui-status__label {
+  min-width: 0;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+  color: var(--yui-text);
+}
+
+.yui-status__dot {
+  flex: none;
+  width: 0.38rem;
+  height: 0.38rem;
+  border-radius: 50%;
+  background: var(--yui-accent);
+}
+
+.yui-status__dot[data-voice="listening"],
+.yui-status__dot[data-voice="asr"] {
+  animation: yui-status-pulse 1.4s ease-in-out infinite;
+}
+
+.yui-status__dot[data-voice="fired"] {
+  box-shadow: 0 0 0 2px var(--yui-accent-soft);
+}
+
+.yui-status__dot[data-voice="error"] {
+  background: var(--yui-danger);
+}
+
+.yui-status__dot[data-tool="running"] {
+  background: var(--yui-text-dim);
+  animation: yui-status-pulse 1.4s ease-in-out infinite;
+}
+
+/* done — the dot solidifies into a checkmark (rotated box + two-side border) in ok green. */
+.yui-status__dot[data-tool="done"] {
+  width: 0.3rem;
+  height: 0.55rem;
+  border-radius: 0;
+  background: transparent;
+  border: solid var(--yui-ok);
+  border-width: 0 0.12rem 0.12rem 0;
+  transform: translateY(-0.06rem) rotate(45deg);
+}
+
+/* failed — the dot reads in the error colour where the check would sit. */
+.yui-status__dot[data-tool="failed"] {
+  background: var(--yui-danger);
+}
+
+@keyframes yui-status-pulse {
+  0%,
+  100% {
+    opacity: 0.35;
+  }
+  50% {
+    opacity: 1;
+  }
+}
+
+/* Inline action inside a revealed detail: same inline-link treatment as .yui-input__error-action. */
+.yui-status__action {
+  flex: none;
+  padding: 0;
+  border: 0;
+  border-radius: 3px;
+  background: none;
+  font: inherit;
+  color: var(--yui-text);
+  cursor: pointer;
+  pointer-events: auto;
+  text-decoration: underline;
+  text-decoration-color: var(--yui-accent-soft);
+  text-underline-offset: 0.18em;
+  text-decoration-thickness: 0.08em;
+  transition:
+    color var(--yui-dur-fast) var(--yui-ease),
+    text-decoration-color var(--yui-dur-fast) var(--yui-ease);
+}
+
+.yui-status__action:hover,
+.yui-status__action:focus-visible {
+  color: var(--yui-accent-ink);
+  text-decoration-color: var(--yui-accent);
+}
+
+.yui-status__action:focus-visible {
+  outline: 2px solid var(--yui-accent-soft);
+  outline-offset: 2px;
+}
+
+.yui-status__action-glyph {
+  width: 0.72rem;
+  height: 0.72rem;
+  margin-left: 0.25rem;
+  vertical-align: -0.08em;
+  color: var(--yui-text-mute);
+  transition: color var(--yui-dur-fast) var(--yui-ease);
+}
+
+.yui-status__action:hover .yui-status__action-glyph,
+.yui-status__action:focus-visible .yui-status__action-glyph {
+  color: var(--yui-accent-ink);
+}
+
+.yui-status:has(.yui-status__action:hover) {
+  border-color: var(--yui-accent-soft);
+}
+
+/* Wrapped failure detail: condition text stays whole and wraps cleanly with the action right-aligned. */
+.yui-status[data-wrap] {
+  width: max-content;
+  height: auto;
+  min-height: 1.75rem;
+  padding: 0.3rem 0.55rem;
+  border-radius: var(--yui-radius);
+  white-space: normal;
+  flex-wrap: wrap;
+  row-gap: 0.2rem;
+  column-gap: 0.35rem;
+}
+
+.yui-status[data-wrap] .yui-status__sep {
+  display: none;
+}
+
+.yui-status[data-wrap] .yui-status__seg.is-open {
+  flex: 1 1 auto;
+  align-items: flex-start;
+}
+
+.yui-status[data-wrap] .yui-status__detail {
+  flex: 1 1 auto;
+  flex-wrap: wrap;
+  align-items: baseline;
+  row-gap: 0.15rem;
+  column-gap: 0.45rem;
+  overflow: visible;
+}
+
+.yui-status[data-wrap] .yui-status__label {
+  flex: 1 1 auto;
+  white-space: normal;
+  overflow: visible;
+  text-overflow: clip;
+  line-height: 1.35;
+}
+
+.yui-status[data-wrap] .yui-status__action {
+  margin-left: auto;
+}
+
+/* While a relation shift's staging plays, the whole label steps aside; the hit test drops its interactive buttons. */
+.yui-root[data-relation-shift] .yui-status {
+  visibility: hidden;
+}
+
+@media (prefers-reduced-motion: no-preference) {
+  .yui-root[data-relation-shift] .yui-status {
+    opacity: 0;
+    transition:
+      opacity var(--yui-dur-fast) var(--yui-ease),
+      visibility 0s linear var(--yui-dur-fast);
+  }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .yui-status {
+    transition-duration: var(--yui-dur-fast) !important;
+    transition-property: opacity !important;
+    transform: translate(-50%, 0) !important;
+  }
+
+  .yui-status__dot {
+    animation: none !important;
+  }
+
+  .yui-status__detail {
+    transition-property: opacity;
+    transform: none;
+  }
+
+  @starting-style {
+    .yui-status__detail {
+      opacity: 0;
+      transform: none;
+    }
+  }
+}

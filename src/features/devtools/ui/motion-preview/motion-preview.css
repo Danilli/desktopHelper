@@ -1,0 +1,406 @@
+/*
+ * Motion Preview dev tool — styles.
+ * Palette: OKLCH warm-neutral only. No hex. No side-stripe borders.
+ * Scoped to the Developer Tools window's Motion panel.
+ */
+
+.motion-preview {
+  --rail-width: 38%;
+  --viewport-width: 62%;
+
+  --row-height: 38px;
+  --section-label-size: 10px;
+  --body-size: 12.5px;
+  --detail-size: 11px;
+
+  display: grid;
+  grid-template-columns: var(--viewport-width) var(--rail-width);
+  height: 100%;
+  min-width: 0;
+  min-height: 0;
+  overflow: hidden;
+  background: var(--yui-panel-bg);
+  color: var(--yui-text);
+  font-size: var(--body-size);
+  line-height: 1.4;
+}
+
+@scope (.motion-preview) {
+  /* VRM Viewport */
+
+  .motion-preview__viewport {
+    position: relative;
+    min-width: 0;
+    min-height: 0;
+    overflow: hidden;
+    background-color: var(--yui-panel-bg);
+    background-image:
+      linear-gradient(45deg, var(--yui-hover) 25%, transparent 25%),
+      linear-gradient(-45deg, var(--yui-hover) 25%, transparent 25%),
+      linear-gradient(45deg, transparent 75%, var(--yui-hover) 75%),
+      linear-gradient(-45deg, transparent 75%, var(--yui-hover) 75%);
+    background-size: 20px 20px;
+    background-position:
+      0 0,
+      0 10px,
+      10px -10px,
+      -10px 0px;
+  }
+
+  /* renderer uses setSize(w,h,false) — CSS must size the canvas to the mount,
+   else it renders at its devicePixelRatio buffer size and overflows. */
+  #vrm-mount {
+    position: absolute;
+    inset: 0;
+  }
+
+  #vrm-mount canvas {
+    display: block;
+    width: 100%;
+    height: 100%;
+  }
+
+  .viewport-label {
+    position: absolute;
+    top: 14px;
+    left: 16px;
+    font-size: var(--detail-size);
+    color: var(--yui-text-mute);
+    font-variant-numeric: tabular-nums;
+    letter-spacing: 0.02em;
+    z-index: 2;
+    pointer-events: none;
+  }
+
+  .viewport-status {
+    position: absolute;
+    bottom: 12px;
+    right: 14px;
+    font-size: 10px;
+    color: var(--yui-text-mute);
+    font-variant-numeric: tabular-nums;
+    opacity: 0.6;
+    z-index: 2;
+    pointer-events: none;
+  }
+
+  /* Control Rail */
+
+  .motion-preview__rail {
+    min-width: 0;
+    min-height: 0;
+    display: flex;
+    flex-direction: column;
+    background: var(--yui-group-bg);
+    border-left: 1px solid var(--yui-edge-strong);
+    overflow: hidden;
+  }
+
+  .rail-scroll {
+    flex: 1;
+    overflow-y: auto;
+    overflow-x: hidden;
+    scrollbar-width: thin;
+    scrollbar-color: var(--yui-edge-strong) transparent;
+  }
+
+  .rail-scroll::-webkit-scrollbar {
+    width: 4px;
+  }
+  .rail-scroll::-webkit-scrollbar-track {
+    background: transparent;
+  }
+  .rail-scroll::-webkit-scrollbar-thumb {
+    background: var(--yui-edge-strong);
+    border-radius: 2px;
+  }
+
+  /* Section header */
+
+  .section {
+    padding: 0 0 8px;
+  }
+
+  .section-header {
+    display: flex;
+    align-items: center;
+    gap: 8px;
+    padding: 14px 16px 8px;
+    position: sticky;
+    top: 0;
+    background: var(--yui-group-bg);
+    z-index: 1;
+  }
+
+  .section-label {
+    font-size: var(--section-label-size);
+    font-weight: 600;
+    letter-spacing: 0.1em;
+    text-transform: uppercase;
+    color: var(--yui-text-mute);
+  }
+
+  .section-divider {
+    flex: 1;
+    height: 1px;
+    background: var(--yui-edge);
+  }
+
+  /* Motion groups */
+
+  .group {
+    margin-bottom: 2px;
+  }
+
+  .group-label {
+    padding: 6px 16px 4px;
+    font-size: var(--section-label-size);
+    font-weight: 500;
+    letter-spacing: 0.08em;
+    text-transform: uppercase;
+    color: var(--yui-text-mute);
+    opacity: 0.7;
+  }
+
+  /* Motion rows */
+
+  .motion-list {
+    margin: 0;
+    padding: 0;
+    list-style: none;
+  }
+
+  .motion-row {
+    display: flex;
+    align-items: center;
+    gap: 10px;
+    width: 100%;
+    padding: 0 16px;
+    height: var(--row-height);
+    border: 0;
+    background: transparent;
+    color: inherit;
+    font: inherit;
+    text-align: left;
+    cursor: pointer;
+    position: relative;
+    user-select: none;
+  }
+
+  @media (prefers-reduced-motion: no-preference) {
+    .motion-row {
+      transition: background var(--yui-dur-fast) var(--yui-ease);
+    }
+  }
+
+  .motion-row:hover {
+    background: var(--yui-hover);
+  }
+
+  /* Variant sub-rows — preview-only expanded pool entries (idle_01, sit_02, …) */
+  .motion-row.variant-row {
+    padding-left: 34px;
+    opacity: 0.85;
+  }
+
+  /* Active / playing row: amber tint background + filled dot — no side stripe */
+  .motion-row.state-playing {
+    background: var(--yui-selected);
+  }
+  .motion-row.state-playing:hover {
+    background: var(--yui-selected);
+  }
+
+  /* Status dot */
+  .dot {
+    width: 7px;
+    height: 7px;
+    border-radius: 50%;
+    flex-shrink: 0;
+  }
+
+  @media (prefers-reduced-motion: no-preference) {
+    .dot {
+      transition:
+        background var(--yui-dur-fast) var(--yui-ease),
+        border-color var(--yui-dur-fast) var(--yui-ease),
+        opacity var(--yui-dur-fast) var(--yui-ease);
+    }
+  }
+
+  .dot-hollow {
+    background: transparent;
+    border: 1.5px solid var(--yui-text-mute);
+    opacity: 0.7;
+  }
+
+  .dot-filled {
+    background: var(--yui-accent);
+    border: 1.5px solid var(--yui-accent);
+    opacity: 1;
+  }
+
+  /* Row content */
+  .row-name {
+    flex: 1;
+    font-size: var(--body-size);
+    color: var(--yui-text);
+    font-weight: 450;
+    white-space: nowrap;
+    overflow: hidden;
+    text-overflow: ellipsis;
+  }
+
+  .motion-row.state-playing .row-name {
+    color: var(--yui-accent-ink);
+    font-weight: 500;
+  }
+
+  .row-tags {
+    display: flex;
+    align-items: center;
+    gap: 6px;
+    flex-shrink: 0;
+  }
+
+  .tag {
+    font-size: 10px;
+    font-weight: 500;
+    color: var(--yui-text-mute);
+    font-variant-numeric: tabular-nums;
+    letter-spacing: 0.02em;
+  }
+
+  .tag-loop {
+    padding: 1px 5px;
+    border-radius: 3px;
+    background: var(--yui-selected);
+    color: var(--yui-text-mute);
+  }
+
+  .motion-row.state-playing .tag {
+    color: var(--yui-accent-ink);
+  }
+
+  .motion-row.state-playing .tag-loop {
+    background: var(--yui-selected);
+    color: var(--yui-accent-ink);
+  }
+
+  /* Sub-line (variant info for idle) */
+  .sub-line {
+    padding: 0 16px 8px 33px;
+    font-size: var(--detail-size);
+    color: var(--yui-text-mute);
+    letter-spacing: 0.01em;
+    margin-top: -4px;
+  }
+
+  .sub-line span {
+    color: var(--yui-text-dim);
+    font-variant-numeric: tabular-nums;
+  }
+
+  /* Separator between sections */
+
+  .section-sep {
+    height: 1px;
+    margin: 8px 16px;
+    background: var(--yui-edge);
+  }
+
+  /* PLAYBACK section */
+
+  .playback-section {
+    padding: 0 0 10px;
+  }
+
+  .playback-row {
+    display: flex;
+    align-items: center;
+    gap: 10px;
+    padding: 0 16px;
+    height: var(--row-height);
+  }
+
+  .playback-label {
+    font-size: var(--detail-size);
+    color: var(--yui-text-dim);
+    width: 72px;
+    flex-shrink: 0;
+    letter-spacing: 0.01em;
+  }
+
+  .playback-control {
+    flex: 1;
+    display: flex;
+    align-items: center;
+    gap: 8px;
+  }
+
+  /* Sliders and the crossfade select fill their row beside the value. */
+  .slider-wrap {
+    flex: 1;
+    display: flex;
+    align-items: center;
+    gap: 8px;
+  }
+
+  .playback-control > .yui-select {
+    flex: 1;
+  }
+
+  .slider-value {
+    font-size: var(--detail-size);
+    color: var(--yui-text-dim);
+    min-width: 38px;
+    text-align: right;
+    font-variant-numeric: tabular-nums;
+    flex-shrink: 0;
+  }
+
+  /* Action buttons */
+  .btn-row {
+    display: flex;
+    align-items: center;
+    gap: 6px;
+    padding: 4px 16px 6px;
+  }
+
+  .btn-idle {
+    margin-left: auto;
+  }
+
+  /* Status bar */
+
+  .status-bar {
+    flex-shrink: 0;
+    height: 30px;
+    background: var(--yui-field);
+    border-top: 1px solid var(--yui-edge-strong);
+    display: flex;
+    align-items: center;
+    padding: 0 16px;
+  }
+
+  .status-text {
+    font-size: 11px;
+    color: var(--yui-text-dim);
+    font-variant-numeric: tabular-nums;
+    letter-spacing: 0.01em;
+  }
+
+  .status-text .status-key {
+    color: var(--yui-text-mute);
+  }
+
+  .status-text .status-val {
+    color: var(--yui-text);
+    font-weight: 500;
+  }
+
+  .status-text .status-accent {
+    color: var(--yui-accent-ink);
+    font-weight: 500;
+  }
+}

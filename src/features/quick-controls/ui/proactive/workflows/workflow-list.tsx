@@ -1,0 +1,261 @@
+/** Workflows in the External signals fold: the saved rows, the fire flash, the add form and the inline delete confirm. */
+
+import { Fragment, useEffect, useRef, useState } from "react";
+import type { Logger } from "../../../../../logger";
+import {
+  type createWorkflowSettings,
+  isValidWorkflowUrl,
+  type WorkflowEntry,
+} from "../../../../../settings/backend/workflow-settings";
+import { Row } from "../../../../../ui/controls/row/row";
+import { Glyph } from "../../../../../ui/glyph/glyph";
+import { BOLD_ICON_ATTRS, CROSS_PATHS } from "../../../../../ui/glyph/glyph-markup";
+import { t } from "../../../../../ui/i18n";
+import { useSnapshot } from "../../../../../ui/use-snapshot/use-snapshot";
+import "./workflow-list.css";
+import { PLUS_GLYPH } from "../../glyphs";
+
+const PlayGlyph = () => (
+  <svg viewBox="0 0 24 24" fill="none" aria-hidden="true">
+    <path d="M8 5.5v13l11-6.5-11-6.5z" fill="currentColor" />
+  </svg>
+);
+const CheckGlyph = () => (
+  <svg viewBox="0 0 24 24" fill="none" aria-hidden="true">
+    <path
+      d="M5 13l4 4L19 7"
+      stroke="currentColor"
+      strokeWidth="2"
+      strokeLinecap="round"
+      strokeLinejoin="round"
+    />
+  </svg>
+);
+
+type Flash = "ok" | "err";
+
+export function WorkflowList({
+  store,
+  log,
+}: {
+  store: ReturnType<typeof createWorkflowSettings>;
+  log: Logger;
+}) {
+  const { entries } = useSnapshot(store.get, store.subscribe);
+  const [flash, setFlash] = useState<Record<string, Flash>>({});
+  const [confirming, setConfirming] = useState<string | null>(null);
+  const [formOpen, setFormOpen] = useState(false);
+  const [label, setLabel] = useState("");
+  const [url, setUrl] = useState("");
+  const timers = useRef(new Map<string, ReturnType<typeof setTimeout>>());
+  const unmounted = useRef(false);
+  const labelRef = useRef<HTMLInputElement>(null);
+  const addRef = useRef<HTMLButtonElement>(null);
+  const cancelRef = useRef<HTMLButtonElement>(null);
+  const deleteRefs = useRef(new Map<string, HTMLButtonElement>());
+  const wasOpen = useRef(false);
+  const wasConfirming = useRef<string | null>(null);
+
+  // The form hands focus to its first field when it opens, and back to the add row when it closes.
+  useEffect(() => {
+    if (formOpen) labelRef.current?.focus();
+    else if (wasOpen.current) addRef.current?.focus();
+    wasOpen.current = formOpen;
+  }, [formOpen]);
+
+  // The confirm hands focus to Cancel; Cancel hands it back to the row's ×.
+  useEffect(() => {
+    if (confirming) cancelRef.current?.focus();
+    else if (wasConfirming.current) deleteRefs.current.get(wasConfirming.current)?.focus();
+    wasConfirming.current = confirming;
+  }, [confirming]);
+
+  useEffect(
+    () => () => {
+      unmounted.current = true;
+      for (const timer of timers.current.values()) clearTimeout(timer);
+      timers.current.clear();
+    },
+    [],
+  );
+
+  const flashRow = (id: string, state: Flash): void => {
+    if (unmounted.current) return;
+    const pending = timers.current.get(id);
+    if (pending !== undefined) clearTimeout(pending);
+    setFlash((current) => ({ ...current, [id]: state }));
+    timers.current.set(
+      id,
+      setTimeout(() => {
+        timers.current.delete(id);
+        setFlash((current) => {
+          const next = { ...current };
+          delete next[id];
+          return next;
+        });
+      }, 1500),
+    );
+  };
+
+  const fire = (entry: WorkflowEntry): void => {
+    globalThis
+      .fetch(entry.url, {
+        method: "POST",
+        body: "{}",
+        signal: AbortSignal.timeout(10_000),
+      })
+      .then((res) => {
+        if (res.ok) {
+          flashRow(entry.id, "ok");
+          return;
+        }
+        log.debug("workflow_fire_failed", { id: entry.id, status: res.status });
+        flashRow(entry.id, "err");
+      })
+      .catch((err) => {
+        log.debug("workflow_fire_failed", { id: entry.id, error: String(err) });
+        flashRow(entry.id, "err");
+      });
+  };
+
+  const closeForm = (): void => {
+    setFormOpen(false);
+    setLabel("");
+    setUrl("");
+  };
+
+  const add = (): void => {
+    if (store.addWorkflow({ label, url })) closeForm();
+  };
+
+  const valid = label.trim() !== "" && isValidWorkflowUrl(url);
+  const invalidUrl = url.trim() !== "" && !isValidWorkflowUrl(url);
+
+  return (
+    <>
+      <Row label={t("workflows.title")} sub={t("workflows.sub")} />
+      {entries.length === 0 ? (
+        <p className="yui-wf-empty">{t("workflows.empty")}</p>
+      ) : (
+        entries.map((entry) => (
+          <Fragment key={entry.id}>
+            <div className={flash[entry.id] ? `yui-wf yui-wf--fired-${flash[entry.id]}` : "yui-wf"}>
+              <span className="yui-wf__name">{entry.label}</span>
+              <button
+                type="button"
+                className="yui-wf__fire"
+                aria-label={t("workflows.fire_aria", { name: entry.label })}
+                onClick={() => fire(entry)}
+              >
+                {flash[entry.id] === "ok" ? (
+                  <CheckGlyph />
+                ) : flash[entry.id] === "err" ? (
+                  <Glyph attrs={BOLD_ICON_ATTRS} paths={CROSS_PATHS} />
+                ) : (
+                  <PlayGlyph />
+                )}
+              </button>
+              <button
+                type="button"
+                className="yui-wf__delete"
+                hidden={confirming === entry.id}
+                aria-label={t("workflows.delete_aria", { name: entry.label })}
+                ref={(button) => {
+                  if (button) deleteRefs.current.set(entry.id, button);
+                  else deleteRefs.current.delete(entry.id);
+                }}
+                onClick={() => setConfirming(entry.id)}
+              >
+                <Glyph attrs={BOLD_ICON_ATTRS} paths={CROSS_PATHS} />
+              </button>
+            </div>
+            {confirming === entry.id ? (
+              <div className="yui-confirm">
+                <span className="yui-confirm__q">{t("cue.confirm_q")}</span>
+                <button
+                  type="button"
+                  className="yui-pill yui-pill--go"
+                  onClick={() => {
+                    setConfirming(null);
+                    store.removeWorkflow(entry.id);
+                  }}
+                >
+                  {t("cue.confirm_go")}
+                </button>
+                <button
+                  type="button"
+                  className="yui-pill"
+                  ref={cancelRef}
+                  onClick={() => setConfirming(null)}
+                >
+                  {t("cue.confirm_cancel")}
+                </button>
+              </div>
+            ) : null}
+          </Fragment>
+        ))
+      )}
+      {formOpen ? (
+        <div className="yui-wf-form">
+          <Row className="yui-input-row" htmlFor="yui-wf-label" label={t("workflows.label_label")}>
+            <div className="yui-input-wrap">
+              <input
+                ref={labelRef}
+                className="yui-ep-input"
+                id="yui-wf-label"
+                type="text"
+                placeholder={t("workflows.label_ph")}
+                value={label}
+                onChange={(event) => setLabel(event.target.value)}
+              />
+            </div>
+          </Row>
+          <Row
+            className={invalidUrl ? "yui-input-row is-invalid" : "yui-input-row"}
+            htmlFor="yui-wf-url"
+            label={t("workflows.url_label")}
+          >
+            <div className="yui-input-wrap">
+              <input
+                className="yui-ep-input"
+                id="yui-wf-url"
+                type="text"
+                inputMode="url"
+                placeholder={t("workflows.url_ph")}
+                value={url}
+                onChange={(event) => setUrl(event.target.value)}
+              />
+            </div>
+            <p className="yui-input-row__error">{t("workflows.url_error")}</p>
+          </Row>
+          <div className="yui-row yui-row--action">
+            <button
+              type="button"
+              className="yui-add-btn yui-wf-add-btn"
+              disabled={!valid}
+              onClick={add}
+            >
+              {PLUS_GLYPH}
+              {t("workflows.add")}
+            </button>
+            <button type="button" className="yui-link-btn" onClick={closeForm}>
+              {t("cue.confirm_cancel")}
+            </button>
+          </div>
+        </div>
+      ) : (
+        <div className="yui-row yui-row--action">
+          <button
+            type="button"
+            className="yui-add-btn yui-wf-add-btn"
+            ref={addRef}
+            onClick={() => setFormOpen(true)}
+          >
+            {PLUS_GLYPH}
+            {t("workflows.add_row")}
+          </button>
+        </div>
+      )}
+    </>
+  );
+}

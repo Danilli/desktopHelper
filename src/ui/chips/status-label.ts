@@ -1,0 +1,357 @@
+/**
+ * Status label — the screen-watch, capture, voice, tool, Rest, Click-through, all-commands and
+ * failure tells in one icon-first label at the top of the character window.
+ *
+ * Pure renderer — firing ≠ judgment: it wires its stores, disclosure state and pure segment
+ * builder into StatusLabelView. No brain, persona, or mode branching lives here.
+ */
+
+import "./status-label.css";
+import { createElement } from "react";
+import type { ToolStatus as TurnToolStatus } from "../../contract";
+import type { createScreenshotSettings } from "../../settings/capture/screenshot-settings";
+import type { SettingsPage } from "../../settings/panels/settings-pages";
+import type { FlagSettingsStore } from "../../settings/persisted-store";
+import type { RestState } from "../../settings/rest/rest-choices";
+import { afterFadeOut } from "../fade-out/fade-out";
+import { subscribe as subscribeLocale } from "../i18n";
+import { createDrawStore } from "../react-root/draw-store";
+import { mountReactRoot } from "../react-root/mount-react-root";
+import { type AllCommandsCue, createAllCommandsCue } from "./all-commands-cue";
+import { createStatusDisclosure } from "./status-disclosure";
+import { type StatusLabelDraw, StatusLabelView, type ToolMark } from "./status-label-view";
+import {
+  activeSegmentKeys,
+  buildStatusSegments,
+  resolveFailure,
+  resolveInfo,
+} from "./status-segments";
+import { getToolLabel } from "./tool-labels";
+import type { TurnNotice, TurnNoticeStore } from "./turn-notice";
+import type { VoiceInputStatus } from "./voice-input-status";
+
+export interface ToolStatus {
+  /** Show the running tool segment for tool_id (label from tool-labels lookup, humanized if unmapped). */
+  showTool(toolId: string): void;
+  /** Turn the running segment to done (check) or failed, then clear it after the hold. Ignored if none. */
+  finishTool(failed?: boolean): void;
+  /** Clear the tool segment immediately. */
+  hideTool(): void;
+  /** Draw no tool segment while true, keeping its state for when it is shown again. */
+  setToolHidden?(hidden: boolean): void;
+}
+
+/** Puts a turn's tool status on the tool segment. */
+export function applyToolStatus(label: ToolStatus, status: TurnToolStatus): void {
+  if (status.state === "running") label.showTool(status.tool_id ?? "");
+  else if (status.state === "done" || status.state === "failed")
+    label.finishTool(status.state === "failed");
+  else label.hideTool();
+}
+
+export interface StatusLabel extends ToolStatus {
+  el: HTMLElement;
+  /** Draw no tool segment while true, keeping its state for when it is shown again. */
+  setToolHidden(hidden: boolean): void;
+  dispose(): void;
+}
+
+interface StatusLabelOptions {
+  mount: HTMLElement;
+  /** The screenshot setting behind the capture segment; without it the segment is absent. */
+  settings?: Pick<ReturnType<typeof createScreenshotSettings>, "get" | "subscribe">;
+  /** The screen-watch setting behind the eye segment; without it the segment is absent. */
+  screenSettings?: Pick<FlagSettingsStore, "get" | "subscribe">;
+  voice: VoiceInputStatus;
+  /** Opens the settings panel (or a specific page when named). */
+  onOpenSettings?: (page?: SettingsPage) => void;
+  /** Opens the system's microphone privacy pane beside a blocked mic; without it the label offers none. */
+  onOpenMicSettings?: () => void;
+  /** A failed turn's notice and its action; without it the label carries none. */
+  notice?: Pick<TurnNoticeStore, "get" | "subscribe" | "clear">;
+  /** A neutral notice and its action, drawn beside the tells but never as a failure; without it the label carries none. */
+  info?: Pick<TurnNoticeStore, "get" | "subscribe" | "clear">;
+  /** Toggles voice input on mic click; without it clicking the mic reveals its detail. */
+  onToggleVoice?: () => void;
+  /** What holds her own turns, behind the still moon segment; without it the segment is absent. */
+  rest?: { rest(): RestState | null; subscribeRest(cb: () => void): () => void };
+  /** Ends a running Rest or Focus early from Rest's revealed detail; without it no End now action shows. */
+  onEndRest?: () => void;
+  /** Session-wide yui_exec Allow all commands mode; without it the standing cue is absent. */
+  allCommands?: AllCommandsCue;
+  /** The window's Click-through flag behind the still passthrough segment; without it the segment is absent. */
+  clickThrough?: Pick<FlagSettingsStore, "get" | "subscribe">;
+}
+
+const TOOL_DONE_HOLD_MS = 1500;
+const DEFAULT_DWELL_MS = 5000;
+const DEFAULT_HIDE_DELAY_MS = 200;
+
+/** Reads a CSS duration token in ms, falling back when stylesheets are absent. */
+function readDurationMs(el: HTMLElement, token: string, fallback: number): number {
+  const raw = getComputedStyle(el).getPropertyValue(token).trim();
+  if (raw === "") return fallback;
+  const ms = raw.endsWith("ms")
+    ? parseFloat(raw)
+    : raw.endsWith("s")
+      ? parseFloat(raw) * 1000
+      : parseFloat(raw);
+  return Number.isFinite(ms) && ms > 0 ? ms : fallback;
+}
+
+export function createStatusLabel({
+  mount,
+  settings,
+  screenSettings,
+  voice,
+  onOpenSettings,
+  onOpenMicSettings,
+  notice,
+  info,
+  onToggleVoice,
+  rest,
+  onEndRest,
+  allCommands,
+  clickThrough,
+}: StatusLabelOptions): StatusLabel {
+  const el = document.createElement("div");
+  el.className = "yui-status";
+  el.setAttribute("role", "status");
+  el.setAttribute("aria-live", "polite");
+  el.hidden = true;
+
+  let tool: { state: ToolMark; label: string } | null = null;
+  let toolHidden = false;
+  let toolHoldTimer: ReturnType<typeof setTimeout> | null = null;
+  let prevFailureToken: string | TurnNotice | null = null;
+  let prevInfoToken: string | TurnNotice | null = null;
+  let prevPassthroughOn = false;
+  let showFrame: number | null = null;
+  let cancelFade: (() => void) | null = null;
+  let disposed = false;
+
+  const disclosure = createStatusDisclosure({
+    el,
+    onChange: () => render(),
+    readHideDelayMs: () => readDurationMs(el, "--yui-dur", DEFAULT_HIDE_DELAY_MS),
+  });
+  const allCommandsCue = createAllCommandsCue(allCommands, () => render(), disclosure);
+
+  const draw = createDrawStore<StatusLabelDraw>({ segments: [] });
+  const view = mountReactRoot(
+    el,
+    createElement(StatusLabelView, {
+      store: draw,
+      disclosure: disclosure.handlers,
+    }),
+    { name: "status-label" },
+  );
+  mount.appendChild(el);
+
+  function render(): void {
+    const allCommandsOn = allCommandsCue.on();
+    const screenOn = screenSettings ? screenSettings.get().enabled : false;
+    const captureOn = settings ? settings.get().enabled : false;
+    const snapshot = voice.get();
+    const restState = rest?.rest() ?? null;
+    const passthroughOn = clickThrough ? clickThrough.get().enabled : false;
+    const activeFailure = resolveFailure({
+      offErrNotice: allCommandsCue.errorNotice(),
+      offErrId: allCommandsCue.errorId(),
+      clearOffErr: allCommandsCue.clearError,
+      turnNotice: notice?.get() ?? null,
+      clearTurnNotice: notice ? () => notice.clear() : undefined,
+      voice: snapshot,
+      onOpenMicSettings,
+    });
+
+    // A failure takes the label's one open segment; the neutral notice waits behind it.
+    const activeInfo =
+      activeFailure === null ? resolveInfo(info?.get() ?? null, () => info?.clear()) : null;
+
+    const activeKeys = activeSegmentKeys({
+      allCommandsOn,
+      screenOn,
+      captureOn,
+      voiceVisible: snapshot.visible,
+      hasTool: !toolHidden && tool !== null,
+      dndOn: restState !== null,
+      passthroughOn,
+      hasFailure: activeFailure !== null,
+      hasInfo: activeInfo !== null,
+    });
+
+    // A leaving status label keeps its last content through the fade, but no longer takes focus or actions.
+    if (activeKeys.size === 0) {
+      prevFailureToken = null;
+      prevInfoToken = null;
+      prevPassthroughOn = false;
+      disclosure.clearTimers();
+      draw.set({
+        segments: draw.get().segments.map((seg) => ({
+          ...seg,
+          tabIndex: -1,
+          onIconClick: undefined,
+          action: seg.action ? { ...seg.action, onClick: () => {} } : undefined,
+        })),
+      });
+      setShown(false);
+      return;
+    }
+
+    disclosure.prune(activeKeys);
+
+    // Click-through ignores OS cursor events, so its tray hint auto-reveals on onset for --yui-dwell.
+    if (passthroughOn && !prevPassthroughOn) {
+      disclosure.autoReveal("passthrough", readDurationMs(el, "--yui-dwell", DEFAULT_DWELL_MS));
+    }
+    prevPassthroughOn = passthroughOn;
+
+    // Failure notices auto-reveal on arrival and fold after --yui-dwell without resetting on unrelated renders.
+    const nextFailureToken = activeFailure?.token ?? null;
+    if (nextFailureToken !== null && nextFailureToken !== prevFailureToken) {
+      disclosure.autoReveal("failure", readDurationMs(el, "--yui-dwell", DEFAULT_DWELL_MS));
+    }
+    prevFailureToken = nextFailureToken;
+
+    const nextInfoToken = activeInfo?.token ?? null;
+    if (nextInfoToken !== null && nextInfoToken !== prevInfoToken) {
+      disclosure.autoReveal("info", readDurationMs(el, "--yui-dwell", DEFAULT_DWELL_MS));
+    }
+    prevInfoToken = nextInfoToken;
+
+    const { segments, wrapFailure, messaged } = buildStatusSegments({
+      allCommandsOn,
+      turnOffAllCommands: allCommandsCue.turnOff,
+      screenOn,
+      captureOn,
+      voice: snapshot,
+      tool: toolHidden ? null : tool,
+      restState,
+      passthroughOn,
+      activeFailure,
+      activeInfo,
+      expanded: disclosure.expanded(),
+      onOpenSettings,
+      onToggleVoice,
+      onEndRest,
+    });
+
+    draw.set({ segments });
+
+    el.classList.toggle("has-failure", activeFailure !== null);
+    el.classList.toggle("is-allow-all-only", allCommandsOn && segments.length === 1);
+    if (wrapFailure) el.dataset.wrap = "true";
+    else delete el.dataset.wrap;
+    if (messaged) el.dataset.message = "true";
+    else delete el.dataset.message;
+
+    setShown(true);
+  }
+
+  // A webview stops painting while occluded, so a queued frame can land long after a hide.
+  function clearShowFrame(): void {
+    if (showFrame !== null) {
+      cancelAnimationFrame(showFrame);
+      showFrame = null;
+    }
+  }
+
+  function setShown(shown: boolean): void {
+    if (shown) {
+      // A re-show must cancel an in-flight dismissal outright; its stale settle would hide the label.
+      cancelFade?.();
+      cancelFade = null;
+      if (!el.hidden && el.classList.contains("is-visible")) return;
+      el.hidden = false;
+      if (showFrame !== null) return;
+      showFrame = requestAnimationFrame(() => {
+        showFrame = null;
+        el.classList.add("is-visible");
+      });
+      return;
+    }
+    clearShowFrame();
+    if (el.hidden || cancelFade) return;
+    el.classList.remove("is-visible");
+    // Leave the a11y tree only once the fade ends, so hidden=true never cuts the transition.
+    cancelFade = afterFadeOut(el, () => {
+      cancelFade = null;
+      el.hidden = true;
+      el.classList.remove("has-failure", "is-allow-all-only");
+      delete el.dataset.wrap;
+      delete el.dataset.message;
+      disclosure.close();
+    });
+  }
+
+  function clearToolHold(): void {
+    if (toolHoldTimer !== null) {
+      clearTimeout(toolHoldTimer);
+      toolHoldTimer = null;
+    }
+  }
+
+  function showTool(toolId: string): void {
+    if (disposed) return;
+    clearToolHold();
+    tool = { state: "running", label: getToolLabel(toolId) };
+    render();
+  }
+
+  function finishTool(failed?: boolean): void {
+    if (disposed || !tool) return;
+    clearToolHold();
+    tool.state = failed === true ? "failed" : "done";
+    render();
+    toolHoldTimer = setTimeout(() => {
+      toolHoldTimer = null;
+      hideTool();
+    }, TOOL_DONE_HOLD_MS);
+  }
+
+  function hideTool(): void {
+    if (disposed) return;
+    clearToolHold();
+    tool = null;
+    render();
+  }
+
+  function setToolHidden(hidden: boolean): void {
+    if (disposed || toolHidden === hidden) return;
+    toolHidden = hidden;
+    render();
+  }
+
+  render();
+  const unsubscribeScreenSettings = screenSettings?.subscribe(render) ?? ((): void => {});
+  const unsubscribeSettings = settings?.subscribe(render) ?? ((): void => {});
+  const unsubscribeVoice = voice.subscribe(render);
+  const unsubscribeDnd = rest?.subscribeRest(render) ?? ((): void => {});
+  const unsubscribeClickThrough = clickThrough?.subscribe(render) ?? ((): void => {});
+  const unsubscribeNotice = notice?.subscribe(render) ?? ((): void => {});
+  const unsubscribeInfo = info?.subscribe(render) ?? ((): void => {});
+  const unsubscribeLocale = subscribeLocale(render);
+
+  function dispose(): void {
+    disposed = true;
+    clearToolHold();
+    clearShowFrame();
+    cancelFade?.();
+    cancelFade = null;
+    unsubscribeScreenSettings();
+    unsubscribeSettings();
+    unsubscribeVoice();
+    unsubscribeDnd();
+    allCommandsCue.dispose();
+    disclosure.dispose();
+    unsubscribeClickThrough();
+    unsubscribeNotice();
+    unsubscribeInfo();
+    unsubscribeLocale();
+    view.unmount();
+    el.remove();
+  }
+
+  return { el, showTool, finishTool, hideTool, setToolHidden, dispose };
+}

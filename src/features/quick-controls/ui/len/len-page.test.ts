@@ -1,0 +1,125 @@
+import { readFileSync } from "node:fs";
+import { resolve } from "node:path";
+import { describe, expect, it, vi } from "vitest";
+import { defaultUserConfig, parseUserConfigText, serializeUserConfig, type UserConfig } from "../../../../config/user-config";
+import { validateReactions } from "../../../../config/validators/reactions/reactions";
+import { createLenPageCore, type LenSettingsPort } from "./len-page";
+
+const shipped = (): any => JSON.parse(readFileSync(resolve(process.cwd(), "configs/reactions.json"), "utf-8"));
+const motions = (): string[] =>
+  Object.entries(JSON.parse(readFileSync(resolve(process.cwd(), "configs/motions.json"), "utf-8")))
+    .filter(([, entry]: any) => entry.kind === "oneshot")
+    .map(([id]) => id);
+
+function harness(initial: { raw: string | null; status?: "ok" | "missing" | "invalid" | "unsupported_version" }) {
+  const base = validateReactions("reactions.json", shipped());
+  let stored = initial.raw;
+  const previews: Array<number | null> = [];
+  const port: LenSettingsPort = {
+    base: () => ({ reactions: base, motions: motions() }),
+    loadUser: async () => {
+      if (initial.status && initial.status !== "ok" && initial.status !== "missing") {
+        return { status: initial.status, config: defaultUserConfig(), reason: "x" };
+      }
+      const parsed = parseUserConfigText(stored);
+      if (parsed.kind === "ok") {
+        return { status: stored === null ? "missing" : "ok", config: parsed.config };
+      }
+      return { status: "invalid", config: defaultUserConfig(), reason: "bad" };
+    },
+    saveUser: vi.fn(async (cfg: UserConfig) => {
+      stored = serializeUserConfig(cfg);
+    }),
+    previewScale: (pct) => previews.push(pct),
+    log: () => {},
+  };
+  const page = createLenPageCore(port);
+  return { page, port, previews, stored: () => stored };
+}
+
+describe("len-page controller", () => {
+  it("loads the shipped base on a missing user.json: 13 cards, no changes, avatar 100%", async () => {
+    const { page } = harness({ raw: null });
+    await page.refresh();
+    const s = page.getState();
+    expect(s.savedStatus).toBe("missing");
+    expect(s.cards).toHaveLength(14);
+    expect(s.draft.avatarScalePct).toBe(100);
+    expect(page.changes()).toBe(0);
+    expect(page.blocking()).toEqual([]);
+  });
+
+  it("saves only the edited field into user.json and clears the draft", async () => {
+    const { page, port, stored } = harness({ raw: null });
+    await page.refresh();
+    page.setCardReplica("action.praise", "Спасибо, родной!");
+    expect(page.changes()).toBe(1);
+    await page.save();
+    expect(port.saveUser).toHaveBeenCalledTimes(1);
+    const raw = JSON.parse(stored()!);
+    expect(raw).toEqual({
+      version: 1,
+      avatar_scale_pct: 100,
+      reaction_rules: { "action.praise": { replica: { text: "Спасибо, родной!" } } },
+    });
+    expect(page.changes()).toBe(0);
+    expect(page.getState().toast).toBe(true);
+    expect(page.getState().savedStatus).toBe("ok");
+  });
+
+  it("validation blocks save on an empty or over-long phrase (AC-44)", async () => {
+    const { page, port } = harness({ raw: null });
+    await page.refresh();
+    page.addPhrase("tap.late");
+    expect(page.blocking().length).toBeGreaterThan(0);
+    await page.save();
+    expect(port.saveUser).not.toHaveBeenCalled();
+    page.removePhrase("tap.late", 1);
+    page.editPhrase("tap.late", 0, "x".repeat(81));
+    expect(page.blocking().some((i) => i.kind === "long")).toBe(true);
+    await page.save();
+    expect(port.saveUser).not.toHaveBeenCalled();
+  });
+
+  it("avatar scale: slider value marks a change, previews, and saves as avatar_scale_pct=80", async () => {
+    const { page, previews, stored } = harness({ raw: null });
+    await page.refresh();
+    page.setScale(80);
+    expect(page.getState().draft.avatarScalePct).toBe(80);
+    expect(previews.at(-1)).toBe(80);
+    await page.save();
+    expect(JSON.parse(stored()!).avatar_scale_pct).toBe(80);
+    expect(page.changes()).toBe(0);
+  });
+
+  it("a paired pat card writes both ids; cancel and reset only touch the draft", async () => {
+    const { page, stored } = harness({ raw: null });
+    await page.refresh();
+    page.setEmotion("pat.default", "happy");
+    await page.save();
+    const raw = JSON.parse(stored()!);
+    expect(raw.reaction_rules["pat.default"]).toEqual({ emotion: { id: "happy" } });
+    expect(raw.reaction_rules["action.pat.default"]).toEqual({ emotion: { id: "happy" } });
+    // arm cancel: draft reverts to saved without writing
+    page.setEmotion("pat.default", "angry");
+    page.armCancel();
+    page.confirmCancel();
+    expect(page.getState().draft.cards["pat.default"]!.emotion).toBe("happy");
+    expect(page.changes()).toBe(0);
+
+    page.setScale(60);
+    page.armReset();
+    page.confirmReset();
+    expect(page.getState().draft.avatarScalePct).toBe(100);
+    expect(page.changes()).toBe(0); // the factory draft equals the saved one here
+  });
+
+  it("an unsupported user.json version blocks saving", async () => {
+    const { page, port } = harness({ raw: '{"version":99}', status: "unsupported_version" });
+    await page.refresh();
+    expect(page.getState().savedStatus).toBe("unsupported_version");
+    page.setScale(80);
+    await page.save();
+    expect(port.saveUser).not.toHaveBeenCalled();
+  });
+});

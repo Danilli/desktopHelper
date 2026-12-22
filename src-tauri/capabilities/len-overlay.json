@@ -1,0 +1,21 @@
+{
+  "$schema": "../gen/schemas/desktop-schema.json",
+  "identifier": "len-overlay",
+  "description": "Len UX overlay window — full work-area always-on-top window that draws the 720 px L2 card and the 460 px STOP plank, confirms/denies L2 and restores hands straight into LenExec, and passes clicks through everywhere except the plank while panic is on",
+  "windows": [
+    "len-overlay"
+  ],
+  "permissions": [
+    "core:default",
+    "core:window:allow-show",
+    "core:window:allow-hide",
+    "core:window:allow-set-focus",
+    "allow-set-frame-logical",
+    "allow-window-order-front",
+    "allow-window-frame-logical",
+    "allow-set-click-through",
+    "allow-lenexec-confirm",
+    "allow-lenexec-panic",
+    "log:default"
+  ]
+}

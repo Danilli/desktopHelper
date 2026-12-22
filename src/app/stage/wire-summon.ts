@@ -1,0 +1,204 @@
+/** Peek state and exit triggers, tray summon, and the global summon and push-to-talk hotkeys. */
+import type { EventBus } from "../../dispatcher/core/event-bus";
+import { type PushToTalkWireDeps, wirePushToTalk } from "../../features/push-to-talk";
+import { createPeekState, type PeekState } from "../../io/window/pet/peek-state";
+import {
+  createShortcutRegistry,
+  type ShortcutBinding,
+} from "../../io/window/pet/shortcut-registry";
+import { createSummonHotkey, type SummonHotkey } from "../../io/window/pet/summon-hotkey";
+import { createLogger, type Logger } from "../../logger";
+import { isTauri } from "../../tauri-env";
+import type { Surfaces } from "../../ui/surfaces/surfaces";
+
+const log = createLogger("wire-summon");
+
+export async function wirePeekExitTriggers(deps: {
+  bus: EventBus;
+  peek: { active(): boolean; exit(): Promise<void> };
+  win: {
+    onFocusChanged(handler: (event: { payload: boolean }) => void): Promise<() => void>;
+    listen(
+      event: "step_aside",
+      handler: (event: { payload: { manual: boolean; presentation: boolean } }) => void,
+    ): Promise<() => void>;
+  };
+}): Promise<() => void> {
+  const exitPeek = async (): Promise<void> => {
+    if (!deps.peek.active()) return;
+    await deps.peek.exit();
+    deps.bus.push({
+      source: "os_event_watcher",
+      event_name: "user.peek_exit",
+      ts: Date.now(),
+    });
+  };
+  const unlistenFocus = await deps.win.onFocusChanged((event) => {
+    if (event.payload) void exitPeek();
+  });
+  let unlistenAway: (() => void) | undefined;
+  try {
+    unlistenAway = await deps.win.listen("step_aside", (event) => {
+      if (event.payload.manual || event.payload.presentation) void exitPeek();
+    });
+  } catch (error) {
+    unlistenFocus();
+    throw error;
+  }
+  return () => {
+    unlistenFocus();
+    unlistenAway?.();
+  };
+}
+
+export async function showAndFocusFromSummon(deps: {
+  bus: EventBus;
+  /** Clears the Step aside holds before the window is shown. */
+  resume: () => Promise<void>;
+  peek: { active(): boolean; exit(): Promise<void> };
+  win: { show(): Promise<void>; setFocus(): Promise<void> };
+}): Promise<void> {
+  try {
+    await deps.resume();
+  } catch (error) {
+    log.warn("step_aside_resume_failed", { error: String(error) });
+  }
+  await deps.win.show();
+  if (deps.peek.active()) {
+    await deps.peek.exit();
+    deps.bus.push({
+      source: "user_input_source",
+      event_name: "user.peek_exit",
+      ts: Date.now(),
+    });
+  }
+  await deps.win.setFocus();
+}
+
+export async function wirePeek(deps: {
+  bus: EventBus;
+  register: (teardown: () => void) => void;
+  ensureActive: () => void;
+}): Promise<PeekState | null> {
+  const { bus, register, ensureActive } = deps;
+  if (!isTauri()) return null;
+  const { getCurrentWindow } = await import("@tauri-apps/api/window");
+  ensureActive();
+  const win = getCurrentWindow();
+  const peekState = createPeekState({ getWindow: getCurrentWindow });
+  register(() => void peekState.dispose());
+  const disposePeekExitTriggers = await wirePeekExitTriggers({
+    bus,
+    peek: peekState,
+    win: {
+      onFocusChanged: (handler) => win.onFocusChanged(handler),
+      listen: (event, handler) => win.listen(event, handler),
+    },
+  });
+  register(disposePeekExitTriggers);
+  ensureActive();
+  return peekState;
+}
+
+function createDeferredShortcut(initial: string): {
+  handle: ShortcutBinding;
+  attach(binding: ShortcutBinding): void;
+} {
+  let binding: ShortcutBinding | null = null;
+  let desired = initial;
+  let disposed = false;
+  return {
+    handle: {
+      apply(next) {
+        desired = next;
+        return binding?.apply(next) ?? Promise.resolve();
+      },
+      current: () => binding?.current() ?? null,
+      async dispose() {
+        disposed = true;
+        await binding?.dispose();
+      },
+    },
+    attach(next) {
+      binding = next;
+      if (disposed) void next.dispose();
+      else void next.apply(desired);
+    },
+  };
+}
+
+/**
+ * Global shortcuts (Tauri-only — skipped in browser dev and on bound pet windows). Registers
+ * the summon and push-to-talk accelerators OS-globally through one shared registry; registration
+ * failure fails soft (warns, treats the accelerator as inactive).
+ */
+export function wireGlobalShortcuts(deps: {
+  bound?: boolean;
+  surfaces: Pick<Surfaces, "summonInput">;
+  bus: EventBus;
+  /** Clears the Step aside holds before the window is shown. */
+  resume: () => Promise<void>;
+  peek: { active(): boolean; exit(): Promise<void> };
+  summonAccelerator: string;
+  /** Something else owns her attention right now (an entrance walk, a fall): stay quiet. */
+  isInputBlocked?: () => boolean;
+  /** The summon accelerator failed to register after every retry (OS/another app holds it). */
+  onSummonRegisterFailed?: (accelerator: string) => void;
+  pushToTalk?: Omit<PushToTalkWireDeps, "registry">;
+  /** Len UX emergency STOP: an OS-wide accelerator that works under Click-through and with the window hidden. */
+  lenStop?: { accelerator: string; onPress(): void; onRegisterFailed?(accelerator: string): void };
+  dancesWindow?: { accelerator: string; onPress(): void; onRegisterFailed?(accelerator: string): void };
+  log: Logger;
+}): { summonHotkey: SummonHotkey; pushToTalk: ShortcutBinding; lenStop: ShortcutBinding; dancesWindow: ShortcutBinding } {
+  const summon = createDeferredShortcut(deps.summonAccelerator);
+  const pushToTalk = createDeferredShortcut("");
+  const lenStop = createDeferredShortcut(deps.lenStop?.accelerator ?? "");
+  const dancesWindow = createDeferredShortcut(deps.dancesWindow?.accelerator ?? "");
+  if (deps.bound || !isTauri()) {
+    return { summonHotkey: summon.handle, pushToTalk: pushToTalk.handle, lenStop: lenStop.handle, dancesWindow: dancesWindow.handle };
+  }
+  void (async () => {
+    const [plugin, { getCurrentWindow }] = await Promise.all([
+      import("@tauri-apps/plugin-global-shortcut"),
+      import("@tauri-apps/api/window"),
+    ]);
+    const registry = createShortcutRegistry(plugin);
+    const summonHotkey = createSummonHotkey({
+      registry,
+      // On macOS, include background app activation, bring forward (show before hidden).
+      focusWindow: async () => {
+        await showAndFocusFromSummon({
+          win: getCurrentWindow(),
+          resume: deps.resume,
+          peek: deps.peek,
+          bus: deps.bus,
+        });
+      },
+      summonInput: () => deps.surfaces.summonInput(),
+      isBlocked: deps.isInputBlocked,
+      ...(deps.onSummonRegisterFailed ? { onRegisterFailed: deps.onSummonRegisterFailed } : {}),
+    });
+    summon.attach(summonHotkey);
+    if (deps.pushToTalk) {
+      pushToTalk.attach(wirePushToTalk({ registry, ...deps.pushToTalk }));
+    }
+    if (deps.lenStop) {
+      const stop = deps.lenStop;
+      lenStop.attach(
+        registry.bind(
+          (event) => {
+            if (event.state === "Pressed") stop.onPress();
+          },
+          stop.onRegisterFailed,
+        ),
+      );
+    }
+    if (deps.dancesWindow) {
+      const dance = deps.dancesWindow;
+      dancesWindow.attach(registry.bind((event) => {
+        if (event.state === "Pressed") dance.onPress();
+      }, dance.onRegisterFailed));
+    }
+  })().catch((err) => deps.log.warn("global_shortcut_wire_failed", { error: String(err) }));
+  return { summonHotkey: summon.handle, pushToTalk: pushToTalk.handle, lenStop: lenStop.handle, dancesWindow: dancesWindow.handle };
+}

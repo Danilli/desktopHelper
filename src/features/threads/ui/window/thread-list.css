@@ -1,0 +1,207 @@
+/* The Threads window's list pane: the Waiting / All segment, the kind select, and the rows. Tokens in ../../tokens.css. */
+
+.yui-threads-list {
+  display: flex;
+  flex-direction: column;
+  min-width: 0;
+  min-height: 0;
+  background: var(--yui-threads-side);
+}
+
+/* The Waiting / All segment: two cells on the side fill, the checked one on the Selected fill. */
+.yui-seg.yui-threads-list__tabs {
+  flex-wrap: nowrap;
+  gap: 4px;
+  padding: 8px 8px 4px;
+  border-radius: 0;
+  background: none;
+}
+
+.yui-threads-list__tabs .yui-seg__btn {
+  position: relative;
+  flex: 1;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  gap: 6px;
+  min-width: 0;
+  height: auto;
+  min-height: 36px;
+  padding: 0 8px;
+  border: 1px solid transparent;
+  border-radius: var(--yui-radius-control);
+  background: none;
+  color: var(--yui-text-dim);
+  font: inherit;
+  cursor: pointer;
+}
+
+.yui-threads-list__tabs .yui-seg__btn:hover {
+  background: var(--yui-hover);
+  color: var(--yui-text-dim);
+}
+
+.yui-threads-list__tabs .yui-seg__btn::before {
+  content: "";
+  position: absolute;
+  inset: -4px;
+}
+
+.yui-threads-list__tabs .yui-seg__btn:active {
+  background: var(--yui-selected);
+}
+
+.yui-threads-list__tabs .yui-seg__btn[aria-checked="true"] {
+  background: var(--yui-selected);
+  color: var(--yui-text);
+  font-weight: 600;
+}
+
+.yui-threads-list__count {
+  color: var(--yui-text-mute);
+  font-size: var(--yui-fs-sub);
+  font-variant-numeric: tabular-nums;
+}
+
+/* One select, so a new source adds an item instead of a chip. Counts follow the filter above it.
+   A 36px field drawn inside a 44px hit box: a 4px clear border, the edge an inset shadow. */
+.yui-threads-list .yui-threads-list__kind {
+  box-sizing: border-box;
+  height: 44px;
+  margin: 0 4px 4px;
+  padding: 0 30px 0 12px;
+  border: 4px solid transparent;
+  border-radius: var(--yui-radius-input);
+  background-color: var(--yui-field);
+  background-image: var(--yui-chevron);
+  background-repeat: no-repeat;
+  background-position: right 12px center;
+  background-clip: padding-box;
+  box-shadow: inset 0 0 0 1px var(--yui-text-mute);
+  color: var(--yui-text);
+  font: inherit;
+  font-size: var(--yui-fs-body);
+  cursor: pointer;
+  transition: none;
+}
+
+.yui-threads-list .yui-threads-list__kind:hover {
+  border-color: transparent;
+  box-shadow: inset 0 0 0 1px var(--yui-text-dim);
+}
+
+.yui-threads-list .yui-threads-list__kind:active {
+  background-image: var(--yui-chevron), linear-gradient(var(--yui-selected), var(--yui-selected));
+  background-position:
+    right 12px center,
+    0 0;
+}
+
+.yui-threads-list .yui-threads-list__kind:focus-visible {
+  border-color: transparent;
+  box-shadow: inset 0 0 0 1px var(--yui-text-mute);
+  outline: 2px solid var(--yui-accent-ink);
+  outline-offset: -2px;
+}
+
+.yui-threads-list__rows {
+  flex: 1;
+  min-height: 0;
+  padding: 4px 8px 8px;
+  overflow: auto;
+  border-top: 1px solid var(--yui-edge);
+}
+
+.yui-threads-list__empty {
+  margin: 0;
+  padding: 16px;
+  color: var(--yui-text-mute);
+  font-size: var(--yui-fs-sub);
+}
+
+/* A row: the source, state and time on one line, the title on two lines at most, then the label. */
+.yui-threads-row {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr);
+  gap: 2px;
+  width: 100%;
+  padding: 10px 12px;
+  border: 0;
+  border-radius: var(--yui-radius-row);
+  background: none;
+  color: inherit;
+  font: inherit;
+  text-align: left;
+  cursor: pointer;
+}
+
+.yui-threads-row + .yui-threads-row {
+  margin-top: 2px;
+}
+
+.yui-threads-row:hover {
+  background: var(--yui-hover);
+}
+
+.yui-threads-row:active {
+  background: var(--yui-selected);
+}
+
+.yui-threads-row[aria-current="true"] {
+  background: var(--yui-selected);
+}
+
+.yui-threads-row strong {
+  display: -webkit-box;
+  overflow: hidden;
+  -webkit-box-orient: vertical;
+  -webkit-line-clamp: 2;
+  font-size: var(--yui-fs-head);
+  font-weight: 600;
+  line-height: 1.45;
+  overflow-wrap: break-word;
+}
+
+.yui-threads-row .yui-threads-source {
+  gap: 6px;
+}
+
+/* The mark keeps the 20px slot a preset's face fills in a Terminal row. */
+.yui-threads-row .yui-threads-source__mark {
+  font-size: var(--yui-fs-body);
+}
+
+.yui-threads-row__label {
+  min-width: 0;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+  color: var(--yui-text-mute);
+  font-size: var(--yui-fs-sub);
+  line-height: 1.5;
+}
+
+.yui-threads-row__meta {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 8px;
+  line-height: 1.5;
+}
+
+.yui-threads-row__meta .yui-threads-source {
+  flex: 1;
+}
+
+.yui-threads-row__meta time {
+  color: var(--yui-text-mute);
+  font-size: var(--yui-fs-sub);
+  font-variant-numeric: tabular-nums;
+}
+
+/* A panel under 440px drops the label line. */
+@container threads (max-width: 439.98px) {
+  .yui-threads-row__label {
+    display: none;
+  }
+}

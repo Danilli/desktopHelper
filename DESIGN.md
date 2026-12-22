@@ -1,0 +1,546 @@
+---
+name: YUI
+description: Embodied desktop VRM companion — invisible-by-default UI, warm-when-present.
+colors:
+  accent: "oklch(0.68 0.15 62)"
+  accent-soft: "oklch(0.68 0.15 62 / 0.45)"
+  accent-faint: "oklch(0.68 0.15 62 / 0.16)"
+  accent-ink: "oklch(0.45 0.12 60)"
+  text: "oklch(0.27 0.02 60)"
+  text-dim: "oklch(0.4 0.02 60)"
+  text-mute: "oklch(0.46 0.02 60)"
+  ink: "oklch(0.22 0.01 70)"
+  scrim: "oklch(0.985 0.008 85 / 0.85)"
+  scrim-strong: "oklch(0.99 0.006 85 / 0.92)"
+  edge: "oklch(0.35 0.03 60 / 0.14)"
+  edge-strong: "oklch(0.35 0.03 60 / 0.24)"
+  panel-bg: "oklch(0.975 0.006 85)"
+  stage-bg: "oklch(0.952 0.009 80)"
+  threads-base: "oklch(0.99 0.006 85)"
+  threads-head: "oklch(0.96 0.008 80)"
+  threads-side: "oklch(0.93 0.01 78)"
+  group-bg: "oklch(0.995 0.004 85 / 0.75)"
+  hover: "oklch(0.3 0.03 60 / 0.05)"
+  selected: "oklch(0.3 0.03 60 / 0.08)"
+  field: "oklch(0.995 0.004 85)"
+  track: "oklch(0.5 0.01 70 / 0.3)"
+  knob: "oklch(0.99 0.004 85)"
+  knob-shadow: "oklch(0.2 0.03 60 / 0.25)"
+  danger: "oklch(0.45 0.13 35)"
+  danger-soft: "oklch(0.45 0.13 35 / 0.45)"
+  danger-faint: "oklch(0.45 0.13 35 / 0.14)"
+  ok: "oklch(0.42 0.12 150)"
+  ok-soft: "oklch(0.42 0.12 150 / 0.4)"
+  cloud-plate: "oklch(0.99 0.006 85 / 0.93)"
+  cloud-puff: "oklch(0.993 0.006 85)"
+  cloud-line: "oklch(0.68 0.15 62 / 0.6)"
+  heart-rose: "oklch(0.66 0.18 10)"
+  heart-rose-hi: "oklch(0.86 0.08 14)"
+  heart-rose-deep: "oklch(0.5 0.17 10)"
+  heart-dark: "oklch(0.34 0.04 18)"
+  heart-dark-ink: "oklch(0.24 0.03 18)"
+  heart-ice: "oklch(0.88 0.05 232)"
+  heart-ice-ink: "oklch(0.52 0.1 242)"
+  heart-empty: "oklch(0.5 0.01 70 / 0.45)"
+  heart-gloss: "oklch(0.99 0.01 80 / 0.85)"
+  heart-glow: "oklch(0.72 0.17 12 / 0.75)"
+colors_hearth:
+  accent: "oklch(0.8 0.13 75)"
+  accent-soft: "oklch(0.8 0.13 75 / 0.45)"
+  accent-faint: "oklch(0.8 0.13 75 / 0.16)"
+  accent-ink: "oklch(0.85 0.11 75)"
+  text: "oklch(0.95 0.012 80)"
+  text-dim: "oklch(0.78 0.016 75)"
+  text-mute: "oklch(0.66 0.014 72)"
+  ink: "oklch(0.22 0.01 70)"
+  scrim: "oklch(0.2 0.014 70 / 0.8)"
+  scrim-strong: "oklch(0.18 0.014 70 / 0.9)"
+  edge: "oklch(0.97 0.01 80 / 0.1)"
+  edge-strong: "oklch(0.97 0.01 80 / 0.16)"
+  panel-bg: "oklch(0.16 0.014 70)"
+  stage-bg: "oklch(0.13 0.012 70)"
+  threads-base: "oklch(0.235 0.014 70)"
+  threads-head: "oklch(0.2 0.014 70)"
+  threads-side: "oklch(0.165 0.014 70)"
+  group-bg: "oklch(0.97 0.01 80 / 0.035)"
+  hover: "oklch(0.97 0.01 80 / 0.06)"
+  selected: "oklch(0.97 0.01 80 / 0.11)"
+  field: "oklch(0.13 0.012 70 / 0.8)"
+  track: "oklch(0.5 0.01 70 / 0.35)"
+  knob: "oklch(0.96 0.01 80)"
+  knob-shadow: "oklch(0.1 0.01 70 / 0.5)"
+  danger: "oklch(0.77 0.11 35)"
+  danger-soft: "oklch(0.77 0.11 35 / 0.45)"
+  danger-faint: "oklch(0.77 0.11 35 / 0.14)"
+  ok: "oklch(0.82 0.14 150)"
+  ok-soft: "oklch(0.82 0.14 150 / 0.4)"
+  cloud-plate: "oklch(0.18 0.014 70 / 0.93)"
+  cloud-puff: "oklch(0.21 0.014 70)"
+  cloud-line: "oklch(0.8 0.13 75 / 0.55)"
+  heart-rose: "oklch(0.72 0.16 10)"
+  heart-rose-hi: "oklch(0.88 0.07 14)"
+  heart-rose-deep: "oklch(0.56 0.16 10)"
+  heart-dark: "oklch(0.36 0.04 18)"
+  heart-dark-ink: "oklch(0.66 0.06 18)"
+  heart-ice: "oklch(0.8 0.06 232)"
+  heart-ice-ink: "oklch(0.92 0.04 228)"
+  heart-empty: "oklch(0.97 0.01 80 / 0.35)"
+  heart-gloss: "oklch(0.99 0.01 80 / 0.85)"
+  heart-glow: "oklch(0.72 0.17 12 / 0.75)"
+typography:
+  display:
+    fontFamily: '"Pretendard JP Variable", system-ui, -apple-system, Segoe UI, sans-serif'
+    fontWeight: 600
+  title:
+    fontFamily: '"Pretendard JP Variable", system-ui, -apple-system, Segoe UI, sans-serif'
+    fontSize: "1.0rem"
+    fontWeight: 600
+  body:
+    fontFamily: '"Pretendard JP Variable", system-ui, -apple-system, Segoe UI, sans-serif'
+    fontSize: "0.95rem"
+    fontWeight: 400
+    lineHeight: 1.5
+  label:
+    fontFamily: '"Pretendard JP Variable", system-ui, -apple-system, Segoe UI, sans-serif'
+    fontSize: "0.75rem"
+    fontWeight: 500
+    letterSpacing: "0.02em"
+  inline-code:
+    fontSize: "0.88em"
+rounded:
+  md: "14px"
+  input: "12px"
+  composer: "20px"
+  chip: "999px"
+  row: "10px"
+  img: "10px"
+  group: "12px"
+  control: "8px"
+  compact: "6px"
+  link: "4px"
+  pill: "999px"
+# No spacing group: no spacing custom property exists in the src/ CSS, and component padding is written as literal values.
+components:
+  speech-bubble:
+    backgroundColor: "{colors.scrim}"
+    textColor: "{colors.text}"
+    typography: "{typography.body}"
+    padding: "22px 20px 18px"
+  text-input:
+    backgroundColor: "{colors.cloud-plate}"
+    textColor: "{colors.text}"
+    rounded: "{rounded.composer}"
+    padding: "0.55rem 0.7rem"
+  status-label:
+    backgroundColor: "{colors.scrim-strong}"
+    textColor: "{colors.text-dim}"
+    typography: "{typography.label}"
+    rounded: "{rounded.chip}"
+    height: "1.75rem"
+    padding: "0 0.4rem"
+  settings-row:
+    backgroundColor: "{colors.group-bg}"
+    rounded: "{rounded.group}"
+    padding: "0.625rem 0.875rem"
+---
+
+# Design System: YUI
+
+The canonical token source is [`src/ui/tokens.css`](src/ui/tokens.css); the frontmatter above mirrors it. `colors` holds the Dawn values and `colors_hearth` the Hearth values of the same keys. Doctrine: OKLCH only, never `#000`/`#fff`, every neutral micro-tinted toward warm amber (hue 60–85).
+
+## 1. Overview
+
+**Creative North Star: "The Hearthlight"**
+
+YUI's interface is the glow of a fireplace: it burns warmly in a corner of the room without stealing the gaze. On the desktop, the character is the focus; the chrome lights up only when it has something to say, then recedes. Color is near-achromatic neutral, warmth carried by a single point of amber. Type is a warm humanist sans. Motion conveys state; her travel and reactions are short moments. On the desktop the system's purpose is to *step back*.
+
+The glow comes in two themes, and the app follows the OS appearance until the user picks one. **Dawn** is the light theme: warm paper over the desktop, dark ink on it, its Plate keeping it readable over any window. **Hearth** is the dark theme: the dying embers, a dark scrim under light warm text.
+
+Every surface floats over an arbitrary desktop background in a transparent window, always on top but for the Threads window, so each must be legible against any backdrop without a heavy container. The surfaces that ever appear (speech bubble, text input, drop cue, status label, delegation chip, signal chips, Threads chip, Ask chip, message window, Threads window, boot-failure notice, render-failure fallback, Character menu) are the system's entirety and its signature.
+
+This system explicitly rejects the bottom-right SaaS chatbot widget (Intercom/Drift), the messenger chat list (Discord/Slack/KakaoTalk), and the pushy speech bubbles of the old desktop mascot (Clippy). YUI is not a widget, not a messenger, not a mascot.
+
+**Key Characteristics:**
+- Invisible-by-default: on the desktop, chrome is absent at rest; the character and desktop fill the stage.
+- Warm-when-present: when a surface appears, a small amber warmth meets humanist warmth.
+- Legible-on-anything: readable over any background through self-contrast, not the backdrop.
+- Calm motion: feedback transitions, one slow float on the speech bubble, and short travel and reactions for the character that never block input. Under reduced motion, her travel fades and the Character menu only fades.
+- Her stage: the settings window is where she visits.
+
+## 2. Colors
+
+Near-achromatic warm neutral with a single point of amber, in two themes the user picks in General → Appearance: Dawn, Hearth, or Follow system, which takes Hearth when the OS appearance is dark. The theme is the `data-theme` attribute on each window's root; `:root` holds Dawn and `:root[data-theme="hearth"]` holds Hearth in `src/ui/tokens.css`. All hues anchor to warm amber (hue 60–85).
+
+Components name a colour by its role, never by a value. Each role below has one token, a Dawn value and a Hearth value.
+
+| Role | Token | Dawn | Hearth |
+|---|---|---|---|
+| Surface | `--yui-scrim` | `oklch(0.985 0.008 85 / 0.85)` | `oklch(0.2 0.014 70 / 0.8)` |
+| Plate | `--yui-scrim-strong` | `oklch(0.99 0.006 85 / 0.92)` | `oklch(0.18 0.014 70 / 0.9)` |
+| Text | `--yui-text` | `oklch(0.27 0.02 60)` | `oklch(0.95 0.012 80)` |
+| Text dim | `--yui-text-dim` | `oklch(0.4 0.02 60)` | `oklch(0.78 0.016 75)` |
+| Text mute | `--yui-text-mute` | `oklch(0.46 0.02 60)` | `oklch(0.66 0.014 72)` |
+| Hairline | `--yui-edge` | `oklch(0.35 0.03 60 / 0.14)` | `oklch(0.97 0.01 80 / 0.1)` |
+| Hairline strong | `--yui-edge-strong` | `oklch(0.35 0.03 60 / 0.24)` | `oklch(0.97 0.01 80 / 0.16)` |
+| Amber | `--yui-accent` | `oklch(0.68 0.15 62)` (Dawn Amber) | `oklch(0.8 0.13 75)` (Hearth Amber) |
+| Amber soft | `--yui-accent-soft` | `/ 0.45` of Amber | `/ 0.45` of Amber |
+| Amber faint | `--yui-accent-faint` | `/ 0.16` of Amber | `/ 0.16` of Amber |
+| Amber ink | `--yui-accent-ink` | `oklch(0.45 0.12 60)` | `oklch(0.85 0.11 75)` |
+| Ink | `--yui-ink` | `oklch(0.22 0.01 70)` | `oklch(0.22 0.01 70)` |
+| Danger | `--yui-danger` | `oklch(0.45 0.13 35)` | `oklch(0.77 0.11 35)` |
+| Danger soft, faint | `--yui-danger-soft`, `--yui-danger-faint` | `/ 0.45`, `/ 0.14` of Danger | `/ 0.45`, `/ 0.14` of Danger |
+| Ok | `--yui-ok` | `oklch(0.42 0.12 150)` | `oklch(0.82 0.14 150)` |
+| Ok soft | `--yui-ok-soft` | `/ 0.4` of Ok | `/ 0.4` of Ok |
+| Cloud plate | `--yui-cloud-plate` | `oklch(0.99 0.006 85 / 0.93)` | `oklch(0.18 0.014 70 / 0.93)` |
+| Cloud puff | `--yui-cloud-puff` | `oklch(0.993 0.006 85)` | `oklch(0.21 0.014 70)` |
+| Cloud line | `--yui-cloud-line` | `oklch(0.68 0.15 62 / 0.6)` | `oklch(0.8 0.13 75 / 0.55)` |
+
+### Roles
+
+- **Surface**: the semi-transparent backdrop under every floating surface.
+- **Plate**: the denser variant under the small-label chips (the status label, the name plate), sharpening their definition.
+- **Text**: primary body and speech text on a floating surface; warm, not pure black or white.
+- **Text dim**: labels, the status label, secondary text.
+- **Text mute**: disabled text, hints, eyebrows, placeholders.
+- **Hairline**: the thin edge that holds a surface outline against the backdrop; the strong variant marks hover and dividers that need more weight.
+- **Amber**: the accent and the carrier of warmth, as a border, ring, caret, underline or dot. Used in *moments* only: active input border and selection, speech onset caret, focus and hover, the message window's waiting glow (the input border while thinking, the bubble border while responding), and the Relations section's slider fill on the positive side. The soft and faint variants carry focus rings and underlines.
+- **Amber ink**: the same hue deepened (Dawn) or lifted (Hearth) so amber holds contrast as text or an icon on a Surface: links on hover and focus, the History page's character name, the text input's caret, the status label's notice action, the speech action links and the settings panel's row action links (`.yui-help-btn`), such as Change, Change key, Copy, Copy prompt, Copy error, Copy for your agent, Reconnect, Connect now, Try again, Update, Ask, Replay and the Connection page's Next links.
+- **Ink**: dark text for the count on the folded delegation chip's amber badge, in both themes. Body text on a floating surface stays Text.
+- **Danger**: undo, failure messaging, the failed-delegation dot and the Relations section's slider fill on the negative side while the attitude is hostile. Hue 35 keeps it clear of the amber accent; soft and faint variants match the accent pattern.
+- **Ok**: the status label's tool-done check, the finished-delegation dot, the Connection page's done line and Copy prompt's Copied state. Hue 150 keeps it clear of both Amber and Danger; the soft variant carries the connected ring in the settings panel.
+- **Cloud plate**: the fill under the message and unified windows' speech bubble, the text input and the drop cue, Plate at 0.93 in both themes.
+- **Cloud puff**: the tail puffs' opaque fill, so their overlap with the outline never stacks the plate's alpha.
+- **Cloud line**: the 1.5px outline around the bubble and the text input at rest, and the 1.3px tail puffs on the bubble.
+
+### Panel tokens
+
+The settings window's panel and stage, the Threads window's surfaces and the switch use these tokens beyond the roles above.
+
+| Token | Dawn | Hearth |
+|---|---|---|
+| `--yui-panel-bg` | `oklch(0.975 0.006 85)` | `oklch(0.16 0.014 70)` |
+| `--yui-stage-bg` | `oklch(0.952 0.009 80)` | `oklch(0.13 0.012 70)` |
+| `--yui-threads-base` | `oklch(0.99 0.006 85)` | `oklch(0.235 0.014 70)` |
+| `--yui-threads-head` | `oklch(0.96 0.008 80)` | `oklch(0.2 0.014 70)` |
+| `--yui-threads-side` | `oklch(0.93 0.01 78)` | `oklch(0.165 0.014 70)` |
+| `--yui-group-bg` | `oklch(0.995 0.004 85 / 0.75)` | `oklch(0.97 0.01 80 / 0.035)` |
+| `--yui-hover` | `oklch(0.3 0.03 60 / 0.05)` | `oklch(0.97 0.01 80 / 0.06)` |
+| `--yui-selected` | `oklch(0.3 0.03 60 / 0.08)` | `oklch(0.97 0.01 80 / 0.11)` |
+| `--yui-field` | `oklch(0.995 0.004 85)` | `oklch(0.13 0.012 70 / 0.8)` |
+| `--yui-track` | `oklch(0.5 0.01 70 / 0.3)` | `oklch(0.5 0.01 70 / 0.35)` |
+| `--yui-knob` | `oklch(0.99 0.004 85)` | `oklch(0.96 0.01 80)` |
+| `--yui-knob-shadow` | `oklch(0.2 0.03 60 / 0.25)` | `oklch(0.1 0.01 70 / 0.5)` |
+| `--yui-avatar-l` / `--yui-avatar-c` | `0.5` / `0.12` | `0.78` / `0.12` |
+| `--yui-crop-stage` / `--yui-crop-shade` / `--yui-crop-ring` | `oklch(0.32 0.005 250)` / `oklch(0.15 0.01 70 / 0.62)` / `oklch(0.99 0.004 85 / 0.9)` | the same: a photo is judged on one neutral ground in either theme |
+
+### Named Rules
+**The 10% Warmth Rule.** Amber occupies ≤10% of any surface. Scarcity is the warmth; once common it reads as branding and breaks invisible-by-default.
+
+**The Legible-on-Anything Rule.** Every text-bearing surface owns its contrast through its surface material. In Dawn that is light glass under dark ink: the character window's speech bubble on Surface (Scrim), the message and unified windows' speech bubble and the text input on Cloud plate at 0.93 in both themes, and the name plate and the status label on Plate. In Hearth it is a dark scrim (0.8, Plate 0.9) under light text. The Dawn values of Text, Text dim, Text mute, Amber ink, Danger and Ok hold at least 4.5:1 over the Surface composited on a white and on a black desktop window and are chosen for that; Hearth keeps its settled values, whose Text mute reads 3.1:1 over a white window. Legibility never depends on the desktop background.
+
+## 3. Typography
+
+**Display / Body / Label Font:** Pretendard JP Variable, bundled with the app as a single variable file (`public/fonts/PretendardJPVariable.woff2`) covering Korean, Japanese and Latin; weights 400/500/600 only.
+
+**Character:** one warm, slightly rounded humanist family carries everything. No separate mono, which would read tool-like. There are three exceptions. A shell command the user copies into a terminal, the key command row on the Connection page, is set in the code-span `ui-monospace` stack (`--yui-font-mono`) at the sub size. A command the user approves to run (the launch command on the Plugin request card, the command on a `yui_exec` Ask card, and its active Command allowance row in Settings › Permissions › Local files and commands) is set the same way, with `overflow-wrap: break-word` so commands wrap at spaces first. The third is the Threads window's terminal, which sets the code-span `ui-monospace` stack (`--yui-font-mono`) because shell output aligns by column, at 13px (the body size) by default. With focus in a terminal, Command (macOS) or Control with = or + and - change every terminal's size by 1px between 10px and 24px, 0 resets it, and the size is kept across restarts; there is no indicator. Crisp at small sizes (bubbles, labels), never cold or mechanical.
+
+### Hierarchy
+- **Display** (weight ~600): rare moments only, such as a character name.
+- **Title** (~600, ~1.0rem): emphasis inside a speech bubble, tool-result headings.
+- **Body** (~400, ~0.95rem, line-height ~1.5, ~1.75 in the speech bubble): speech text, set as short conversational bursts in a narrow column fitted to bubble width, not document width.
+- **Label** (~500, ~0.75rem, light uppercase tracking ~0.02em): tool status ("Searching…"), timestamps.
+
+### Panel scale
+Panels (the settings panel) set text in five fixed steps (`--yui-fs-*` in tokens.css):
+- **Caption** (11px): units, footnotes.
+- **Sub** (12px): row descriptions, chip labels.
+- **Body** (13px): row labels, field text.
+- **Head** (14px): section titles.
+- **Title** (20px): page title.
+- **Speech** (0.95rem, `--yui-fs-speech`): bubble and composer text, outside the panel scale on purpose.
+
+### Text size
+The user picks a text size in General: 90%, 100%, 112.5%, 125% or 140%, 100% by default. Each window that applies the theme sets it as `--yui-text-scale` on its root. Every `--yui-fs-*` token and every rem font size outside the devtools window multiplies by it; the devtools window scales its tokens and keeps its literal sizes. Spacing, boxes and icons keep their size, except heights that count lines of text (the bubble's three-line floor, the input's line caps), which scale with the text. The terminal keeps its own size keys. The steps above are the 100% sizes.
+
+### Named Rules
+**The Speech-First Rule.** Body type is tuned for short conversational bursts inside a bubble. Document layout rules (long measure, dense columns) are never imported.
+
+## 4. Elevation
+
+Flat by default. Depth comes from a single soft ambient shadow on the one floating surface. In a transparent window a shadow is a functional separator between the UI and an arbitrary backdrop, never decoration.
+
+### Shadow Vocabulary
+- **Float** (`--yui-float`): the single ambient layer under every floating surface. Dawn `box-shadow: 0 10px 30px oklch(0.2 0.03 60 / 0.22)`, Hearth `box-shadow: 0 8px 32px oklch(0.12 0.02 70 / 0.4)`. No neon glow, no hard drop shadow.
+- **Cloud shadow** (`--yui-cloud-shadow`): the Float above traced along the speech bubble's cloud outline as a `drop-shadow` filter, since a box shadow cannot follow a puffed path. Dawn `drop-shadow(0 8px 14px oklch(0.2 0.03 60 / 0.2))`, Hearth `drop-shadow(0 8px 16px oklch(0.12 0.02 70 / 0.45))`.
+- **Text Shadow** (`--yui-text-shadow`): exists in Hearth only, `text-shadow: 0 1px 2px oklch(0.1 0.01 70 / 0.55)`, and is `none` in Dawn. The unified chat window and the boot-failure notice wear it. The speech bubble, the text input, the name plate, the status label and the delegation chip take their contrast from the Surface, Plate, or Cloud plate alone.
+
+### Named Rules
+**The Float Rule.** A surface floats with exactly one soft ambient shadow. Multiple shadows, hard drop shadows, and neon glows are forbidden.
+
+## 5. Components
+
+Surfaces are absent at rest and transition in over ~200ms (`--yui-dur`) on an ease-out exponential curve (`cubic-bezier(0.22, 1, 0.36, 1)`), ~140ms (`--yui-dur-fast`) for color shifts; under `prefers-reduced-motion` the slide and scale drop to an opacity-only fade. Implemented CSS lives in `src/ui/`. The main character and the moments she causes may spring or bounce instead (§ Do). Controls press rather than slide: an enclosed button, a segment cell and a rail tab shrink to 97% over `--yui-dur-fast`, the composer's three round icon buttons to 94%, and an inline text link, a borderless choice row and a floating desktop chip keep still, answering in colour and fill. Under `prefers-reduced-motion` the press scale is removed.
+
+Each card is a summary; read the Spec file of each component the change touches.
+
+### Speech bubble
+
+The primary floating surface (`surfaces.css`), with a positioning wrapper that places and fades it, a layer that slides over the Ask chip, a float layer, and a frame that holds the box and what rides its edges. In the character window the box holds only its text: Text at the speech size and line-height 1.75 on the cloud frame filled with Scrim, with no minimum height and 22px of room above, 20px on each side and 18px below.
+
+- **Spec:** [`docs/agent-guide/design/speech-bubble.md`](docs/agent-guide/design/speech-bubble.md)
+- **Surface:** `src/ui/message`
+
+### Trigger line
+
+The trigger line is the quote slot's first line on a turn she started, in the signal-line style. It names a schedule cue by its time and label, an idle cue by its label, the first meeting, a screen switch, or another character's name.
+
+- **Spec:** [`docs/agent-guide/design/trigger-line.md`](docs/agent-guide/design/trigger-line.md)
+- **Surface:** `src/ui/message`
+
+### Text input
+
+A slim field summoned by hotkey, focusing at once while rising 8px over 140ms (`surfaces.css`). Cloud plate, 20px corners, and a transparent inner field set at the speech size with an Amber-ink caret, Amber-faint selection, and a Text-mute placeholder kept on one line. The field is multi-line.
+
+- **Spec:** [`docs/agent-guide/design/text-input.md`](docs/agent-guide/design/text-input.md)
+- **Surface:** `src/ui/input`
+
+### Drop cue
+
+A passive drag-hover overlay over the character stage (`features/local-access/ui/drop-cue/drop-cue.css`), anchored at the composer's bottom edge while OS files are dragged onto the character window. It sits on Cloud plate with a 1.5px dashed Cloud-line border, 20px composer corners and one Float shadow, sized to `min(42ch, 84%)` with 14px 16px padding.
+
+- **Spec:** [`docs/agent-guide/design/drop-cue.md`](docs/agent-guide/design/drop-cue.md)
+- **Surface:** `src/features/local-access/ui/drop-cue`
+
+### Message window
+
+A separate always-on-top window (`message-window.css`) holding the speech bubble and the text input when the surfaces are popped out of the character window. 340px wide, anchored by its top-left corner and grown downward by its content: a name-plate handle, then the bubble, then the input.
+
+- **Spec:** [`docs/agent-guide/design/message-window.md`](docs/agent-guide/design/message-window.md)
+- **Surface:** `src/ui/message`
+
+### Unified chat window
+
+A frameless, transparent, always-on-top window (`unified-window.css`) holding one 340px column, shown while the Unified chat switch is on and two or more presets are open. The window takes the column's height and stays where it was dragged. Top to bottom: the cast row, one dialogue box, then the composer, 8px apart.
+
+- **Spec:** [`docs/agent-guide/design/unified-chat-window.md`](docs/agent-guide/design/unified-chat-window.md)
+- **Surface:** `src/features/unified/ui`
+
+### Status label
+
+One label at the top edge of the character window (`chips/status-label.css`) carries the tells above the character as small icons with no words at rest: Allow all commands, screen watch, screen capture, voice input, the running tool (drawn only while tool panels do not show), Rest/Focus/Quiet, Click-through, failure notices and a neutral notice for a backend on another release, in Text dim and never Danger. Hovering or focusing an icon reveals its detail and action in place (one segment at a time), and clicking reveals it for any segment without its own click action; every icon button carries an accessible name and native `title`.
+
+- **Spec:** [`docs/agent-guide/design/status-label.md`](docs/agent-guide/design/status-label.md)
+- **Surface:** `src/ui/chips`
+
+### Tool panels
+
+While a turn uses tools, stylized 3D panels stand for the kinds of work: a web page, a terminal, a file explorer. They orbit her waist in the character window's own scene on a thin ring line, and she works on one in front of her. A panel shows no query, URL, command or output. It is staging of the call's kind, and her words stay the backend's. A failed or 10 s call turns her puzzled in a loop, and the next success leaves it through a solved clip with a question mark, a light bulb and a staged face.
+
+- **Spec:** [`docs/agent-guide/design/tool-panels.md`](docs/agent-guide/design/tool-panels.md)
+- **Surface:** `src/renderer/tool-panels`
+
+### Boot-failure notice
+
+A dismissible floating notice (`boot-error.css`) shown when config or VRM loading fails and the transparent window would otherwise stay blank. Plate, Text guidance, and a single Float shadow preserve the legible-on-anything doctrine; a Danger uppercase title names the failure, and a quiet dismiss button removes the notice.
+
+- **Spec:** [`docs/agent-guide/design/boot-failure-notice.md`](docs/agent-guide/design/boot-failure-notice.md)
+- **Surface:** `src/ui/notices`
+
+### Render-failure fallback
+
+When a component inside a React root throws while rendering, that root shows a fallback: a Danger title naming the root (Settings, Threads or Developer Tools), one line, a Reload window button and a Copy error row action that reads Copied for 2 s.
+
+A settings page that fails shows the fallback in its page area under the page title; the header, search and rail keep working. Selecting the page renders it again.
+
+- **Spec:** [`docs/agent-guide/design/root-fallback.md`](docs/agent-guide/design/root-fallback.md)
+- **Surface:** `src/ui/react-root`
+
+### Character menu
+
+A right-click on the character opens the Character menu around her. The menu draws in its own window, the Character menu window, beside her, and the pet window never changes size for it. It renders with React, in its own root. Left click stays the tap gesture, and there is no long-press.
+
+- **Spec:** [`docs/agent-guide/design/character-menu.md`](docs/agent-guide/design/character-menu.md)
+- **Surface:** `src/features/character-menu/ui`
+
+### Settings stage
+
+The settings window is her stage. A stage area sits on its left and holds her name and her state. The stage is a column on the window's left, on `--yui-stage-bg`, with the panel beside it.
+
+- **Spec:** [`docs/agent-guide/design/settings-stage.md`](docs/agent-guide/design/settings-stage.md)
+- **Surface:** `src/features/quick-controls/ui/settings-stage`
+
+### Settings row + switch
+
+The settings panel (`quick-controls.css`, its rail tabs, rows and controls in `rail-tab.css`, `row.css` and `controls.css`) is a rail beside a column of sections. Selecting a rail tab swaps the page at once, with no panel transition.
+
+- **Spec:** [`docs/agent-guide/design/settings-row-switch.md`](docs/agent-guide/design/settings-row-switch.md)
+- **Surface:** `src/features/quick-controls/ui`
+
+### Local files and commands section
+
+The Local files and commands section of Settings › Permissions (`features/local-access/ui/permissions/local-access-section.css`), below Screen capture: the session's All commands rows, folder access rows and Command allowance rows, each with Take back, and Take back all once two rows exist.
+
+- **Spec:** [`docs/agent-guide/design/folder-access-section.md`](docs/agent-guide/design/folder-access-section.md)
+- **Surface:** `src/features/local-access/ui/permissions`
+
+### Motions section
+
+The Motions section of Settings › Body (`features/user-motions/ui/motions-section.css`), below VRM: every motion control for the edited character in one place. It renders from `createMotionsSection`, injected into `BodyPageView` by the settings window.
+
+- **Spec:** [`docs/agent-guide/design/motions-section.md`](docs/agent-guide/design/motions-section.md)
+- **Surface:** `src/features/user-motions/ui`
+
+### Push-to-talk row
+
+The Push to talk row in Settings › Listening and bubble (`src/features/push-to-talk/ui/shortcut-row.css`), directly under the Voice input switch: one quiet field that records, shows and clears the global shortcut.
+
+- **Spec:** [`docs/agent-guide/design/push-to-talk-row.md`](docs/agent-guide/design/push-to-talk-row.md)
+- **Surface:** `src/features/push-to-talk/ui`
+
+### Plugin request card
+
+The card in the Ask window (`features/ask/ui/plugin-request/plugin-request-card.css`) on which the user allows or denies an agent adding, updating or removing a plugin.
+
+- **Spec:** [`docs/agent-guide/design/plugin-request-card.md`](docs/agent-guide/design/plugin-request-card.md)
+- **Surface:** `src/features/ask/ui/plugin-request`
+
+### Local access request card
+
+The card in the Ask window (`features/ask/ui/local-access-request/local-access-request-card.css`) on which the user answers a character's folder access request (`folder_read`, `folder_write`) or `yui_exec` command request (`exec`). It shares the Settings request card's layout, body rhythm, note field and button styles, and adds no selected state or checkbox. The window's opaque cloud outline is its chrome; the card draws no edge, plate or shadow of its own.
+
+- **Spec:** [`docs/agent-guide/design/local-access-request-card.md`](docs/agent-guide/design/local-access-request-card.md)
+- **Surface:** `src/features/ask/ui/local-access-request`
+
+### Plugins page
+
+The Plugins page (`features/quick-controls/ui/plugins/plugins-page.css`) is two sections, **Installed plugins** then **Available plugins**, over the host's snapshot and the catalog.
+
+- **Spec:** [`docs/agent-guide/design/plugins-page.md`](docs/agent-guide/design/plugins-page.md)
+- **Surface:** `src/features/quick-controls/ui/plugins`
+
+### Connection page
+
+The Connection page opens on its state. Not connected, it shows one lead sentence over a choice row, Which agent?, set as the panel's neutral segment control with OpenClaw, Hermes Agent and No agent yet, none checked at first, and only the checked option's path opens under it. Connected, it shows the connection, a release row while the backend names another release than the app's, then a Next group.
+
+- **Spec:** [`docs/agent-guide/design/connection-page.md`](docs/agent-guide/design/connection-page.md)
+- **Surface:** `src/features/quick-controls/ui/connection`
+
+### Faces and the photo dialog
+
+A preset's face is a circle: its photo, else a dot in a hue taken from its id. A photo shows the square its crop stores, with the preset's hue behind any transparent pixels; a photo with no crop shows centred.
+
+- **Spec:** [`docs/agent-guide/design/faces-and-the-photo-dialog.md`](docs/agent-guide/design/faces-and-the-photo-dialog.md)
+- **Surface:** `src/features/quick-controls/ui/preset/photo-dialog`
+
+### Type dropdown (`yui-select`)
+
+The shared Select (`controls/select/`, on Base UI's Select) is the type and provider picker in the Connection page's sections and the pace picker of Persona's active hours.
+
+- **Spec:** [`docs/agent-guide/design/type-dropdown-yui-select.md`](docs/agent-guide/design/type-dropdown-yui-select.md)
+- **Surface:** `src/ui/controls/select`
+
+### Session history accordion
+
+The settings panel's History page (`features/quick-controls/ui/history/history-section.css`), a read-only record. The sessions are rows of one group. Each collapsed row carries its start time, the first thing you said (ellipsized) and its message count. The current session sits at the top, open by default, and older ones expand in place on click (`aria-expanded`).
+
+- **Spec:** [`docs/agent-guide/design/session-history-accordion.md`](docs/agent-guide/design/session-history-accordion.md)
+- **Surface:** `src/features/quick-controls/ui/history`
+
+### Delegation list
+
+The backend's delegated work as rows (`chips/delegation-rows.css`), shared by the chip's popover beside the avatar and the Session section of the settings panel's History page.
+
+- **Spec:** [`docs/agent-guide/design/delegation-list.md`](docs/agent-guide/design/delegation-list.md)
+- **Surface:** `src/ui/chips`
+
+### Signal chips
+
+One pill per signal group in the chip column at the avatar's upper right (`features/signals/ui/signal-chips.css`), above the delegation chip and in its pill family: a dot in the delivery class's colour (a Danger dot with a pulsing halo for urgent, a steady Amber ring for batched), the source in Text, the label in Text mute, and a cross that dismisses it. Urgent chips come first, one row per source in the order the source's first chip arrived; the batched chips share one row after them. A chip leaves once the character has spoken on a turn that ran with its state (the same event id and occurred time), and a state already spoken about shows no chip when it is sent again, while a silent turn keeps its chip; a batched chip also leaves 30 minutes after it arrived, and an urgent chip otherwise stays until dismissed.
+
+- **Spec:** [`docs/agent-guide/design/signal-chips.md`](docs/agent-guide/design/signal-chips.md)
+- **Surface:** `src/features/signals/ui`
+
+### Chip column
+
+The strip at the avatar's upper right, or upper left for a left-handed character (`surfaces/surfaces.css`), holds, top to bottom, the urgent signal chips, the batched signal row, the Threads chip and the delegation chip.
+
+- **Spec:** [`docs/agent-guide/design/chip-column.md`](docs/agent-guide/design/chip-column.md)
+- **Surface:** `src/ui/surfaces`
+
+### Threads chip
+
+The main character's pill for waiting Threads (`features/threads/ui/chip/threads-chip.css`), in the chip column between the signal chips and the delegation chip and in their pill family: 32px tall on Plate with a Hairline edge and one Float shadow, Text dim at the sub size (500).
+
+- **Spec:** [`docs/agent-guide/design/threads-chip.md`](docs/agent-guide/design/threads-chip.md)
+- **Surface:** `src/features/threads/ui/chip`
+
+### Threads window
+
+A frameless window (`features/threads/ui/window/`) that moves on its own and is not kept on top: other apps can cover it. Its first open places it 12px beside the main character's window on the side with more free screen, kept 12px inside the work area.
+
+- **Spec:** [`docs/agent-guide/design/threads-window.md`](docs/agent-guide/design/threads-window.md)
+- **Surface:** `src/features/threads/ui/window`
+
+### Ask window
+
+A frameless always-on-top window (`features/ask/ui/window/ask-window.css`) 12px beside her pet window on its roomier side, 458px wide (a 350px card column inside the cloud) and as tall as its page. Her face, a "1/2" pager with ‹ › and 나중에 ride the head over one card at a time, inside an opaque cloud outline on the Cloud puff fill.
+
+- **Spec:** [`docs/agent-guide/design/ask-window.md`](docs/agent-guide/design/ask-window.md)
+- **Surface:** `src/features/ask/ui/window`
+
+### Ask chip
+
+The pill above a pet window's input while any card waits: 28px tall on Plate with a Hairline edge, one Float shadow, Text dim at the sub size, and a 6px Amber dot. It opens the Ask window, shows the nearest deadline once 나중에 hides it, retries a failed open, and enters and leaves with a fade and a 4px rise over `--yui-dur`.
+
+- **Spec:** [`docs/agent-guide/design/ask-chip.md`](docs/agent-guide/design/ask-chip.md)
+- **Surface:** `src/features/ask/ui/chip`
+
+### Relation icon and relation line
+
+How a character stands toward the user and toward each other character, on the Body › Relations page (`features/quick-controls/ui/body/relations`) and the Character menu's name plate. The relation icon is the heart count, five slots read as a meter: hostile draws one cracked dark heart, cold one pale-blue heart, neutral two pink hearts, warm three pink and a half, and close five glowing pink. A target not rated yet shows five empty outlines at 60%.
+
+- **Spec:** [`docs/agent-guide/design/relation-icon-and-relation-line.md`](docs/agent-guide/design/relation-icon-and-relation-line.md)
+- **Surface:** `src/features/quick-controls/ui/body/relations`
+
+### Relation shift staging
+
+When her attitude toward the user crosses into another attitude, her pet window plays one effects-only staging around her, one per transition, in two click-through layers behind and in front of her drawing. A jump runs the step before quickly first, a newer shift cuts the running staging, and the status label steps aside while one plays. Under reduced motion each staging holds its clearest frame and fades.
+
+- **Spec:** [`docs/agent-guide/design/relation-shift-staging.md`](docs/agent-guide/design/relation-shift-staging.md)
+- **Surface:** `src/features/relation-shift/ui/staging`
+
+**The Relation Expression exception.** The heart icon and the shift stagings bend three rule families: the palette and its material rules (pink and pale-blue hues, the storm violet of a hostile shift, filled drawings, glows and light planes), the Two-Stroke Rule for inline icons, and the one-shot ease-out motion rule (a looping heartbeat and tremble, the in-window shake, and stagings up to about 4.4 s).
+
+### Named Rules
+**The One-Pulse Rule.** Of the status dots in the character window, only the status label's dot pulses, and an urgent signal chip's dot while that chip shows, or the chip column's "+N" button's while it holds an urgent group: the signal needs the user now. The capture point and the delegation chip's dot hold still, and their state reads from colour and label. The Threads chip never pulses; it wiggles once when a Thread or a request starts waiting. While do-not-disturb is on, those urgent dots hold still as well.
+
+**The Two-Stroke Rule.** Inline line icons draw at stroke 1.5 when rendered at 0.9rem or larger and at stroke 2 below that, so a 24-viewBox glyph keeps its weight down at 12px.
+
+## 6. Do's and Don'ts
+
+### Do:
+- **Do** micro-tint every neutral toward amber (chroma ~0.004–0.02) in OKLCH; never `#000`/`#fff`.
+- **Do** keep Amber ≤10% of a surface, ignited only in *moments* (active input, speech onset, hover outside the Character menu, the message window's waiting glow).
+- **Do** give a floating surface its own material, light glass under dark ink in Dawn and dark scrim under light text in Hearth, and only where legibility is needed (the speech bubble), never decoratively.
+- **Do** keep motion Responsive: smooth enter/exit and feedback on an ease-out exponential curve, attenuated under `prefers-reduced-motion`. A pulse that runs on a loop (the status label's dot, the name plate's breath, the input's ember) reverses on every cycle, so it alone runs `ease-in-out`; every enter, exit and feedback curve stays ease-out, except the spring and bounce below. Spring and bounce belong only to the main character and the moments she causes: her landing on a seat, the Threads chip's wiggle when a Thread or a request starts waiting, the Threads window she opens or raises for a Thread reaction. Each plays once per event and never loops; settings and every other UI transition stay ease-out. The Character menu pill she resists (Turn off, Reset chat, Step aside or Rest, not Quit) plays one 320 ms spring on a pointer click, once per pick; it is skipped under reduced motion and on keyboard activation, where the resistance is announced through a polite status line instead.
+- **Do** keep the tool panels' ring at a steady turn, one revolution in 20 s, and let it keep turning while she holds a panel.
+- **Do** stay flat, adding the single Float shadow only when a surface lifts.
+- **Do** lay the settings panel out as titled sections of borderless groups with Hairline-split rows, and keep its selection neutral. Amber stays on switches, focus and hover.
+- **Do** keep controls off the text: the bubble's buttons ride its top edge, outside the box — the one exception is the speech actions, a row of inline links under the text that wraps with a 14px gap. They sit inside the box but outside its scrolling text, so a long line never scrolls them away.
+- **Do** let Scrim carry the character window's speech bubble's contrast, and Cloud plate and Plate carry the message and unified windows' bubble's, the text input's, the name plate's and the status label's.
+- **Do** finish frequent picks in place in the Character menu, and confirm Reset chat and Turn off inline, with focus on Cancel. A resisted Reset chat or Turn off runs on its immediate second click, with no inline `Sure?` step; that bypass is disarmed once used, and a neutral or reduced-motion pick keeps the inline `Sure?`/`Cancel`. Quit asks her first: she takes the pill when she can, and the inline `Sure?`/`Cancel` row is the fallback.
+- **Do** keep her travel and reactions short, and keep the window usable while they play. The Quit take is paced by its two clips, with the system tray's Quit YUI as the fast path.
+- **Do** keep amber for ON states and focus in the Character menu, and for the dashed edge of the Put it back slot while she holds Quit.
+
+### Don't:
+- **Don't** look like an **enterprise SaaS chatbot widget** (bordered card, gradient accent, generic widget tone).
+- **Don't** stack chat lists, message rows, or channel chrome like a **messenger app** (Discord/Slack/KakaoTalk) on the desktop; the past shows only as the speech bubble's backlog of the current session, opened on demand; older sessions are readable inside the settings panel's History page and the unified chat window the user switches on, and the desktop never becomes a second place to talk. On the Settings stage, talk uses the same bubble and input (§ Settings stage).
+- **Don't** use pushy, garish speech bubbles like an **old desktop mascot** (Clippy), the exact opposite of non-intrusive.
+- **Don't** use glassmorphism: no surface blurs the desktop behind it; the bubble's Plate carries its own contrast.
+- **Don't** use colored side-stripe borders (an accent or status color line >1px on one edge), gradient text (`background-clip: text`), identical card grids, or modal-first patterns.
+- **Don't** put uppercase or letter-spaced eyebrow labels, per-row bordered cards, or dashed add buttons in the settings panel.
+- **Don't** use amber as a fill: warmth is a point, not a plane (the 10% Warmth Rule). The fills are the count badges on the folded delegation chip and on the Threads chip, each sized as a point so a pending count stays visible over any desktop.
+- **Don't** import spring/bounce motion presets. Motion is ease-out, except the looping pulses and the character's own spring and bounce named above, which are hand-written keyframes, and the tool panels' ring, which turns at a constant speed.
+- **Don't** open the settings window for a frequent pick. Among the Character menu's items, only "Settings" and a trailing "More…" open it.
+- **Don't** block input while she travels or reacts.
+- **Don't** open the Character menu on a long-press, or let it time out.

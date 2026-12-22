@@ -1,0 +1,1468 @@
+/* YUI interaction surfaces — speech bubble · text input.
+   "The Hearthlight" (DESIGN.md). Everything is normally gone (invisible-by-default)
+   and appears warmly only when needed (warm-when-present). Tokens in ./tokens.css. */
+
+/* ── overlay layer ──
+   Overlaps the stage (character canvas, drag region). Default pointer-events:none —
+   display surfaces (bubble) pass clicks/drags through so the character stays grabbable.
+   Only the input restores pointer-events. (No data-tauri-drag-region on this layer → input doesn't get dragged) */
+.yui-ui {
+  position: absolute;
+  top: 0;
+  bottom: 0;
+  left: 0;
+  width: 100%;
+  --yui-input-slot-bottom: calc(var(--yui-input-bottom, 4%) + 56px);
+  pointer-events: none;
+  /* Own stacking context: above the canvas, guarantees z-order among surfaces */
+  isolation: isolate;
+  font-family: var(--yui-font);
+}
+
+/* Character-window bubble cap: 24vh, never under three speech lines + 40px compact padding. */
+.yui-ui:not(.yui-ui--message) {
+  --yui-bubble-three-lines: calc(3 * 1.75 * var(--yui-fs-speech) + 40px);
+  --yui-bubble-max-h: max(24vh, var(--yui-bubble-three-lines));
+}
+
+/* ── chip column ──
+   A full-width strip at right-shoulder height: the padding keeps the chips beside the
+   character while the strip's right edge anchors their lists inside the window. chip-column.ts
+   keeps it inside the window and clear of the bubble or an Ask card: it moves it up and caps
+   the rows that still do not fit. */
+.yui-chip-column {
+  position: absolute;
+  top: 30%;
+  left: 0;
+  right: 0;
+  padding-left: calc(50% + 3.5rem);
+  display: flex;
+  flex-direction: column;
+  align-items: flex-start;
+  gap: 0.4rem;
+  pointer-events: none;
+  /* The chips' narrow rules query the column's own width, inside its padding. */
+  container-type: inline-size;
+  transition:
+    opacity var(--yui-dur-fast) var(--yui-ease),
+    transform var(--yui-dur) var(--yui-ease);
+}
+/* For a left-handed character the held tool panel is on screen right, so the chips stand on screen
+   left: 0.5rem inside the window, as far from her midline as on the right, at the same width. */
+.yui-chip-column[data-side="left"] {
+  padding-left: 0.5rem;
+  padding-right: calc(50% + 3rem);
+}
+.yui-chip-column[data-side="left"] > * {
+  max-width: calc(100% - 0.5rem);
+}
+.yui-chip-column .is-capped,
+.yui-chip-column > .yui-sigchips:not(:has(> [data-chip-count]:not(.is-capped))) {
+  display: none;
+}
+/* The "+N" button of the capped rows, in the signal pill's look; while open it shows them, the column scrolls and it reads Collapse at the end. */
+.yui-chip-column__fold {
+  display: flex;
+  flex-shrink: 0;
+  align-items: center;
+  gap: 0.45rem;
+  box-sizing: border-box;
+  height: var(--yui-sigchip-h);
+  padding: 0 0.66rem;
+  border-radius: var(--yui-radius-pill);
+  background: var(--yui-scrim-strong);
+  border: 1px solid var(--yui-edge);
+  box-shadow: var(--yui-float);
+  color: var(--yui-text-mute);
+  font: inherit;
+  font-size: var(--yui-fs-sub);
+  font-weight: 500;
+  cursor: pointer;
+  pointer-events: auto;
+}
+/* display: flex beats the UA's [hidden] rule. */
+.yui-chip-column__fold[hidden] {
+  display: none;
+}
+.yui-chip-column__fold:hover {
+  color: var(--yui-text);
+  border-color: var(--yui-edge-strong);
+}
+.yui-chip-column__fold:focus-visible {
+  outline: 2px solid var(--yui-accent-soft);
+  outline-offset: 2px;
+}
+/* Open, the column paints above the Ask card, which follows it in the overlay. */
+.yui-chip-column:has(> .yui-chip-column__fold[aria-expanded="true"]) {
+  z-index: 1;
+  overflow-y: auto;
+}
+.yui-chip-column__fold[aria-expanded="true"] {
+  position: sticky;
+  bottom: 0;
+  z-index: 2;
+}
+/* While the Character menu is open, the column fades out of its way and takes no hits. */
+.yui-ui[data-menu-open] .yui-chip-column {
+  opacity: 0;
+  visibility: hidden;
+  transition:
+    opacity var(--yui-dur-fast) var(--yui-ease),
+    visibility 0s linear var(--yui-dur-fast);
+}
+.yui-ui[data-menu-open] .yui-chip-column * {
+  pointer-events: none;
+}
+.yui-chip-column > .yui-deleg,
+.yui-chip-column > .yui-sigchips {
+  width: 100%;
+}
+
+/* ── Ask chip slot ──
+   Above the input on its line, at the window's right edge; on her left, the left edge. The slot
+   rides the input's lift and anchor. */
+.yui-askchip-slot {
+  position: absolute;
+  right: 30px;
+  bottom: var(--yui-input-slot-bottom);
+  display: flex; /* Keeps the chip flush with the slot instead of sitting on a text baseline. */
+  pointer-events: none;
+}
+.yui-askchip-slot:has(> .yui-askchip[data-side="left"]) {
+  right: auto;
+  left: 30px;
+}
+
+/* ── Command reply slot ──
+   As wide as the input and above it: over the open input at the line the bubble lifts to, else over
+   its one-line place (44px tall, then the bubble's 12px gap); its top at 30% keeps the reply off the
+   face, and a taller reply scrolls to fit. */
+.yui-cmd-slot {
+  position: absolute;
+  top: 30%;
+  bottom: var(--yui-input-slot-bottom);
+  left: 50%;
+  transform: translateX(-50%);
+  width: min(42ch, 84%);
+  display: flex;
+  flex-direction: column;
+  justify-content: flex-end;
+  pointer-events: none;
+}
+
+/* prefers-reduced-motion: soften transitions to opacity-only, drop choreography (principle ⑤) */
+@media (prefers-reduced-motion: reduce) {
+  .yui-chip-column {
+    transition-property: opacity;
+  }
+  .yui-input {
+    transition-duration: var(--yui-dur-fast) !important;
+    transition-property: opacity !important;
+  }
+  /* The aside keeps its visibility delay under the fade; the bubble drops only vertical motion. */
+  .yui-bubble {
+    transition-duration: var(--yui-dur-fast), 0s !important;
+    transition-property: opacity, visibility !important;
+    /* Drop only vertical slide/scale — keep horizontal centering (-50%) */
+    transform: translateX(-50%) !important;
+  }
+  /* Character-window bubble keeps its entrance/recede/restore/dismiss durations as opacity-only fades. */
+  .yui-ui:not(.yui-ui--message) > .yui-bubble {
+    transition-duration: var(--yui-dur), 0s !important;
+    transition-property: opacity, visibility !important;
+    transform: translateX(-50%) !important;
+  }
+  .yui-ui:not(.yui-ui--message) > .yui-bubble.is-visible.is-receding {
+    transition-property: opacity !important;
+    transition-duration: var(--yui-dur-recede) !important;
+    transition-timing-function: ease !important;
+  }
+  .yui-ui:not(.yui-ui--message) > .yui-bubble.is-dismissing,
+  .yui-ui:not(.yui-ui--message) > .yui-bubble.is-restored {
+    transition-property: opacity, visibility !important;
+    transition-duration: var(--yui-dur-fast), 0s !important;
+    transition-timing-function: var(--yui-ease), linear !important;
+  }
+  /* The pet window's composer slides up; hold it centered without the slide. Never bare
+     `.yui-input`: Unified Chat's dock sets `transform: none` and must keep it. */
+  .yui-ui:not(.yui-ui--message) > .yui-input {
+    transform: translateX(-50%) !important;
+  }
+  .yui-bubble__caret,
+  .yui-bubble__float,
+  .yui-bubble__think-text.is-live::after {
+    animation: none !important;
+  }
+  .yui-bubble__think svg {
+    transition: none;
+  }
+  .yui-bubble__speech-action button {
+    transition: none;
+  }
+}
+
+/* ════════════════════════════════════════════════════════════
+   1. Speech bubble — floating caption panel.
+      The wrapper positions and fades; the box is plain content over the cloud frame's outline,
+      and its scroller scrolls, so the tools on the wrapper's top edge and the actions under the
+      text are neither clipped nor masked.
+   ════════════════════════════════════════════════════════════ */
+.yui-bubble {
+  position: absolute;
+  /* Anchor to the bottom of the character's lower half — does not cover face/head.
+     Pixel adjustment available after build via --yui-bubble-bottom. */
+  --yui-backlog-overhang: 15px;
+  --yui-bubble-rest-bottom: var(--yui-bubble-bottom, 8%);
+  bottom: var(--yui-bubble-rest-bottom);
+  left: 50%;
+  transform: translateX(-50%) scale(0.94);
+  transform-origin: 50% 100%;
+  /* One width while it shows, so what rides the box's edges never moves with its text. */
+  width: min(34ch, 78%);
+
+  opacity: 0;
+  pointer-events: none; /* Display-only — passthrough for character drag */
+  transition:
+    opacity var(--yui-dur) var(--yui-ease),
+    transform var(--yui-dur) var(--yui-ease),
+    visibility 0s;
+}
+
+/* The cloud frame draws the plate, the outline and the float; the box holds only its content. */
+.yui-bubble__box {
+  position: relative;
+  box-sizing: border-box;
+  display: flex;
+  flex-direction: column;
+  min-height: min(132px, var(--yui-bubble-max-h, 34vh));
+  --yui-bubble-pad-top: 30px;
+  --yui-bubble-pad-bottom: 32px;
+  padding: var(--yui-bubble-pad-top) 28px var(--yui-bubble-pad-bottom);
+
+  color: var(--yui-text);
+  font-size: var(--yui-fs-speech);
+  line-height: 1.75;
+  text-wrap: pretty;
+}
+
+/* Character-window footprint: Scrim fill, no 132px floor, and tighter padding so the character stays clear. */
+.yui-ui:not(.yui-ui--message) .yui-bubble .yui-cloud__shape {
+  fill: var(--yui-scrim);
+}
+.yui-ui:not(.yui-ui--message) .yui-bubble__box {
+  min-height: 0;
+  --yui-bubble-pad-top: 22px;
+  --yui-bubble-pad-bottom: 18px;
+  padding: var(--yui-bubble-pad-top) 20px var(--yui-bubble-pad-bottom);
+}
+
+/* Above the cloud frame that fills the box. */
+.yui-bubble__scroll,
+.yui-bubble__speech-action {
+  position: relative;
+  z-index: 1;
+}
+
+/* Long utterance height cap + internal scroll — does not grow upward over model even when overflowing.
+   The cap sits here, net of the box's vertical padding, so the actions under it add to the box. */
+.yui-bubble__scroll {
+  flex: 1 1 auto;
+  min-height: 0;
+  max-height: calc(
+    var(--yui-bubble-max-h, 34vh) -
+    var(--yui-bubble-pad-top) -
+    var(--yui-bubble-pad-bottom)
+  );
+  overflow-y: auto;
+  scrollbar-width: thin;
+  scrollbar-color: var(--yui-edge-strong) transparent;
+}
+
+/* Top fade appears only when scrolling due to overflow, suggesting scroll-up.
+   Short utterances (common case) show the first line intact without mask. */
+.yui-bubble.is-scrollable .yui-bubble__scroll {
+  mask-image: linear-gradient(to bottom, transparent 0, oklch(0 0 0) 18px);
+  -webkit-mask-image: linear-gradient(to bottom, transparent 0, oklch(0 0 0) 18px);
+  pointer-events: auto; /* Capture wheel/scrollbar input only when overflowing — short utterances remain passthrough for drag */
+}
+
+/* Scrollbar minimization — thin, faint thumb so it doesn't look like a SaaS panel */
+.yui-bubble__scroll::-webkit-scrollbar {
+  width: 6px;
+}
+.yui-bubble__scroll::-webkit-scrollbar-track {
+  background: transparent;
+}
+.yui-bubble__scroll::-webkit-scrollbar-thumb {
+  background: var(--yui-edge-strong);
+  border-radius: 999px;
+}
+
+/* Hidden clone of the scroller inside the box used to measure whether a candidate page fits. */
+.yui-bubble .yui-bubble__box > .yui-bubble__scroll.yui-bubble__measure {
+  position: absolute;
+  top: 0;
+  left: 0;
+  flex: none;
+  min-height: 0;
+  overflow: hidden;
+  visibility: hidden;
+  pointer-events: none;
+  text-wrap: wrap;
+  mask-image: none;
+  -webkit-mask-image: none;
+}
+
+/* A paged box never scrolls and wraps identically to its measuring clone so no measured page clips. */
+.yui-bubble.is-paged .yui-bubble__scroll {
+  overflow: hidden;
+  text-wrap: wrap;
+}
+/* A page change fades the new page in over the fast duration (opacity only under reduced motion). */
+.yui-bubble.is-paged .yui-bubble__text {
+  transition: opacity var(--yui-dur-fast) var(--yui-ease);
+}
+.yui-bubble.is-paged.is-page-swap .yui-bubble__text {
+  opacity: 0;
+  transition: none;
+}
+/* Keyboard focus ring when a paged box takes Enter/Space focus. */
+.yui-bubble__box:focus-visible {
+  outline: 2px solid var(--yui-accent-soft);
+  outline-offset: 2px;
+  border-radius: var(--yui-radius);
+}
+/* Still chevron in the box's bottom padding while more pages follow and the shown page is typed. */
+.yui-bubble__more {
+  position: absolute;
+  right: 38px;
+  bottom: calc((var(--yui-bubble-pad-bottom) - 12px) / 2);
+  z-index: 3;
+  color: var(--yui-text-mute);
+  line-height: 1;
+  opacity: 0;
+  transition: opacity var(--yui-dur-fast) var(--yui-ease);
+  pointer-events: none;
+}
+.yui-bubble__more.is-on {
+  opacity: 1;
+}
+.yui-bubble__more svg {
+  display: block;
+  width: 12px;
+  height: 12px;
+}
+
+.yui-bubble.is-visible {
+  opacity: 1;
+  transform: translateX(-50%) scale(1);
+}
+
+/* Character-window entrance, recede, restore and fast dismiss transitions. */
+.yui-ui:not(.yui-ui--message) > .yui-bubble {
+  transform: translateX(-50%) translateY(4px) scale(0.94);
+}
+.yui-ui:not(.yui-ui--message) > .yui-bubble.is-visible {
+  transform: translateX(-50%) translateY(0) scale(1);
+}
+.yui-ui:not(.yui-ui--message) > .yui-bubble.is-visible.is-receding {
+  opacity: 0;
+  transform: translateX(-50%) translateY(4px) scale(0.98);
+  transition:
+    opacity var(--yui-dur-recede) ease,
+    transform var(--yui-dur-recede) ease;
+}
+.yui-ui:not(.yui-ui--message) > .yui-bubble.is-restored {
+  transition:
+    opacity var(--yui-dur-fast) var(--yui-ease),
+    transform var(--yui-dur-fast) var(--yui-ease),
+    visibility 0s;
+}
+.yui-ui:not(.yui-ui--message) > .yui-bubble.is-dismissing {
+  opacity: 0;
+  pointer-events: none;
+  transform: translateX(-50%) translateY(4px);
+  transition:
+    opacity var(--yui-dur-fast) var(--yui-ease),
+    transform var(--yui-dur-fast) var(--yui-ease),
+    visibility 0s;
+}
+.yui-ui:not(.yui-ui--message) > .yui-bubble.is-dismissing * {
+  pointer-events: none;
+}
+
+/* The whole bubble floats while it shows; the wrapper's own transform places and fades it. */
+.yui-bubble.is-visible .yui-bubble__float {
+  animation: yui-bob 6s ease-in-out infinite;
+}
+
+@keyframes yui-bob {
+  0%,
+  100% {
+    transform: translateY(0);
+  }
+  50% {
+    transform: translateY(-3px);
+  }
+}
+
+/* A click on the box completes the line; around it the wrapper still passes pointers through. */
+.yui-bubble.is-visible .yui-bubble__box {
+  pointer-events: auto;
+}
+
+/* The bubble steps aside while the command list or a Command reply shows; its line keeps playing
+   and typing underneath. surfaces.ts derives data-cmd-aside; returning restores visibility at once. */
+.yui-bubble[data-cmd-aside],
+.yui-bubble.is-visible[data-cmd-aside],
+.yui-bubble.is-receded[data-cmd-aside] {
+  opacity: 0;
+  visibility: hidden;
+  pointer-events: none;
+  transition:
+    opacity var(--yui-dur-fast) var(--yui-ease),
+    visibility 0s linear var(--yui-dur-fast);
+}
+/* The box and its scroller normally take their own pointers; aside, nothing inside does. */
+.yui-bubble[data-cmd-aside] *,
+.yui-bubble.is-visible[data-cmd-aside] *,
+.yui-bubble.is-receded[data-cmd-aside] * {
+  pointer-events: none;
+}
+@media (prefers-reduced-motion: reduce) {
+  .yui-ui:not(.yui-ui--message) > .yui-bubble[data-cmd-aside],
+  .yui-ui:not(.yui-ui--message) > .yui-bubble.is-visible[data-cmd-aside],
+  .yui-ui:not(.yui-ui--message) > .yui-bubble.is-receded[data-cmd-aside] {
+    transition-duration: var(--yui-dur-fast), 0s !important;
+    transition-property: opacity, visibility !important;
+  }
+}
+
+/* Screen-reader-only narration area — not visible on screen. */
+.yui-bubble__sr {
+  position: absolute;
+  width: 1px;
+  height: 1px;
+  overflow: hidden;
+  clip-path: inset(50%);
+  white-space: nowrap;
+}
+
+/* While input is open — lift the bubble above input (--yui-bubble-bottom is set to px by JS),
+   constrain height further to prevent growing downward and encroaching on input area. */
+/* biome-ignore format: one-line selector. Lifted above the input, the bubble also clears the backlog toggle. */
+.yui-ui:not(.yui-ui--message) .yui-bubble.is-above-input:has(.yui-bubble__backlog-toggle:not([hidden])) {
+  --yui-bubble-rest-bottom: calc(var(--yui-bubble-bottom) + var(--yui-backlog-overhang));
+}
+/* While the Ask chip shows, the bubble rises to clear it; input-slots.ts sets the attribute. */
+.yui-ui:not(.yui-ui--message) > .yui-bubble[data-clears-ask-chip] {
+  bottom: max(
+    var(--yui-bubble-rest-bottom),
+    calc(
+      var(--yui-input-slot-bottom) +
+      var(--yui-ask-chip-height) +
+      10px +
+      var(--yui-ask-backlog-overhang, 0px)
+    )
+  );
+}
+.yui-bubble:has(.yui-bubble__backlog-toggle:not([hidden])) {
+  --yui-ask-backlog-overhang: var(--yui-backlog-overhang);
+}
+.yui-ui:not(.yui-ui--message) .yui-bubble.is-above-input .yui-bubble__scroll {
+  max-height: calc(
+    max(min(var(--yui-bubble-max-h, 24vh), 20vh), var(--yui-bubble-three-lines)) -
+    var(--yui-bubble-pad-top) -
+    var(--yui-bubble-pad-bottom)
+  );
+}
+
+/* ── Markdown inside bubble ──
+   Pack block/inline elements tightly to fit small caption panel. Remove first/last margins. */
+.yui-bubble__text p {
+  margin: 0.4em 0;
+}
+/* A line's own newlines show; the markup's newlines between blocks and list items stay collapsed. */
+.yui-bubble__text p {
+  white-space: pre-wrap;
+}
+.yui-bubble__text > :first-child {
+  margin-top: 0;
+}
+.yui-bubble__text > :last-child {
+  margin-bottom: 0;
+}
+/* markdown.ts wraps the speech in a <span>; an inline last paragraph keeps the caret on its line. */
+.yui-bubble__text > span > p:last-child {
+  display: inline;
+}
+.yui-bubble__text ul,
+.yui-bubble__text ol {
+  margin: 0.4em 0;
+  padding-left: 1.3em;
+}
+.yui-bubble__text li {
+  margin: 0.12em 0;
+}
+.yui-bubble__text li::marker {
+  color: var(--yui-text-dim);
+}
+.yui-bubble__text strong {
+  font-weight: 650;
+  color: var(--yui-text);
+}
+.yui-bubble__text em {
+  font-style: italic;
+}
+/* Inline code — subtle scrim background, small radius. */
+.yui-bubble__text code,
+.yui-bubble__backlog-text code {
+  font-family: ui-monospace, "SF Mono", "Cascadia Code", Menlo, monospace;
+  font-size: 0.86em;
+  padding: 0.08em 0.34em;
+  border-radius: 5px;
+  background: var(--yui-scrim);
+  border: 1px solid var(--yui-edge);
+}
+/* Code block — long lines scroll horizontally, height-capped so it doesn't cover the bubble. */
+.yui-bubble__text pre {
+  margin: 0.5em 0;
+  padding: 0.55rem 0.7rem;
+  border-radius: var(--yui-radius-row);
+  background: var(--yui-scrim);
+  border: 1px solid var(--yui-edge);
+  overflow-x: auto;
+  max-height: 16vh;
+  scrollbar-width: thin;
+  scrollbar-color: var(--yui-edge-strong) transparent;
+}
+.yui-bubble__text pre code {
+  display: block;
+  padding: 0;
+  border: 0;
+  background: transparent;
+  font-size: 0.84em;
+  line-height: 1.45;
+  white-space: pre;
+}
+/* Headings — scaled down near body size, preserving hierarchy in small panels. */
+.yui-bubble__text h1,
+.yui-bubble__text h2,
+.yui-bubble__text h3,
+.yui-bubble__text h4,
+.yui-bubble__text h5,
+.yui-bubble__text h6 {
+  margin: 0.5em 0 0.3em;
+  line-height: 1.25;
+  font-weight: 650;
+}
+.yui-bubble__text h1 {
+  font-size: 1.18em;
+}
+.yui-bubble__text h2 {
+  font-size: 1.1em;
+}
+.yui-bubble__text h3 {
+  font-size: 1.02em;
+}
+.yui-bubble__text h4,
+.yui-bubble__text h5,
+.yui-bubble__text h6 {
+  font-size: 0.96em;
+  color: var(--yui-text-dim);
+}
+.yui-bubble__text blockquote {
+  margin: 0.45em 0;
+  padding: 0.1em 0 0.1em 0.7em;
+  border-left: 2px solid var(--yui-edge-strong);
+  color: var(--yui-text-dim);
+}
+.yui-bubble__text hr {
+  margin: 0.6em 0;
+  border: 0;
+  border-top: 1px solid var(--yui-edge);
+}
+
+.yui-bubble__caret {
+  display: none;
+  width: 0.06em;
+  margin-left: 0.1em;
+  color: var(--yui-accent-ink);
+  font-weight: 600;
+  /* Speech onset warmth moment — blinking amber caret */
+  animation: yui-caret-blink 1s steps(2, jump-none) infinite;
+}
+.yui-bubble.is-typing .yui-bubble__caret {
+  display: inline;
+}
+
+/* The box scrolls, so what rides its edges hangs on this frame instead. */
+.yui-bubble__frame {
+  position: relative;
+}
+
+/* The name plate rides the box's top-left edge, half over it; the box's text starts under it. */
+.yui-bubble__frame > .yui-plate {
+  position: absolute;
+  top: -15px;
+  left: 14px;
+  z-index: 1;
+}
+
+@keyframes yui-caret-blink {
+  0%,
+  100% {
+    opacity: 1;
+  }
+  50% {
+    opacity: 0.15;
+  }
+}
+
+/* ── Quoted user line — the message the turn answers, first in the box ── */
+.yui-bubble__quote {
+  display: flex;
+  gap: 0.4rem;
+  align-items: baseline;
+  margin: -0.1rem 0 0.45rem;
+  padding-bottom: 0.45rem;
+  border-bottom: 1px solid var(--yui-edge);
+  color: var(--yui-text-mute);
+  font-size: 0.9em; /* a step under the speech size the box sets */
+  line-height: 1.4;
+}
+/* display: flex beats the UA's [hidden] rule, so hide it explicitly. */
+.yui-bubble__quote[hidden] {
+  display: none;
+}
+.yui-bubble__quote-who {
+  flex: none;
+  font-weight: 600;
+  color: var(--yui-text-dim);
+}
+.yui-bubble__quote-who svg {
+  width: 0.75rem;
+  height: 0.75rem;
+  vertical-align: -1px;
+  margin-right: 1px;
+}
+/* The Skill command the message ran, a pill before its text. */
+.yui-bubble__quote-skill {
+  flex: none;
+  align-self: center;
+  padding: 0 7px;
+  border: 1px solid var(--yui-edge-strong);
+  border-radius: var(--yui-radius-pill);
+  color: var(--yui-text-dim);
+  font-weight: 600;
+  line-height: 1.45;
+}
+.yui-bubble__quote-skill[hidden] {
+  display: none;
+}
+.yui-bubble__quote-text {
+  display: -webkit-box;
+  -webkit-line-clamp: 2;
+  -webkit-box-orient: vertical;
+  overflow: hidden;
+}
+/* A paged reply shows the quote slot on page 1 only and clamps its text to one line on overflow. */
+.yui-bubble.is-page-no-quote .yui-bubble__scroll:not(.yui-bubble__measure) > .yui-bubble__quote {
+  display: none;
+}
+.yui-bubble.is-quote-tight .yui-bubble__quote-text,
+.yui-bubble__measure.is-quote-tight .yui-bubble__quote-text {
+  -webkit-line-clamp: 1;
+}
+/* Attached Threads wrap under the line as quiet pills. */
+.yui-bubble__quote:has(.yui-bubble__quote-thread) {
+  flex-wrap: wrap;
+}
+.yui-bubble__quote:has(.yui-bubble__quote-thread) .yui-bubble__quote-text {
+  flex: 1 1 0;
+  min-width: 0;
+}
+.yui-bubble__quote-threads {
+  display: flex;
+  flex-basis: 100%;
+  flex-wrap: wrap;
+  gap: 0.3rem;
+}
+.yui-bubble__quote-threads:empty {
+  display: none;
+}
+.yui-bubble__quote-thread {
+  max-width: 100%;
+  padding: 0 7px;
+  border: 1px solid var(--yui-edge-strong);
+  border-radius: var(--yui-radius-pill);
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+/* Alone in the box, the line has nothing to divide from (excludes the hidden measuring clone). */
+/* biome-ignore format: one-line selector */
+.yui-bubble__scroll:not(.yui-bubble__measure):has(> .yui-bubble__text:empty):not(:has(> .yui-bubble__think:not([hidden])))
+> .yui-bubble__quote {
+  margin-bottom: 0;
+  padding-bottom: 0;
+  border-bottom: 0;
+}
+/* The quote slot holding signal source lines instead of a user quote. */
+.yui-bubble__quote.is-sources {
+  flex-direction: column;
+  align-items: stretch;
+  gap: 0.2rem;
+}
+.yui-bubble__quote.is-sources .yui-signal-line {
+  font-size: inherit;
+}
+.yui-bubble__sources-more {
+  padding-left: 0.9rem;
+  color: var(--yui-text-mute);
+}
+
+/* ── Speech actions — in-place buttons under the speech text, outside its scroller (e.g. "Open Connection"
+   on an unconfigured backend). Same inline-link treatment as the bubble's links (treatment A);
+   click targets, so they take pointer events through the display-only bubble. ── */
+.yui-bubble__speech-action {
+  flex: none;
+  display: flex;
+  flex-wrap: wrap;
+  gap: 2px 14px;
+  margin-top: 0.45em;
+}
+/* display: flex beats the UA's [hidden] rule, so hide it explicitly. */
+.yui-bubble__speech-action[hidden] {
+  display: none;
+}
+.yui-bubble__speech-action button {
+  padding: 0;
+  text-align: left;
+  border: 0;
+  background: none;
+  font: inherit;
+  color: var(--yui-text);
+  cursor: pointer;
+  pointer-events: auto;
+  text-decoration: underline;
+  text-decoration-color: var(--yui-accent-soft);
+  text-underline-offset: 0.18em;
+  text-decoration-thickness: 0.08em;
+  border-radius: 3px;
+  transition:
+    color var(--yui-dur-fast) var(--yui-ease),
+    text-decoration-color var(--yui-dur-fast) var(--yui-ease);
+}
+.yui-bubble__speech-action button:hover,
+.yui-bubble__speech-action button:focus-visible {
+  color: var(--yui-accent-ink);
+  text-decoration-color: var(--yui-accent);
+}
+.yui-bubble__speech-action button:focus-visible {
+  outline: 2px solid var(--yui-accent-soft);
+  outline-offset: 2px;
+}
+/* A busy action — its work runs; the label pulses until the action changes. */
+.yui-bubble__speech-action button:disabled {
+  cursor: default;
+  color: var(--yui-text-mute);
+  text-decoration-color: transparent;
+  animation: yui-speech-action-pulse 1.2s ease-in-out infinite;
+}
+@keyframes yui-speech-action-pulse {
+  50% {
+    opacity: 0.45;
+  }
+}
+@media (prefers-reduced-motion: reduce) {
+  .yui-bubble__speech-action button:disabled {
+    animation: none;
+  }
+}
+
+/* ── Reasoning disclosure — the backend's reasoning folded above the speech (message window only) ── */
+.yui-bubble__think {
+  margin: -0.15rem 0 0.4rem;
+  pointer-events: auto; /* The summary toggles and the text scrolls, though the bubble passes pointers through */
+}
+.yui-bubble__think > summary {
+  display: inline-flex;
+  align-items: center;
+  gap: 0.3rem;
+  list-style: none;
+  color: var(--yui-text-mute);
+  font-size: var(--yui-fs-sub);
+  font-weight: 500;
+  cursor: pointer;
+  user-select: none;
+}
+.yui-bubble__think > summary::-webkit-details-marker {
+  display: none;
+}
+.yui-bubble__think > summary:focus-visible {
+  outline: 2px solid var(--yui-accent-soft);
+  outline-offset: 2px;
+  border-radius: 3px;
+}
+.yui-bubble__think svg {
+  width: 0.75rem;
+  height: 0.75rem;
+  transition: transform var(--yui-dur-fast) var(--yui-ease);
+}
+.yui-bubble__think[open] svg {
+  transform: rotate(90deg);
+}
+.yui-bubble__think-text {
+  margin: 0.4rem 0 0.1rem;
+  padding: 0.1rem 0 0.1rem 0.6rem;
+  border-left: 2px solid var(--yui-edge-strong);
+  color: var(--yui-text-dim);
+  font-size: var(--yui-fs-body);
+  line-height: 1.45;
+  white-space: pre-wrap;
+  max-height: calc(6 * 1.45em);
+  overflow-y: auto;
+  scrollbar-width: thin;
+  scrollbar-color: var(--yui-edge-strong) transparent;
+}
+.yui-bubble__think-text.is-live::after {
+  content: "▍";
+  animation: yui-caret-blink 1s steps(2, jump-none) infinite;
+}
+/* One caret at a time: the speech caret takes over once the reply streams. */
+.yui-bubble.is-streaming .yui-bubble__think-text.is-live::after {
+  content: none;
+}
+/* A paged reply shows the reasoning disclosure on page 1 only. */
+.yui-bubble.is-page-no-quote .yui-bubble__scroll:not(.yui-bubble__measure) > .yui-bubble__think {
+  display: none;
+}
+
+/* ── Backlog — the session's earlier lines above the box; its panel and toggle take their own pointers ── */
+.yui-bubble__backlog {
+  margin-bottom: 8px;
+  padding: 12px 14px;
+  border-radius: var(--yui-radius);
+  background: var(--yui-scrim-strong);
+  border: 1px solid var(--yui-edge);
+  box-shadow: var(--yui-float);
+  pointer-events: auto;
+}
+/* Clear of the docked plate, which rides 15px above the box. */
+.yui-bubble:has(.yui-bubble__frame > .yui-plate) .yui-bubble__backlog {
+  margin-bottom: 23px;
+}
+.yui-bubble__backlog-title {
+  margin-bottom: 6px;
+  color: var(--yui-text-mute);
+  font-size: var(--yui-fs-caption);
+  font-weight: 500;
+}
+.yui-bubble__backlog-list {
+  display: flex;
+  flex-direction: column;
+  gap: 6px;
+  margin: 0;
+  padding: 0;
+  list-style: none;
+  max-height: 12em;
+  overflow-y: auto;
+  color: var(--yui-text-dim);
+  font-size: var(--yui-fs-body);
+  line-height: 1.6;
+  scrollbar-width: thin;
+  scrollbar-color: var(--yui-edge-strong) transparent;
+}
+.yui-bubble__backlog-who {
+  margin-right: 0.5em;
+  font-weight: 600;
+}
+/* A line runs on after its speaker's name. */
+.yui-bubble__backlog-text p {
+  display: inline;
+  margin: 0;
+}
+/* The toggle rides the box's bottom-left edge, half over it, so it adds no height under the box. */
+.yui-bubble__backlog-toggle {
+  position: absolute;
+  bottom: calc(-1 * var(--yui-backlog-overhang));
+  left: 14px;
+  z-index: 1;
+  height: 30px;
+  padding: 0 12px;
+  border-radius: var(--yui-radius-pill);
+  border: 1px solid var(--yui-edge);
+  background: var(--yui-scrim-strong);
+  color: var(--yui-text-dim);
+  font: inherit;
+  font-size: var(--yui-fs-sub);
+  cursor: pointer;
+  pointer-events: auto;
+  transition: color var(--yui-dur-fast) var(--yui-ease);
+}
+.yui-bubble__backlog-toggle:hover {
+  color: var(--yui-text);
+}
+.yui-bubble__backlog-toggle:focus-visible {
+  outline: none;
+  box-shadow: 0 0 0 2px var(--yui-accent-soft);
+}
+
+/* ── Edge tools — pop-out and dismiss, riding the bubble's top edge, revealed on hover/focus ──
+   The bubble itself is pointer-events:none (drag passthrough), so the tools carry their own
+   pointer target: hovering them is what puts the bubble in :hover and fades them in; an overflowing
+   (is-scrollable) box takes pointer events wholesale, so hovering anywhere reveals them there. */
+.yui-bubble__tools {
+  position: absolute;
+  z-index: 1;
+  top: -0.85rem;
+  right: 0.5rem;
+  display: flex;
+  gap: 0.25rem;
+  pointer-events: auto;
+  opacity: 0;
+  transition: opacity var(--yui-dur-fast) var(--yui-ease);
+}
+
+.yui-bubble:hover .yui-bubble__tools,
+.yui-bubble__tools:focus-within {
+  opacity: 1;
+}
+
+/* Touch has no hover to reveal them, so the tools stay on screen. */
+@media (hover: none) {
+  .yui-bubble__tools {
+    opacity: 1;
+  }
+}
+
+/* Held speech has no auto-fade, so its only exit stays on screen. */
+.yui-bubble.is-held .yui-bubble__tools {
+  opacity: 0.55;
+}
+
+.yui-bubble__tools button {
+  display: grid;
+  place-items: center;
+  width: 1.5rem;
+  height: 1.5rem;
+  padding: 0;
+  border: 1px solid var(--yui-edge);
+  border-radius: 50%;
+  background: var(--yui-scrim-strong);
+  box-shadow: var(--yui-float);
+  color: var(--yui-text-mute);
+  cursor: pointer;
+  transition: color var(--yui-dur-fast) var(--yui-ease);
+}
+/* display: grid beats the UA's [hidden] rule, so hide it explicitly. */
+.yui-bubble__tools button[hidden] {
+  display: none;
+}
+
+.yui-bubble__tools button:hover {
+  color: var(--yui-text);
+}
+
+.yui-bubble__tools button:focus-visible {
+  outline: none;
+  box-shadow:
+    var(--yui-float),
+    0 0 0 2px var(--yui-accent-soft);
+}
+
+.yui-bubble__tools svg {
+  width: 0.75rem;
+  height: 0.75rem;
+  stroke-width: 2;
+}
+
+/* Pill-only state after receding in the character window: wrapper passes pointers through while the Backlog pill stays. */
+.yui-ui:not(.yui-ui--message) > .yui-bubble.is-receded {
+  opacity: 1;
+  pointer-events: none;
+  transform: translateX(-50%);
+  transition: opacity var(--yui-dur-fast) var(--yui-ease);
+}
+
+.yui-ui:not(.yui-ui--message) > .yui-bubble.is-receded .yui-bubble__box,
+.yui-ui:not(.yui-ui--message) > .yui-bubble.is-receded .yui-bubble__tools,
+.yui-ui:not(.yui-ui--message) > .yui-bubble.is-receded .yui-bubble__frame > .yui-plate {
+  display: none;
+}
+
+.yui-ui:not(.yui-ui--message) > .yui-bubble.is-receded .yui-bubble__backlog-toggle {
+  box-shadow: var(--yui-float);
+}
+
+/* Restoring from the receded pill fades the box back in smoothly over --yui-dur-fast. */
+.yui-ui:not(.yui-ui--message) > .yui-bubble.is-visible.is-restored .yui-bubble__box {
+  transition:
+    opacity var(--yui-dur-fast) var(--yui-ease),
+    transform var(--yui-dur-fast) var(--yui-ease);
+}
+
+@starting-style {
+  .yui-ui:not(.yui-ui--message) > .yui-bubble.is-visible.is-restored .yui-bubble__box {
+    opacity: 0;
+    transform: translateY(4px) scale(0.98);
+  }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .yui-ui:not(.yui-ui--message) > .yui-bubble.is-visible.is-restored .yui-bubble__box {
+    transition-property: opacity;
+    transform: none;
+  }
+  @starting-style {
+    .yui-ui:not(.yui-ui--message) > .yui-bubble.is-visible.is-restored .yui-bubble__box {
+      opacity: 0;
+      transform: none;
+    }
+  }
+}
+
+/* ── Inline markdown links (inside bubble) ──
+   Warm body color + amber-soft underline, ignite to amber on hover/focus (treatment A).
+   With pointer-events:auto, only links are clickable inside display-only bubble. */
+.yui-bubble__text a,
+.yui-bubble__backlog-text a {
+  color: var(--yui-text);
+  text-decoration: underline;
+  text-decoration-color: var(--yui-accent-soft);
+  text-underline-offset: 0.18em;
+  text-decoration-thickness: 0.08em;
+  border-radius: 3px;
+  pointer-events: auto;
+  transition:
+    color var(--yui-dur-fast) var(--yui-ease),
+    text-decoration-color var(--yui-dur-fast) var(--yui-ease);
+}
+.yui-bubble__text a:hover,
+.yui-bubble__text a:focus-visible,
+.yui-bubble__backlog-text a:hover,
+.yui-bubble__backlog-text a:focus-visible {
+  color: var(--yui-accent-ink);
+  text-decoration-color: var(--yui-accent);
+}
+.yui-bubble__text a:focus-visible,
+.yui-bubble__backlog-text a:focus-visible {
+  outline: 2px solid var(--yui-accent-soft);
+  outline-offset: 2px;
+}
+
+/* ── Inline markdown images (inside bubble) ──
+   Fit to body width and cap height so large images don't cover screen. Non-interactive (passthrough for drag). */
+.yui-bubble__text img {
+  display: block;
+  max-width: 100%;
+  height: auto;
+  max-height: 220px;
+  margin: 0.45rem 0;
+  border-radius: var(--yui-radius-img);
+  border: 1px solid var(--yui-edge);
+  pointer-events: none;
+}
+
+/* ── Broken image graceful fallback ──
+   On src failure, expose alt in small dashed box, no broken-icon sprawl. */
+.yui-bubble__text img.is-broken {
+  max-width: 100%;
+  width: max-content;
+  min-width: 6ch;
+  max-height: none;
+  height: auto;
+  padding: 0.5rem 0.7rem;
+  background: var(--yui-group-bg);
+  border: 1px dashed var(--yui-edge-strong);
+  color: var(--yui-text-dim);
+  font-size: calc(0.82rem * var(--yui-text-scale, 1));
+  font-style: italic;
+}
+
+/* ════════════════════════════════════════════════════════════
+   2. Text input — slim field summoned by hotkey. Slides up from bottom.
+      Amber border when active = warmth moment. Normally fully hidden.
+   ════════════════════════════════════════════════════════════ */
+.yui-input {
+  position: absolute;
+  left: 50%;
+  bottom: var(--yui-input-bottom, 4%);
+  transform: translate(-50%, 8px);
+  width: min(42ch, 84%);
+
+  display: flex;
+  flex-direction: column;
+  padding: 0.1rem;
+  border-radius: var(--yui-radius-composer);
+  background: var(--yui-cloud-plate);
+  border: 1.5px solid var(--yui-cloud-line);
+  box-shadow: var(--yui-float);
+
+  opacity: 0;
+  pointer-events: none;
+  transition:
+    opacity var(--yui-dur-fast) var(--yui-ease),
+    transform var(--yui-dur-fast) var(--yui-ease),
+    border-color var(--yui-dur-fast) var(--yui-ease);
+}
+/* display: flex beats the UA's [hidden] rule, so a closed composer leaves the layout outright. */
+.yui-input[hidden] {
+  display: none;
+}
+.yui-input.is-open {
+  opacity: 1;
+  transform: translate(-50%, 0);
+  pointer-events: auto; /* Input alone receives clicks/focus */
+}
+/* Amber border ignited via focus-within (warmth moment) */
+.yui-input:focus-within,
+.yui-input.is-dragover {
+  border-color: var(--yui-accent);
+  box-shadow:
+    var(--yui-float),
+    0 0 0 1px var(--yui-accent-soft);
+}
+
+/* Attachment tray — hidden when empty */
+.yui-input__tray {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 0.35rem;
+  padding: 0.4rem 0.45rem 0.1rem;
+}
+.yui-input__tray:empty {
+  display: none;
+}
+/* Attached Threads and dropped files — their own rows above the image tray, one amber-edged pill per item. */
+.yui-input__threads,
+.yui-input__files {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 0.35rem;
+  margin: 0;
+  padding: 0.4rem 0.45rem 0.1rem;
+  list-style: none;
+}
+.yui-input__threads[hidden],
+.yui-input__files[hidden] {
+  display: none;
+}
+.yui-input__thread,
+.yui-input__file {
+  display: inline-flex;
+  align-items: center;
+  gap: 2px;
+  max-width: 100%;
+  padding: 1px 2px 1px 9px;
+  border: 1px solid var(--yui-accent);
+  border-radius: var(--yui-radius-pill);
+  color: var(--yui-accent-ink);
+  font-size: var(--yui-fs-caption);
+  font-weight: 600;
+}
+.yui-input__thread-label,
+.yui-input__file-label {
+  min-width: 0;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+.yui-input__thread-remove,
+.yui-input__file-remove {
+  flex: none;
+  width: 18px;
+  height: 18px;
+  display: grid;
+  place-items: center;
+  padding: 0;
+  border: 0;
+  border-radius: 50%;
+  background: none;
+  color: inherit;
+  cursor: pointer;
+}
+.yui-input__thread-remove:hover,
+.yui-input__file-remove:hover {
+  background: var(--yui-hover);
+}
+.yui-input__thread-remove:focus-visible,
+.yui-input__file-remove:focus-visible {
+  outline: none;
+  box-shadow: 0 0 0 2px var(--yui-accent-soft);
+}
+.yui-input__thread-remove svg,
+.yui-input__file-remove svg {
+  width: 10px;
+  height: 10px;
+}
+.yui-chip {
+  position: relative;
+  width: 44px;
+  height: 44px;
+  border-radius: var(--yui-radius-img);
+  overflow: hidden;
+  border: 1px solid var(--yui-edge-strong);
+  background: var(--yui-scrim);
+}
+.yui-chip img {
+  width: 100%;
+  height: 100%;
+  object-fit: cover;
+  display: block;
+}
+.yui-chip__remove {
+  position: absolute;
+  top: 2px;
+  right: 2px;
+  width: 16px;
+  height: 16px;
+  display: grid;
+  place-items: center;
+  padding: 0;
+  border: 0;
+  border-radius: var(--yui-radius-chip);
+  background: var(--yui-scrim-strong);
+  color: var(--yui-text);
+  cursor: pointer;
+  transition: background var(--yui-dur-fast) var(--yui-ease);
+}
+.yui-chip__remove svg {
+  width: 10px;
+  height: 10px;
+}
+.yui-chip__remove:hover {
+  background: var(--yui-danger);
+}
+
+/* Row — paperclip + field + controls, with errors beneath. */
+.yui-input__row {
+  display: flex;
+  flex-wrap: wrap;
+  /* Buttons ride the field's last text line; the bottom margins re-center them on the one-line field (2.43rem). */
+  align-items: flex-end;
+}
+/* Attach, pop-out and send — one round icon button, Muted-Ash at rest, igniting to amber on hover. */
+.yui-input__btn {
+  flex: 0 0 auto;
+  display: grid;
+  place-items: center;
+  width: 2.125rem;
+  height: 2.125rem;
+  margin-bottom: calc((2.43rem - 2.125rem) / 2);
+  padding: 0;
+  border: 0;
+  border-radius: var(--yui-radius-pill);
+  background: transparent;
+  color: var(--yui-text-mute);
+  cursor: pointer;
+  transition:
+    color var(--yui-dur-fast) var(--yui-ease),
+    background var(--yui-dur-fast) var(--yui-ease),
+    transform var(--yui-dur-fast) var(--yui-ease);
+}
+/* A touch leaves :hover stuck after the tap, which would read as the live state. */
+@media (hover: hover) {
+  .yui-input__btn:hover {
+    color: var(--yui-accent-ink);
+    background: var(--yui-accent-faint);
+  }
+}
+.yui-input__btn:active {
+  transform: scale(0.94);
+}
+.yui-input__btn:focus-visible {
+  outline: none;
+  box-shadow: 0 0 0 2px var(--yui-accent-soft);
+}
+.yui-input__btn svg {
+  display: block;
+  width: 1.05rem;
+  height: 1.05rem;
+  stroke-width: 1.5;
+}
+
+.yui-input__attach {
+  margin-left: 0.1rem;
+}
+.yui-input__attach:disabled {
+  opacity: 0.3;
+  cursor: not-allowed;
+}
+.yui-input__attach:disabled:hover {
+  color: var(--yui-text-mute);
+  background: transparent;
+}
+.yui-input__attach:disabled:active {
+  transform: none;
+}
+
+.yui-input__field {
+  flex: 1;
+  min-width: 0;
+  box-sizing: border-box;
+  display: block;
+  margin: 0;
+  padding: 0.55rem 0.7rem;
+  border: 0;
+  background: transparent;
+  color: var(--yui-text);
+  caret-color: var(--yui-accent-ink);
+  font: inherit;
+  font-size: var(--yui-fs-speech);
+  line-height: 1.4;
+  resize: none;
+  overflow-y: auto;
+  /* 6 speech lines (1.33rem at 100%) + vertical padding — grows to here, then scrolls. */
+  max-height: calc(6 * 1.33rem * var(--yui-text-scale, 1) + 1.1rem);
+  scrollbar-width: thin;
+  scrollbar-color: var(--yui-edge-strong) transparent;
+}
+.yui-input__field::selection {
+  background: var(--yui-accent-faint);
+}
+.yui-input__field:focus {
+  outline: none;
+}
+/* One line, so an empty field never grows past it. */
+.yui-input__field::placeholder {
+  color: var(--yui-text-mute);
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+/* Processing field dimming — ignited together with send→stop toggle */
+.yui-input.is-running .yui-input__field {
+  opacity: 0.55;
+}
+
+/* Pop-out — the bubble's exit, repeated in the row so a typing session can move to the
+   message window without leaving the field. display: grid beats the UA's [hidden] rule. */
+.yui-input__pop[hidden] {
+  display: none;
+}
+
+/* send/stop button — fixed size so the form doesn't reflow on icon swap */
+.yui-input__send {
+  margin-right: 0.1rem;
+}
+.yui-input__send .icon-send {
+  display: block;
+}
+.yui-input__send .icon-stop {
+  display: none;
+}
+
+/* running/stop: icon swap + always amber */
+.yui-input.is-running .yui-input__send {
+  color: var(--yui-accent-ink);
+  background: var(--yui-accent-faint);
+}
+.yui-input.is-running .yui-input__send .icon-send {
+  display: none;
+}
+.yui-input.is-running .yui-input__send .icon-stop {
+  display: block;
+}
+.yui-input.is-running .yui-input__send:hover,
+.yui-input.is-running .yui-input__send:focus-visible {
+  color: var(--yui-accent-ink);
+  background: var(--yui-accent-soft);
+  outline: none;
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .yui-input__btn {
+    transition: none;
+  }
+  .yui-input__btn:active {
+    transform: none;
+  }
+}
+
+/* Inline error (send failure) — no side-stripe, text color only.
+   It takes a second flex line so its message and fix action cannot shrink the field. */
+.yui-input__error {
+  display: none;
+  order: 1;
+  flex: 1 0 100%;
+  min-width: 0;
+  box-sizing: border-box;
+  padding: 0.1rem 0.6rem 0.45rem;
+  color: var(--yui-danger);
+  font-size: calc(0.78rem * var(--yui-text-scale, 1));
+  font-weight: 500;
+  white-space: normal;
+}
+.yui-input.is-error .yui-input__error {
+  display: block;
+}
+
+/* In-place fix next to the error (e.g. open settings on an unconfigured backend).
+   Same inline-link treatment as the bubble: amber-soft underline igniting to amber. */
+.yui-input__error-action {
+  margin-left: 0.4rem;
+  padding: 0;
+  border: 0;
+  background: none;
+  font: inherit;
+  color: var(--yui-text);
+  cursor: pointer;
+  text-decoration: underline;
+  text-decoration-color: var(--yui-accent-soft);
+  text-underline-offset: 0.18em;
+  text-decoration-thickness: 0.08em;
+  border-radius: 3px;
+  transition:
+    color var(--yui-dur-fast) var(--yui-ease),
+    text-decoration-color var(--yui-dur-fast) var(--yui-ease);
+}
+.yui-input__error-action:hover,
+.yui-input__error-action:focus-visible {
+  color: var(--yui-accent-ink);
+  text-decoration-color: var(--yui-accent);
+}
+.yui-input__error-action:focus-visible {
+  outline: 2px solid var(--yui-accent-soft);
+  outline-offset: 2px;
+}
+
+/* Manual dismiss at the error row's right edge — muted until hovered, so a standing
+   error still reads as text first. */
+.yui-input__error-dismiss {
+  display: inline-grid;
+  place-items: center;
+  vertical-align: middle;
+  width: 1.5rem;
+  height: 1.5rem;
+  margin-left: 0.3rem;
+  padding: 0;
+  border: 0;
+  border-radius: 50%;
+  background: none;
+  color: var(--yui-danger);
+  opacity: 0.65;
+  cursor: pointer;
+  transition: opacity var(--yui-dur-fast) var(--yui-ease);
+}
+.yui-input__error-dismiss:hover,
+.yui-input__error-dismiss:focus-visible {
+  opacity: 1;
+}
+.yui-input__error-dismiss:focus-visible {
+  outline: none;
+  box-shadow: 0 0 0 2px var(--yui-accent-soft);
+}
+.yui-input__error-dismiss svg {
+  width: 0.7rem;
+  height: 0.7rem;
+  display: block;
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .yui-input__error-action,
+  .yui-input__error-dismiss {
+    transition: none;
+  }
+}

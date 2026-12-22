@@ -1,0 +1,19 @@
+*,
+*::before,
+*::after {
+  box-sizing: border-box;
+  margin: 0;
+  padding: 0;
+}
+body {
+  background: #1a1a2e;
+  color: var(--yui-text, #f3eee6);
+  font-family: var(--yui-font, sans-serif);
+  font-size: 13px;
+  overflow: hidden;
+}
+#app {
+  width: 100vw;
+  height: 100vh;
+  overflow: hidden;
+}

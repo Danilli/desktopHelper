@@ -1,0 +1,172 @@
+/* The rail: the list pane folded to 56px, its Waiting / All segment as a mark over each count, the
+   kind select behind a mark, and one source mark per Thread. Tokens in ../../tokens.css. */
+
+.yui-threads-rail {
+  display: none;
+  flex-direction: column;
+  min-width: 0;
+  min-height: 0;
+  overflow: clip;
+  background: var(--yui-threads-side);
+}
+
+.yui-threads-rail__top {
+  display: grid;
+  justify-items: center;
+  gap: 4px;
+  padding: 8px 0;
+  border-bottom: 1px solid var(--yui-edge);
+}
+
+.yui-threads-rail button {
+  border: 0;
+  background: none;
+  color: var(--yui-text-dim);
+  font: inherit;
+  cursor: pointer;
+}
+
+.yui-threads-rail button:hover {
+  background: var(--yui-hover);
+}
+
+.yui-threads-rail button:active {
+  background: var(--yui-selected);
+}
+
+/* The 40px items and the segment's cells reach 2px further: a 44px hit area. */
+.yui-threads-rail__item::before,
+.yui-threads-rail__tabs .yui-seg__btn::before {
+  content: "";
+  position: absolute;
+  inset: -2px;
+}
+
+.yui-seg.yui-threads-rail__tabs {
+  display: grid;
+  justify-items: center;
+  gap: 4px;
+  padding: 0;
+  border-radius: 0;
+  background: none;
+}
+
+/* The segment, folded: a mark and its count, the checked one on the Selected fill. */
+.yui-threads-rail .yui-threads-rail__tabs .yui-seg__btn {
+  position: relative;
+  display: grid;
+  flex: none;
+  justify-items: center;
+  gap: 2px;
+  width: 44px;
+  min-width: 0;
+  height: auto;
+  padding: 6px 0 4px;
+  border-radius: var(--yui-radius-control);
+}
+
+.yui-threads-rail .yui-threads-rail__tabs .yui-seg__btn:hover {
+  color: var(--yui-text-dim);
+}
+
+.yui-threads-rail .yui-threads-rail__tabs .yui-seg__btn[aria-checked="true"] {
+  background: var(--yui-selected);
+  color: var(--yui-text);
+  font-weight: inherit;
+}
+
+.yui-threads-rail__count {
+  font-size: var(--yui-fs-caption);
+  font-weight: 600;
+  font-variant-numeric: tabular-nums;
+  line-height: 1.2;
+}
+
+.yui-threads-rail__count.is-waiting {
+  color: var(--yui-accent-ink);
+}
+
+/* The kind select's trigger is its mark: the funnel, or the picked source's mark. */
+.yui-threads-rail .yui-threads-rail__kind {
+  position: relative;
+  display: grid;
+  place-items: center;
+  width: 36px;
+  height: 36px;
+  padding: 0;
+  border: 0;
+  border-radius: var(--yui-radius-control);
+  background: none;
+  color: var(--yui-text-dim);
+  font-size: var(--yui-fs-head);
+  transition: none;
+}
+
+/* The trigger reaches 4px past the mark, a 44px hit area. */
+.yui-threads-rail__kind::before {
+  content: "";
+  position: absolute;
+  inset: -4px;
+}
+
+.yui-threads-rail .yui-threads-rail__kind:hover {
+  background: var(--yui-hover);
+}
+
+.yui-threads-rail .yui-threads-rail__kind:active {
+  background: var(--yui-selected);
+}
+
+.yui-threads-rail .yui-threads-rail__kind.is-active {
+  background: var(--yui-selected);
+  color: var(--yui-text);
+}
+
+.yui-threads-rail__kind-mark {
+  display: grid;
+  place-items: center;
+}
+
+.yui-threads-rail__list {
+  display: grid;
+  justify-items: center;
+  align-content: start;
+  gap: 4px;
+  min-height: 0;
+  padding: 8px 0;
+  overflow: auto;
+}
+
+.yui-threads-rail__item {
+  position: relative;
+  display: grid;
+  place-items: center;
+  width: 40px;
+  height: 40px;
+  padding: 0;
+  border-radius: var(--yui-radius-row);
+  font-size: var(--yui-fs-head);
+}
+
+.yui-threads-rail .yui-threads-rail__item[aria-current="true"] {
+  background: var(--yui-selected);
+  color: var(--yui-text);
+}
+
+.yui-threads-rail__dot {
+  position: absolute;
+  top: 7px;
+  right: 7px;
+  width: 7px;
+  height: 7px;
+  border-radius: 50%;
+  background: var(--yui-accent);
+}
+
+.yui-threads-rail__empty {
+  margin: 0;
+  padding: 8px 4px;
+  color: var(--yui-text-mute);
+  font-size: var(--yui-fs-caption);
+  text-align: center;
+}

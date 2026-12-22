@@ -1,0 +1,362 @@
+/** Wires filler, TTS, and speech playback to the turn lifecycle. */
+import type { AppConfig } from "../../../config/load";
+import type { EndpointsConfig, OutputState, UtteranceIdentity } from "../../../contract";
+import type { TurnFailure } from "../../../dispatcher/backend/backend-caller";
+import type { TurnLog } from "../../../dispatcher/turn/turn";
+import type { TurnOutput } from "../../../dispatcher/turn/turn-output";
+import { selectFetch } from "../../../io/http/select-fetch";
+import type { ServerCheck } from "../../../io/http/server-check";
+import { createFillerAudioCache } from "../../../io/voice/filler/filler-audio-cache";
+import { createFillerLoop, type FillerLoop } from "../../../io/voice/filler/filler-loop";
+import {
+  effectiveFillerPool,
+  fillerSubmissions,
+  phraseSentences,
+} from "../../../io/voice/filler/filler-pool";
+import type { SttVad } from "../../../io/voice/stt-vad";
+import { createWebAudioSink } from "../../../io/voice/tts/audio-player";
+import { createReadings } from "../../../io/voice/tts/readings";
+import { createSpeechPlayback, type SpeechPlayback } from "../../../io/voice/tts/speech-playback";
+import { type SpokenSplit, TTS_SKIP } from "../../../io/voice/tts/tts-pipeline";
+import { createTtsProvider } from "../../../io/voice/tts/tts-synth";
+import { createVoiceGate } from "../../../io/voice/tts/voice-gate";
+import type { TtsSynthCallOptions } from "../../../io/voice/tts-providers/tts-provider-adapter";
+import type { SpeakerOption } from "../../../io/voice/voices/speaker-selection";
+import type { VoiceListOutcome } from "../../../io/voice/voices/voice-list-refresh";
+import type { Renderer } from "../../../renderer";
+import type { FillerSettings } from "../../../settings/voice/filler-settings";
+import type { ReadingsSettings } from "../../../settings/voice/readings-settings";
+import type { TtsParamsSettings } from "../../../settings/voice/tts-params/tts-params-settings";
+import type { VoiceInputStatus } from "../../../ui/chips/voice-input-status";
+import type { Surfaces } from "../../../ui/surfaces/surfaces";
+import { createSpeakTurn } from "./speak-turn";
+import { createTtsReach, type TtsReach, voiceOutputOf } from "./tts-reach";
+
+type VoiceRenderer = Pick<
+  Renderer,
+  | "setMouthOpen"
+  | "stopMouth"
+  | "showFace"
+  | "showFaceBeneath"
+  | "playMotion"
+  | "endStateMotion"
+  | "setAttentionPhase"
+>;
+
+type VoiceSurfaces = Pick<
+  Surfaces,
+  "beginSpeech" | "pushSpeech" | "endSpeech" | "finishSpeech" | "restoreSpeech" | "speechPlayback"
+>;
+
+interface VoicePipelineDeps {
+  renderer: VoiceRenderer;
+  surfaces: VoiceSurfaces;
+  turnLog: TurnLog;
+  getEndpoints: () => EndpointsConfig;
+  getFillerConfig: () => AppConfig["filler"];
+  getTtsApiKey: () => Promise<string | undefined>;
+  getSttApiKey: () => Promise<string | undefined>;
+  ttsSettings: { get(): { enabled: boolean } };
+  oneVoiceSettings: { get(): { enabled: boolean } };
+  lipsyncSettings: { get(): { gain: number } };
+  fillerSettings: {
+    get(): FillerSettings;
+    subscribe?(cb: (s: FillerSettings) => void): () => void;
+  };
+  readingsSettings: {
+    get(): ReadingsSettings;
+    subscribe?(cb: (s: ReadingsSettings) => void): () => void;
+  };
+  /** Each character's TTS parameter values, read for each synthesis. */
+  ttsParamsSettings: { get(): TtsParamsSettings };
+  vadSettings: { get(): { silenceMs: number; bargeIn: boolean } };
+  speakerSelection: { getActive(): SpeakerOption };
+  refreshVoiceList: () => Promise<VoiceListOutcome>;
+  checkTtsServer: () => Promise<ServerCheck | null>;
+  voiceInputStatus: Pick<VoiceInputStatus, "set" | "get" | "subscribe">;
+  onVoiceSegment: (text: string) => void;
+  /** A backend utterance opened. */
+  onUtteranceStart: (identity: UtteranceIdentity) => void;
+  /** The reported identity names the utterance that closes. */
+  onUtteranceEnd: (
+    ended: "complete" | "interrupted",
+    split: SpokenSplit | undefined,
+    identity: UtteranceIdentity,
+  ) => void;
+  /** The user talked over the reply — the renders still to come for it are dropped. */
+  onBargeIn?: () => void;
+  /** A sustained user utterance began, barge-in or not. */
+  onSpeechActive?: () => void;
+  /** Whether speech is still owed, after each playback change. */
+  onAudioOwed?: (owed: boolean) => void;
+  /** An ambient stroll is moving the window — thinking and cue-less speech leave the body to it. */
+  isStrolling: () => boolean;
+}
+
+export interface VoicePipeline {
+  speechPlayback: SpeechPlayback;
+  turnOutput: TurnOutput;
+  /** Speaks a phrase for a failed user turn (network_stall → timeout pool, network_drop →
+   * unreachable pool); every other reason is a no-op. Sibling to turnOutput so bootstrap's
+   * onUserTurnFailed stays a one-liner regardless of the existing inline/voice error routing. */
+  speakFailure: (reason: TurnFailure) => void;
+  /** Notifies on a backend utterance sentence's synth rejection that is not a TTS_SKIP. Returns an unsubscribe. */
+  onSynthFailure(cb: () => void): () => void;
+  /** Notifies on each sentence start, or a reply's first unvoiced sentence. Returns an unsubscribe. */
+  onSentenceStart(cb: () => void): () => void;
+  /** Notifies whether the TTS server answered a list request, a synth, or a Reconnect. */
+  onTtsReach(cb: (reach: TtsReach) => void): () => void;
+  /** Checks the TTS server again; resolves whether it answered. */
+  reconnectTts(): Promise<boolean>;
+  /** True when TTS is on, a TTS URL is configured, and the server is not marked unreachable. */
+  voiceAvailable(): boolean;
+  /** Whether the voice can speak: off, on, or unreachable. */
+  voiceStatus(): OutputState["voice"];
+  /** A stroll ended while a turn is still thinking — the thinking loop takes the body back. */
+  resumeThinking: () => void;
+  /** The thinking filler's pause while her Ask performance plays, and its resume. */
+  filler: Pick<FillerLoop, "pause" | "resume">;
+  /** Ungated barge-in: interrupts speech and cuts the active reply. */
+  bargeIn: () => void;
+  /** Push-to-talk holds the listening attention phase while the shortcut is held. */
+  setPushToTalkHeld: (held: boolean) => void;
+  createSttEngine: () => Promise<SttVad>;
+  dispose: () => void;
+}
+
+/**
+ * Voice-pipeline core: TTS synth with a session-scoped filler audio cache, speech playback,
+ * TTFT filler loop, thinking-turn handlers, and the STT/VAD engine factory incl. barge-in.
+ * All config/settings reads are lazy (call-time) so hot-reload and slider edits take effect
+ * without rewiring. The caller registers HMR teardown via the returned dispose().
+ */
+export function wireVoicePipeline(deps: VoicePipelineDeps): VoicePipeline {
+  const provider = createTtsProvider({
+    getEndpoints: deps.getEndpoints,
+    getActiveSpeaker: () => deps.speakerSelection.getActive(),
+    getTtsParams: () => deps.ttsParamsSettings.get(),
+    getApiKey: deps.getTtsApiKey,
+    selectFetch,
+  });
+
+  const effectiveFiller = () =>
+    effectiveFillerPool(deps.fillerSettings.get(), deps.getFillerConfig());
+
+  const readings = createReadings(() => deps.readingsSettings.get().text);
+  const reach = createTtsReach(deps);
+  const hasTtsUrl = (): boolean => Boolean(deps.getEndpoints().tts_base_url);
+
+  const fillerCache = createFillerAudioCache({
+    synth: async (input, signal, opts) => {
+      const wav = await provider.synth(readings.apply(input), signal, opts);
+      reach.report("ok");
+      return wav;
+    },
+    // Filler is spoken under motion-hold, which withholds cues from the pipeline, so a filler
+    // submission never carries a voice and matching the plain sentences is enough; a voiced
+    // response sentence bypasses the cache.
+    submissions: () => fillerSubmissions(effectiveFiller()),
+    // Only what changes the rendered audio — a change here stales every entry. Editing the pool
+    // leaves the key alone and evicts per phrase instead.
+    // The active speaker's persisted revision is folded in on top of the provider's paramsKey()
+    // so a re-upload of the clip behind an unchanged speaker id — including one committed in the
+    // settings window — invalidates this window's cache too.
+    paramsKey: () => {
+      const revision = deps.speakerSelection.getActive().revision ?? 0;
+      return [provider.paramsKey(), revision, readings.text()].join("\n");
+    },
+  });
+
+  // Skip guards stay outside the cache so a cached phrase can never outlive the reason to stay silent.
+  const synth = async (
+    input: string,
+    signal?: AbortSignal,
+    opts?: TtsSynthCallOptions,
+  ): Promise<ArrayBuffer> => {
+    // TTS inactive (toggle OFF or server unset) quietly skips — expressions/motions, bubble unchanged.
+    if (!deps.ttsSettings.get().enabled) return Promise.reject(TTS_SKIP);
+    if (!(await reach.ensureSpeaker(provider.isReady, hasTtsUrl))) return Promise.reject(TTS_SKIP);
+    return fillerCache.synth(input, signal, opts);
+  };
+
+  // Warms the failure lines into fillerCache ahead of ever needing them — a network_stall/drop
+  // is exactly the moment a live TTS round-trip is least welcome. Fire-and-forget: a skip/error
+  // here just means that phrase synthesizes live instead, same as any other uncached filler text.
+  //
+  // Guarded twice: a no-op when the sentence set hasn't changed since the last prewarm (so a
+  // settings notify that doesn't touch timeout/unreachable costs nothing), and debounced so a
+  // burst of edits (typing in the settings textarea) synthesizes once, not once per keystroke.
+  // The very first prewarm (at wire time) skips the debounce — a failure line should already be
+  // cached at startup, not still waiting out a timer nothing has edited yet.
+  const PREWARM_DEBOUNCE_MS = 2000;
+  let lastPrewarmedKey: string | undefined;
+  let prewarmTimer: ReturnType<typeof setTimeout> | undefined;
+  let hasPrewarmedOnce = false;
+
+  function prewarmFailureLines(): void {
+    const pool = effectiveFiller();
+    const sentences = new Set<string>();
+    for (const phrase of [...pool.timeout, ...pool.unreachable]) {
+      for (const sentence of phraseSentences(phrase)) sentences.add(sentence);
+    }
+    const key = [readings.text(), ...[...sentences].sort()].join("\n");
+    if (key === lastPrewarmedKey) return;
+    if (prewarmTimer !== undefined) clearTimeout(prewarmTimer);
+    const run = (): void => {
+      prewarmTimer = undefined;
+      lastPrewarmedKey = key;
+      for (const sentence of sentences) {
+        if (fillerCache.has(sentence)) continue;
+        void synth(sentence).catch(() => {});
+      }
+    };
+    if (!hasPrewarmedOnce) {
+      hasPrewarmedOnce = true;
+      run();
+    } else {
+      prewarmTimer = setTimeout(run, PREWARM_DEBOUNCE_MS);
+    }
+  }
+  prewarmFailureLines();
+  const unsubscribeFillerSettings = deps.fillerSettings.subscribe?.(() => prewarmFailureLines());
+  const unsubscribeReadings = deps.readingsSettings.subscribe?.(() => prewarmFailureLines());
+
+  // Filler loop speaks via speechPlayback (speak), playback completion (onPlaybackEnd) triggers
+  // the loop's next iteration — mutual reference, break the cycle with a forward let.
+  let fillerLoop: FillerLoop | undefined;
+  // Listeners registered through the VoicePipeline interface, notified beside the filler loop's
+  // own degradation, only for real synth rejections of backend speech (not filler or TTS_SKIP).
+  const synthFailureListeners = new Set<() => void>();
+  const sentenceStartListeners = new Set<() => void>();
+  const speechPlayback = createSpeechPlayback({
+    renderer: deps.renderer,
+    surfaces: deps.surfaces,
+    onPlaybackEnd: () => fillerLoop?.onUtteranceDone(),
+    onSentenceStart: () => {
+      for (const cb of [...sentenceStartListeners]) cb();
+    },
+    reportAudioOwed: (owed) => {
+      deps.renderer.setAttentionPhase("speaking", owed);
+      deps.turnLog.setAudioOwed(owed);
+      deps.onAudioOwed?.(owed);
+    },
+    onUtteranceStart: (identity) => {
+      reach.clear();
+      deps.onUtteranceStart(identity);
+    },
+    onUtteranceEnd: deps.onUtteranceEnd,
+    pipeline: {
+      sink: createWebAudioSink({ getGain: () => deps.lipsyncSettings.get().gain }),
+      gate: createVoiceGate({ enabled: () => deps.oneVoiceSettings.get().enabled }),
+      maxInflight: () => deps.getEndpoints().tts_max_inflight ?? 1,
+      synth,
+      // A dead TTS server would otherwise be retried once per gap for the whole thinking window.
+      // Response-speech failures share the signal; the next thinking start clears it either way.
+      onSynthFailure: (tracked, error) => {
+        fillerLoop?.onSynthFailure();
+        if (reach.synthFailed(error) && tracked) for (const cb of [...synthFailureListeners]) cb();
+      },
+    },
+  });
+
+  fillerLoop = createFillerLoop({
+    speak: (text) => speechPlayback.speakAside(text),
+    getPools: effectiveFiller,
+    getTiming: () => ({
+      gapMs: deps.getFillerConfig().gap_ms,
+      jitterMs: deps.getFillerConfig().gap_jitter_ms,
+      maxRepeats: deps.getFillerConfig().max_repeats,
+      gapGrowth: deps.getFillerConfig().gap_growth,
+      longWaitMs: deps.getFillerConfig().long_wait_ms,
+    }),
+    // All-or-nothing: one uncached sentence would put the whole phrase back on the dead server.
+    // A phrase that submits nothing (emoji only) is not speakable either.
+    isCached: (phrase) => {
+      const sentences = phraseSentences(phrase);
+      return sentences.length > 0 && sentences.every((sentence) => fillerCache.has(sentence));
+    },
+  });
+
+  const speakTurn = createSpeakTurn({
+    speechPlayback,
+    fillerLoop,
+    getPools: effectiveFiller,
+    playMotion: (motion) => deps.renderer.playMotion(motion),
+    isStrolling: deps.isStrolling,
+    bargeInEnabled: () => deps.vadSettings.get().bargeIn,
+    onBargeIn: deps.onBargeIn,
+    onSpeechActive: deps.onSpeechActive,
+    endStateMotion: (id) => deps.renderer.endStateMotion(id),
+    showFaceBeneath: (signal) => deps.renderer.showFaceBeneath(signal),
+    setAttentionPhase: (phase, held) => deps.renderer.setAttentionPhase(phase, held),
+  });
+
+  // One owner for the listening attention phase: VAD speech or a push-to-talk hold keeps it on.
+  let vadUserSpeech = false;
+  let pttHeld = false;
+  let listeningHeld = false;
+  const applyListeningAttention = (): void => {
+    const held = vadUserSpeech || pttHeld;
+    if (held === listeningHeld) return;
+    listeningHeld = held;
+    deps.renderer.setAttentionPhase("listening", held);
+  };
+
+  async function createSttEngine(): Promise<SttVad> {
+    const { createSttVad } = await import("../../../io/voice/stt-vad");
+    return createSttVad({
+      config: deps.getEndpoints,
+      fetch: await selectFetch(),
+      silenceMs: () => deps.vadSettings.get().silenceMs,
+      getApiKey: deps.getSttApiKey,
+      onVoiceSegment: deps.onVoiceSegment,
+      onState: (state, detail) => deps.voiceInputStatus.set(state, detail),
+      onSpeechActive: speakTurn.onSpeechActive,
+      onUserSpeech: (active) => {
+        vadUserSpeech = active;
+        applyListeningAttention();
+      },
+    });
+  }
+
+  return {
+    speechPlayback,
+    turnOutput: speakTurn.turnOutput,
+    speakFailure: speakTurn.speakFailure,
+    resumeThinking: speakTurn.resumeThinking,
+    filler: { pause: fillerLoop.pause, resume: fillerLoop.resume },
+    bargeIn: speakTurn.bargeIn,
+    setPushToTalkHeld(held) {
+      pttHeld = held;
+      applyListeningAttention();
+    },
+    createSttEngine,
+    onSynthFailure(cb) {
+      synthFailureListeners.add(cb);
+      return () => void synthFailureListeners.delete(cb);
+    },
+    onSentenceStart(cb) {
+      sentenceStartListeners.add(cb);
+      return () => void sentenceStartListeners.delete(cb);
+    },
+    onTtsReach: reach.onReach,
+    reconnectTts: reach.reconnect,
+    voiceAvailable: () => deps.ttsSettings.get().enabled && hasTtsUrl() && reach.isReachable(),
+    voiceStatus: () =>
+      voiceOutputOf({
+        enabled: deps.ttsSettings.get().enabled,
+        hasUrl: hasTtsUrl(),
+        reachable: reach.isReachable(),
+      }),
+    dispose() {
+      vadUserSpeech = false;
+      pttHeld = false;
+      applyListeningAttention();
+      fillerLoop?.stop();
+      speechPlayback.dispose();
+      unsubscribeFillerSettings?.();
+      unsubscribeReadings?.();
+      if (prewarmTimer !== undefined) clearTimeout(prewarmTimer);
+    },
+  };
+}

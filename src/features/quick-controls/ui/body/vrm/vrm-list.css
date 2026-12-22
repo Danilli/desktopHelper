@@ -1,0 +1,28 @@
+/* ── VRM section — row, tick, and state styles shared with the asset lists in asset-list.css ── */
+.yui-vrm:focus-visible {
+  outline: none;
+  box-shadow: inset 0 0 0 2px var(--yui-accent-soft);
+}
+
+.yui-vrm__badge {
+  margin-left: auto;
+}
+
+/* The compound selector outweighs .yui-link's colour — this secondary link reads dim at rest, amber on hover. */
+.yui-link.yui-vrm__hub {
+  display: inline-flex;
+  align-items: center;
+  gap: 0.25rem;
+  color: var(--yui-text-dim);
+}
+
+.yui-link.yui-vrm__hub:hover,
+.yui-link.yui-vrm__hub:focus-visible {
+  color: var(--yui-accent-ink);
+}
+
+.yui-vrm__hub svg {
+  width: 0.75rem;
+  height: 0.75rem;
+  flex: none;
+}

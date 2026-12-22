@@ -1,0 +1,66 @@
+/* Boot-failure notice — shown only when boot fails and the window is otherwise blank.
+   Doctrine: own dark scrim + light text (legible-on-anything), no frosted blur
+   (no surface blurs the desktop behind it), danger color from tokens. */
+
+.yui-boot-error {
+  position: fixed;
+  top: 16px;
+  left: 50%;
+  transform: translateX(-50%);
+  z-index: 100;
+  max-width: min(46ch, calc(100vw - 32px));
+  box-sizing: border-box;
+  padding: 0.7rem 0.95rem;
+  background: var(--yui-scrim-strong);
+  border: 1px solid var(--yui-edge);
+  border-radius: var(--yui-radius);
+  box-shadow: var(--yui-float);
+  color: var(--yui-text);
+  text-shadow: var(--yui-text-shadow);
+  font-family: var(--yui-font);
+  font-size: calc(0.85rem * var(--yui-text-scale, 1));
+  line-height: 1.5;
+}
+
+.yui-boot-error__title {
+  display: block;
+  padding-right: 1.6rem;
+  font-size: calc(0.75rem * var(--yui-text-scale, 1));
+  font-weight: 600;
+  letter-spacing: 0.02em;
+  text-transform: uppercase;
+  color: var(--yui-danger);
+}
+
+.yui-boot-error__guidance {
+  margin: 0.35rem 0 0;
+}
+
+.yui-boot-error__detail {
+  margin: 0.35rem 0 0;
+  font-size: calc(0.75rem * var(--yui-text-scale, 1));
+  color: var(--yui-text-dim);
+  overflow-wrap: anywhere;
+}
+
+.yui-boot-error__dismiss {
+  position: absolute;
+  top: 0.5rem;
+  right: 0.55rem;
+  border: 0;
+  padding: 0.1rem 0.35rem;
+  background: transparent;
+  color: var(--yui-text-dim);
+  cursor: pointer;
+}
+
+.yui-boot-error__dismiss svg {
+  display: block;
+  width: 0.75rem;
+  height: 0.75rem;
+}
+
+.yui-boot-error__dismiss:hover,
+.yui-boot-error__dismiss:focus-visible {
+  color: var(--yui-text);
+}

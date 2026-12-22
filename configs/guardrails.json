@@ -1,0 +1,17 @@
+{
+  "debounce_ms": {
+    "os_event_watcher": 5000,
+    "user_input_source": 0,
+    "screen_watcher": 5000
+  },
+  "rate_limit": {
+    "window_ms": 3600000,
+    "tier2_max": 24,
+    "urgent_max": 120,
+    "addressed_chain_max": 2
+  },
+  "attachments": {
+    "max_count": 6,
+    "max_image_bytes": 5242880
+  }
+}

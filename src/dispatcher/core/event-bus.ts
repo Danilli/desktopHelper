@@ -1,0 +1,186 @@
+/**
+ * Event bus — single collection point for all speech candidate events.
+ *
+ * Queue policy:
+ *  - Data structure: sorted array, key = (priority ASC, ts ASC), same key FIFO (insertion order).
+ *  - Capacity 100. Exceeding drops lowest-priority items first + onDrop callback/log.
+ *  - Bus drop conditions: schema invalid / unknown event_name / ts ±60s out of window.
+ *
+ * Priority (lower = earlier): user.* (0) <
+ *   time_milestone.* · proactive.* · schedule.* · signals.* · relation.* (2) < avatar.* (3).
+ *
+ * This module only collects firing + sorts — final tier decision/routing is dispatcher responsibility.
+ */
+
+/** event_bus envelope. seq_id assigned by bus. */
+export interface BusEnvelope {
+  /** Assigned by bus (monotonic). May be empty at push time. */
+  seq_id?: number;
+  source:
+    | "timer_scheduler"
+    | "os_event_watcher"
+    | "user_input_source"
+    | "screen_watcher"
+    | "urgent_signal_source"
+    | "addressed_source"
+    | "relation_source"
+    | "focus_source";
+  /** event_name. ex: "time_milestone.morning". */
+  event_name: string;
+  /** client epoch ms. */
+  ts: number;
+  payload?: Record<string, unknown>;
+  /** True for user-initiated and Focus-end turns (DND/debounce bypass). */
+  dnd_override?: boolean;
+}
+
+/** bus-drop / capacity-drop classification. */
+type BusDropReason =
+  | "schema_invalid"
+  | "unknown_event_name"
+  | "ts_out_of_window"
+  | "capacity_overflow";
+
+interface EventBusOptions {
+  /** Callback on drop (dev logging/observation). */
+  onDrop?: (env: BusEnvelope, reason: BusDropReason) => void;
+}
+
+export interface EventBus {
+  /** Push event to queue. After validation passes, assign seq_id and return true. false if dropped. */
+  push(env: BusEnvelope): boolean;
+  /** Dispatcher removes next target (tier ASC, ts ASC, FIFO). null if empty. */
+  pop(): BusEnvelope | null;
+  /** Current queue snapshot (unsorted raw array, dev inspection). */
+  snapshot(): BusEnvelope[];
+  /** Calls `listener` after a push is accepted, so the dispatcher can pump on demand instead of polling. */
+  onPush?(listener: (env: BusEnvelope) => void): () => void;
+}
+
+/**
+ * event_name → priority. Lower = pop earlier.
+ * Unknown prefix bus-drops as unknown_event_name, doesn't reach here.
+ */
+const KNOWN_PREFIXES: ReadonlyArray<{ prefix: string; priority: number }> = [
+  { prefix: "user.", priority: 0 },
+  { prefix: "focus.", priority: 1 },
+  { prefix: "time_milestone.", priority: 2 },
+  { prefix: "proactive.", priority: 2 },
+  { prefix: "schedule.", priority: 2 },
+  { prefix: "addressed.", priority: 2 },
+  { prefix: "signals.", priority: 2 },
+  { prefix: "relation.", priority: 2 },
+  { prefix: "avatar.", priority: 3 },
+];
+
+function priorityOf(eventName: string): number | null {
+  for (const { prefix, priority } of KNOWN_PREFIXES) {
+    if (eventName.startsWith(prefix)) return priority;
+  }
+  return null;
+}
+
+const VALID_SOURCES = new Set<BusEnvelope["source"]>([
+  "timer_scheduler",
+  "os_event_watcher",
+  "user_input_source",
+  "screen_watcher",
+  "urgent_signal_source",
+  "addressed_source",
+  "relation_source",
+  "focus_source",
+]);
+
+interface QueueItem {
+  env: BusEnvelope;
+  priority: number;
+  /** Insertion order (ensures same priority+ts FIFO). */
+  seq: number;
+}
+
+/**
+ * Sort comparison: priority ASC → ts ASC → seq ASC (FIFO).
+ * Return < 0 if a pops before b.
+ */
+function compare(a: QueueItem, b: QueueItem): number {
+  if (a.priority !== b.priority) return a.priority - b.priority;
+  if (a.env.ts !== b.env.ts) return a.env.ts - b.env.ts;
+  return a.seq - b.seq;
+}
+
+export function createEventBus(opts: EventBusOptions = {}): EventBus {
+  const capacity = 100;
+  /** ts allowed window (ms): ±60s. */
+  const tsWindowMs = 60_000;
+  const onDrop = opts.onDrop;
+
+  // Simple sorted array — for capacity 100, clearer and fast enough vs binary-heap.
+  // Sort invariant maintained at push/pop.
+  const items: QueueItem[] = [];
+  const pushListeners = new Set<(env: BusEnvelope) => void>();
+  let nextSeqId = 1;
+  let insertCounter = 0;
+
+  function drop(env: BusEnvelope, reason: BusDropReason): false {
+    onDrop?.(env, reason);
+    return false;
+  }
+
+  function validate(env: BusEnvelope): BusDropReason | null {
+    if (
+      env == null ||
+      typeof env !== "object" ||
+      typeof env.event_name !== "string" ||
+      env.event_name.length === 0 ||
+      typeof env.ts !== "number" ||
+      !Number.isFinite(env.ts) ||
+      !VALID_SOURCES.has(env.source)
+    ) {
+      return "schema_invalid";
+    }
+    if (priorityOf(env.event_name) == null) return "unknown_event_name";
+    const now = Date.now();
+    if (Math.abs(env.ts - now) > tsWindowMs) return "ts_out_of_window";
+    return null;
+  }
+
+  return {
+    push(env) {
+      const invalid = validate(env);
+      if (invalid) return drop(env, invalid);
+
+      const priority = priorityOf(env.event_name)!;
+      env.seq_id = nextSeqId++;
+      const item: QueueItem = { env, priority, seq: insertCounter++ };
+
+      // Maintain sort after insertion (small N — insertion-sort level).
+      items.push(item);
+      items.sort(compare);
+
+      // Exceed capacity → drop 1 item with lowest priority (=end of sort).
+      if (items.length > capacity) {
+        const evicted = items.pop()!;
+        drop(evicted.env, "capacity_overflow");
+        if (evicted.env === env) return false;
+      }
+      for (const listener of pushListeners) listener(env);
+      return true;
+    },
+
+    pop() {
+      const item = items.shift();
+      return item ? item.env : null;
+    },
+
+    snapshot() {
+      return items.map((it) => it.env);
+    },
+
+    onPush(listener) {
+      pushListeners.add(listener);
+      return () => {
+        pushListeners.delete(listener);
+      };
+    },
+  };
+}

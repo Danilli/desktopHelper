@@ -1,0 +1,12 @@
+/* len-overlay.html root page: transparent full-work-area overlay host. */
+html,
+body {
+  margin: 0;
+  padding: 0;
+  background: transparent;
+  overflow: hidden;
+}
+#app {
+  position: fixed;
+  inset: 0;
+}

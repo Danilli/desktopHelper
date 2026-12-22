@@ -1,0 +1,575 @@
+{
+  "idle": {
+    "vrma_path": "/motions/calm.vrma",
+    "variants": [
+      "/motions/calm.vrma",
+      "/motions/idle_01.vrma",
+      "/motions/idle_04.vrma",
+      "/motions/idle_12.vrma"
+    ],
+    "closeness_variants": {
+      "closer": [
+        "/motions/idle_14.vrma",
+        "/motions/idle_04.vrma",
+        "/motions/idle_13.vrma",
+        "/motions/idle_07.vrma",
+        "/motions/idle_01.vrma",
+        "/motions/idle_06.vrma",
+        "/motions/calm.vrma",
+        "/motions/idle_02.vrma",
+        "/motions/idle_03.vrma",
+        "/motions/idle_09.vrma",
+        "/motions/idle_10.vrma",
+        "/motions/idle_12.vrma",
+        "/motions/idle_05.vrma",
+        "/motions/hi_01.vrma",
+        "/motions/hi_02.vrma",
+        "/motions/stretch.vrma"
+      ],
+      "distant": [
+        "/motions/idle_14.vrma",
+        "/motions/calm.vrma",
+        "/motions/stretch.vrma",
+        "/motions/idle_01.vrma",
+        "/motions/idle_10.vrma"
+      ]
+    },
+    "variant_policy": "random",
+    "pingpong": true,
+    "loop_cycles": [1, 3],
+    "grounded": true,
+    "kind": "ambient",
+    "loop": true,
+    "priority": 0,
+    "interrupt_policy": "replace"
+  },
+  "idle_lively": {
+    "vrma_path": "/motions/idle_02.vrma",
+    "variants": [
+      "/motions/idle_02.vrma",
+      "/motions/idle_03.vrma",
+      "/motions/idle_05.vrma",
+      "/motions/idle_06.vrma",
+      "/motions/idle_07.vrma",
+      "/motions/idle_08.vrma",
+      "/motions/idle_09.vrma",
+      "/motions/idle_10.vrma",
+      "/motions/idle_11.vrma",
+      "/motions/idle_13.vrma"
+    ],
+    "variant_policy": "random",
+    "grounded": true,
+    "kind": "oneshot",
+    "loop": false,
+    "priority": 70,
+    "interrupt_policy": "replace",
+    "broker_publish": true
+  },
+  "drag": {
+    "vrma_path": "/motions/drag.vrma",
+    "kind": "reactive",
+    "loop": true,
+    "priority": 80,
+    "interrupt_policy": "replace"
+  },
+  "head_pat": {
+    "vrma_path": "/motions/idle_10.vrma",
+    "pingpong": true,
+    "grounded": true,
+    "kind": "reactive",
+    "loop": true,
+    "priority": 80,
+    "interrupt_policy": "replace",
+    "broker_publish": false
+  },
+  "head_pat_closer": {
+    "vrma_path": "/motions/idle_14.vrma",
+    "pingpong": true,
+    "grounded": true,
+    "kind": "reactive",
+    "loop": true,
+    "priority": 80,
+    "interrupt_policy": "replace",
+    "broker_publish": false
+  },
+  "head_pat_distant": {
+    "vrma_path": "/motions/suneru.vrma",
+    "pingpong": true,
+    "grounded": true,
+    "kind": "reactive",
+    "loop": true,
+    "priority": 80,
+    "interrupt_policy": "replace",
+    "broker_publish": false
+  },
+  "falling": {
+    "vrma_path": "/motions/falling.vrma",
+    "kind": "reactive",
+    "loop": true,
+    "priority": 78,
+    "interrupt_policy": "replace",
+    "broker_publish": false
+  },
+  "landing": {
+    "vrma_path": "/motions/landing.vrma",
+    "kind": "oneshot",
+    "loop": false,
+    "priority": 78,
+    "interrupt_policy": "replace",
+    "broker_publish": false
+  },
+  "climb_up": {
+    "vrma_path": "/motions/climb_up.vrma",
+    "root_lock_y": true,
+    "kind": "reactive",
+    "loop": true,
+    "priority": 78,
+    "interrupt_policy": "replace",
+    "broker_publish": false
+  },
+  "climb_up_done": {
+    "vrma_path": "/motions/climb_up_done.vrma",
+    "root_lock_y": true,
+    "kind": "oneshot",
+    "loop": false,
+    "priority": 78,
+    "interrupt_policy": "replace",
+    "broker_publish": false
+  },
+  "climb_down": {
+    "vrma_path": "/motions/climb_down.vrma",
+    "root_lock_y": true,
+    "kind": "reactive",
+    "loop": true,
+    "priority": 78,
+    "interrupt_policy": "replace",
+    "broker_publish": false
+  },
+  "climb_down_landing": {
+    "vrma_path": "/motions/climb_down_landing.vrma",
+    "root_lock_y": true,
+    "kind": "oneshot",
+    "loop": false,
+    "priority": 78,
+    "interrupt_policy": "replace",
+    "broker_publish": false
+  },
+  "happy": {
+    "vrma_path": "/motions/happy.vrma",
+    "grounded": true,
+    "kind": "oneshot",
+    "loop": false,
+    "priority": 70,
+    "interrupt_policy": "replace"
+  },
+  "laugh": {
+    "vrma_path": "/motions/laugh.vrma",
+    "grounded": true,
+    "kind": "oneshot",
+    "loop": false,
+    "priority": 70,
+    "interrupt_policy": "replace"
+  },
+  "embarrassed": {
+    "vrma_path": "/motions/embarrassed.vrma",
+    "grounded": true,
+    "kind": "oneshot",
+    "loop": false,
+    "priority": 70,
+    "interrupt_policy": "replace"
+  },
+  "guide": {
+    "vrma_path": "/motions/guide_normal.vrma",
+    "grounded": true,
+    "kind": "oneshot",
+    "loop": false,
+    "priority": 70,
+    "interrupt_policy": "replace",
+    "broker_publish": false
+  },
+  "body_tap": {
+    "vrma_path": "/motions/embarrassed.vrma",
+    "grounded": true,
+    "kind": "oneshot",
+    "loop": false,
+    "priority": 70,
+    "interrupt_policy": "replace",
+    "broker_publish": false
+  },
+  "body_tap_closer": {
+    "vrma_path": "/motions/shy_02.vrma",
+    "grounded": true,
+    "kind": "oneshot",
+    "loop": false,
+    "priority": 70,
+    "interrupt_policy": "replace",
+    "broker_publish": false
+  },
+  "body_tap_distant": {
+    "vrma_path": "/motions/suneru.vrma",
+    "grounded": true,
+    "kind": "oneshot",
+    "loop": false,
+    "priority": 70,
+    "interrupt_policy": "replace",
+    "broker_publish": false
+  },
+  "sheepish": {
+    "vrma_path": "/motions/sheepish.vrma",
+    "grounded": true,
+    "kind": "oneshot",
+    "loop": false,
+    "priority": 70,
+    "interrupt_policy": "replace"
+  },
+  "calm": {
+    "vrma_path": "/motions/calm.vrma",
+    "grounded": true,
+    "kind": "oneshot",
+    "loop": false,
+    "priority": 70,
+    "interrupt_policy": "replace"
+  },
+  "peek": {
+    "vrma_path": "/motions/peek.vrma",
+    "fade_ms": 700,
+    "crossfade_loop": true,
+    "kind": "state",
+    "loop": true,
+    "priority": 55,
+    "interrupt_policy": "replace",
+    "broker_publish": false
+  },
+  "thinking": {
+    "vrma_path": "/motions/idle_04.vrma",
+    "fallback": "thinking_free",
+    "fade_ms": 200,
+    "pingpong": true,
+    "grounded": true,
+    "kind": "state",
+    "loop": true,
+    "priority": 50,
+    "interrupt_policy": "ignore",
+    "broker_publish": false
+  },
+  "thinking_free": {
+    "vrma_path": "/motions/idle_04.vrma",
+    "fade_ms": 200,
+    "pingpong": true,
+    "grounded": true,
+    "kind": "state",
+    "loop": true,
+    "priority": 50,
+    "interrupt_policy": "ignore",
+    "broker_publish": false
+  },
+  "walk": {
+    "vrma_path": "/motions/walk.vrma",
+    "grounded": true,
+    "kind": "reactive",
+    "loop": true,
+    "priority": 45,
+    "interrupt_policy": "replace",
+    "broker_publish": false
+  },
+  "jump": {
+    "vrma_path": "/motions/jump.vrma",
+    "kind": "oneshot",
+    "loop": false,
+    "priority": 45,
+    "interrupt_policy": "replace",
+    "broker_publish": false
+  },
+  "sulk": {
+    "vrma_path": "/motions/suneru.vrma",
+    "grounded": true,
+    "kind": "oneshot",
+    "loop": false,
+    "priority": 70,
+    "interrupt_policy": "replace"
+  },
+  "hi_01": {
+    "vrma_path": "/motions/hi_01.vrma",
+    "grounded": true,
+    "kind": "oneshot",
+    "loop": false,
+    "priority": 70,
+    "interrupt_policy": "replace",
+    "broker_publish": false
+  },
+  "hi_02": {
+    "vrma_path": "/motions/hi_02.vrma",
+    "grounded": true,
+    "kind": "oneshot",
+    "loop": false,
+    "priority": 70,
+    "interrupt_policy": "replace",
+    "broker_publish": false
+  },
+  "idle_10": {
+    "vrma_path": "/motions/idle_10.vrma",
+    "grounded": true,
+    "kind": "oneshot",
+    "loop": false,
+    "priority": 70,
+    "interrupt_policy": "replace",
+    "broker_publish": false
+  },
+  "bow": {
+    "vrma_path": "/motions/bow.vrma",
+    "grounded": true,
+    "kind": "oneshot",
+    "loop": false,
+    "priority": 70,
+    "interrupt_policy": "replace",
+    "broker_publish": false
+  },
+  "excited": {
+    "vrma_path": "/motions/excited.vrma",
+    "grounded": true,
+    "kind": "oneshot",
+    "loop": false,
+    "priority": 70,
+    "interrupt_policy": "replace",
+    "broker_publish": false
+  },
+  "banzai": {
+    "vrma_path": "/motions/banzai.vrma",
+    "grounded": true,
+    "kind": "oneshot",
+    "loop": false,
+    "priority": 70,
+    "interrupt_policy": "replace",
+    "broker_publish": false
+  },
+  "peace": {
+    "vrma_path": "/motions/peace_01.vrma",
+    "variants": [
+      "/motions/peace_01.vrma",
+      "/motions/peace_02.vrma"
+    ],
+    "variant_policy": "random",
+    "grounded": true,
+    "kind": "oneshot",
+    "loop": false,
+    "priority": 70,
+    "interrupt_policy": "replace",
+    "broker_publish": false
+  },
+  "flustered": {
+    "vrma_path": "/motions/flustered.vrma",
+    "grounded": true,
+    "kind": "oneshot",
+    "loop": false,
+    "priority": 70,
+    "interrupt_policy": "replace",
+    "broker_publish": false
+  },
+  "startled": {
+    "vrma_path": "/motions/startled.vrma",
+    "grounded": true,
+    "kind": "oneshot",
+    "loop": false,
+    "priority": 70,
+    "interrupt_policy": "replace",
+    "broker_publish": false
+  },
+  "stretch": {
+    "vrma_path": "/motions/stretch.vrma",
+    "grounded": true,
+    "kind": "oneshot",
+    "loop": false,
+    "priority": 70,
+    "interrupt_policy": "replace",
+    "broker_publish": false
+  },
+  "gaow": {
+    "vrma_path": "/motions/gaow.vrma",
+    "grounded": true,
+    "kind": "oneshot",
+    "loop": false,
+    "priority": 70,
+    "interrupt_policy": "replace",
+    "broker_publish": false
+  },
+  "peek_in": {
+    "vrma_path": "/motions/peek_in.vrma",
+    "grounded": true,
+    "kind": "oneshot",
+    "loop": false,
+    "priority": 70,
+    "interrupt_policy": "replace",
+    "broker_publish": false
+  },
+  "orz": {
+    "vrma_path": "/motions/orz.vrma",
+    "grounded": true,
+    "kind": "oneshot",
+    "loop": false,
+    "priority": 70,
+    "interrupt_policy": "replace",
+    "broker_publish": false
+  },
+  "shy": {
+    "vrma_path": "/motions/shy_01.vrma",
+    "variants": [
+      "/motions/shy_01.vrma",
+      "/motions/shy_02.vrma"
+    ],
+    "variant_policy": "random",
+    "grounded": true,
+    "kind": "oneshot",
+    "loop": false,
+    "priority": 70,
+    "interrupt_policy": "replace",
+    "broker_publish": false
+  },
+  "sleep": {
+    "vrma_path": "/motions/sleep.vrma",
+    "grounded": true,
+    "kind": "oneshot",
+    "loop": false,
+    "priority": 70,
+    "interrupt_policy": "replace",
+    "broker_publish": false
+  },
+  "window_sit": {
+    "vrma_path": "/motions/sit_01.vrma",
+    "variants": [
+      "/motions/sit_01.vrma",
+      "/motions/sit_02.vrma",
+      "/motions/sit_03.vrma",
+      "/motions/sit_04.vrma",
+      "/motions/sit_05.vrma",
+      "/motions/suwari1.vrma",
+      "/motions/suwari3.vrma"
+    ],
+    "variant_policy": "random",
+    "cycle_dwell_ms": 0,
+    "fade_ms": 700,
+    "pingpong": true,
+    "loop_cycles": [1, 3],
+    "kind": "state",
+    "loop": true,
+    "priority": 55,
+    "interrupt_policy": "replace",
+    "broker_publish": false
+  },
+  "dance": {
+    "vrma_path": "/motions/dance_01.vrma",
+    "variants": [
+      "/motions/dance_01.vrma",
+      "/motions/dance_02.vrma",
+      "/motions/dance_03.vrma",
+      "/motions/dance_04.vrma",
+      "/motions/dance_05.vrma",
+      "/motions/dance_06.vrma",
+      "/motions/dance_07.vrma",
+      "/motions/dance_08.vrma",
+      "/motions/dance_09.vrma",
+      "/motions/dance_10.vrma",
+      "/motions/dance_11.vrma",
+      "/motions/dance_12.vrma",
+      "/motions/dance_13.vrma"
+    ],
+    "variant_policy": "random",
+    "grounded": true,
+    "kind": "oneshot",
+    "loop": false,
+    "priority": 70,
+    "interrupt_policy": "replace"
+  },
+  "tool_pull": {
+    "vrma_path": "/motions/tool_pull.vrma",
+    "grounded": true,
+    "kind": "oneshot",
+    "loop": false,
+    "priority": 60,
+    "interrupt_policy": "ignore",
+    "broker_publish": false
+  },
+  "tool_tap": {
+    "vrma_path": "/motions/tool_tap.vrma",
+    "fade_ms": 80,
+    "grounded": true,
+    "kind": "reactive",
+    "loop": true,
+    "priority": 60,
+    "interrupt_policy": "ignore",
+    "broker_publish": false
+  },
+  "tool_push": {
+    "vrma_path": "/motions/tool_push.vrma",
+    "fade_ms": 80,
+    "grounded": true,
+    "kind": "oneshot",
+    "loop": false,
+    "priority": 60,
+    "interrupt_policy": "ignore",
+    "broker_publish": false
+  },
+  "tool_puzzled": {
+    "vrma_path": "/motions/tool_puzzled.vrma",
+    "fade_ms": 200,
+    "grounded": true,
+    "kind": "reactive",
+    "loop": true,
+    "priority": 60,
+    "interrupt_policy": "ignore",
+    "broker_publish": false
+  },
+  "tool_solved": {
+    "vrma_path": "/motions/tool_solved.vrma",
+    "fade_ms": 80,
+    "grounded": true,
+    "kind": "oneshot",
+    "loop": false,
+    "priority": 60,
+    "interrupt_policy": "ignore",
+    "broker_publish": false
+  },
+  "entrance_peek": {
+    "vrma_path": "/motions/entrance_peek.vrma",
+    "grounded": false,
+    "root_lock_y": false,
+    "root_keep_xz": false,
+    "kind": "oneshot",
+    "loop": false,
+    "priority": 78,
+    "interrupt_policy": "replace",
+    "fade_ms": 0,
+    "broker_publish": false
+  },
+  "entrance_pop": {
+    "vrma_path": "/motions/entrance_pop.vrma",
+    "grounded": false,
+    "root_lock_y": false,
+    "root_keep_xz": false,
+    "kind": "oneshot",
+    "loop": false,
+    "priority": 78,
+    "interrupt_policy": "replace",
+    "fade_ms": 0,
+    "broker_publish": false
+  },
+  "quit_take": {
+    "vrma_path": "/motions/quit_take.vrma",
+    "grounded": true,
+    "root_keep_xz": true,
+    "kind": "oneshot",
+    "loop": false,
+    "priority": 70,
+    "interrupt_policy": "replace",
+    "broker_publish": false
+  },
+  "quit_return": {
+    "vrma_path": "/motions/quit_return.vrma",
+    "grounded": true,
+    "root_keep_xz": true,
+    "kind": "oneshot",
+    "loop": false,
+    "priority": 70,
+    "interrupt_policy": "replace",
+    "broker_publish": false
+  }
+}

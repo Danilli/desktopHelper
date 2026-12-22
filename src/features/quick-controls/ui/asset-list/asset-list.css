@@ -1,0 +1,424 @@
+/* ── Monitor·VRM·speaker lists — shared radio row, tick, and state styles; VRM·speaker scroll cap
+   and footer ── */
+.yui-monitors,
+.yui-vrms,
+.yui-spks {
+  display: grid;
+}
+
+.yui-vrms > * + *,
+.yui-spks > * + * {
+  border-top: 1px solid var(--yui-edge);
+}
+
+.yui-mon,
+.yui-vrm,
+.yui-spk {
+  display: flex;
+  align-items: center;
+  gap: 0.75rem;
+  box-sizing: border-box;
+  width: 100%;
+  min-height: 3rem;
+  padding: 0.625rem 0.875rem;
+  border: 0;
+  background: transparent;
+  color: var(--yui-text);
+  font: inherit;
+  text-align: left;
+  cursor: pointer;
+}
+
+/* Monitor rows sit inside the source stack, which already carries the row inset. */
+.yui-mon {
+  min-height: 2.25rem;
+  padding: 0.375rem 0;
+}
+
+.yui-mon__tick,
+.yui-vrm__tick,
+.yui-spk__tick {
+  width: 1.1rem;
+  height: 1.1rem;
+  border-radius: 50%;
+  border: 1.5px solid var(--yui-text-mute);
+  flex: 0 0 auto;
+  display: grid;
+  place-items: center;
+  transition:
+    border-color var(--yui-dur-fast) var(--yui-ease),
+    background var(--yui-dur-fast) var(--yui-ease);
+}
+
+.yui-mon__tick::after,
+.yui-vrm__tick::after,
+.yui-spk__tick::after {
+  content: "";
+  width: 0.46rem;
+  height: 0.46rem;
+  border-radius: 50%;
+  background: var(--yui-panel-bg);
+  opacity: 0;
+  transform: scale(0.85);
+  transition:
+    opacity var(--yui-dur-fast) var(--yui-ease),
+    transform var(--yui-dur-fast) var(--yui-ease);
+}
+
+.yui-mon[aria-checked="true"] .yui-mon__tick,
+.yui-vrm[aria-checked="true"] .yui-vrm__tick,
+.yui-spk[aria-checked="true"] .yui-spk__tick {
+  border-color: var(--yui-text);
+  background: var(--yui-text);
+}
+
+.yui-mon[aria-checked="true"] .yui-mon__tick::after,
+.yui-vrm[aria-checked="true"] .yui-vrm__tick::after,
+.yui-spk[aria-checked="true"] .yui-spk__tick::after {
+  opacity: 1;
+  transform: scale(1);
+}
+
+/* Body fills row, pushing following clusters (badges/hints) to far right. */
+.yui-mon__body,
+.yui-vrm__body,
+.yui-spk__body {
+  flex: 1;
+  min-width: 0;
+  display: flex;
+  align-items: baseline;
+  gap: 0.5rem;
+}
+
+.yui-mon__name,
+.yui-vrm__name,
+.yui-spk__name {
+  font-size: var(--yui-fs-body);
+  font-weight: 500;
+}
+
+.yui-mon__badge,
+.yui-vrm__badge,
+.yui-spk__badge {
+  font-size: var(--yui-fs-caption);
+  color: var(--yui-text-dim);
+  padding: 0.1rem 0.4rem;
+  border-radius: var(--yui-radius-pill);
+  border: 1px solid var(--yui-edge);
+  white-space: nowrap;
+}
+
+/* List stops at ~4 rows; anything beyond scrolls internally — doesn't expand panel.
+   A partial 5th row shows through to signal overflow. */
+.yui-vrm-scroll,
+.yui-spk-scroll {
+  position: relative;
+  max-height: var(--yui-vrm-cap, 13.5rem);
+  overflow-y: auto;
+  overscroll-behavior: contain;
+  scrollbar-width: thin;
+  scrollbar-color: var(--yui-edge-strong) transparent;
+}
+
+.yui-vrm-scroll::-webkit-scrollbar,
+.yui-spk-scroll::-webkit-scrollbar {
+  width: 6px;
+}
+
+.yui-vrm-scroll::-webkit-scrollbar-thumb,
+.yui-spk-scroll::-webkit-scrollbar-thumb {
+  background: var(--yui-edge-strong);
+  border-radius: var(--yui-radius-pill);
+}
+
+.yui-vrm-scroll::-webkit-scrollbar-track,
+.yui-spk-scroll::-webkit-scrollbar-track {
+  background: transparent;
+}
+
+/* An empty list draws no hairline above the add row. */
+.yui-vrm-scroll:has(> .yui-vrms:empty) + *,
+.yui-spk-scroll:has(> .yui-spks:empty) + * {
+  border-top: 0;
+}
+
+/* "Add from file…" — the group's closing add row (outside the scroll area, always visible):
+   a plus and a label, the panel's text-button look. */
+.yui-vrm--add,
+.yui-spk--add {
+  gap: 0.375rem;
+  min-height: 2.5rem;
+  color: var(--yui-text-mute);
+  cursor: not-allowed;
+}
+
+.yui-vrm--add .yui-vrm__tick,
+.yui-spk--add .yui-spk__tick {
+  width: 0.875rem;
+  height: 0.875rem;
+  border: 0;
+}
+
+.yui-vrm--add .yui-vrm__tick::after,
+.yui-spk--add .yui-spk__tick::after {
+  content: "+";
+  width: auto;
+  height: auto;
+  background: transparent;
+  opacity: 1;
+  transform: none;
+  color: currentColor;
+  font-size: var(--yui-fs-head);
+  line-height: 1;
+}
+
+.yui-vrm--add .yui-vrm__name,
+.yui-spk--add .yui-spk__name {
+  font-size: var(--yui-fs-sub);
+  font-weight: 500;
+}
+
+/* ── Loading: clicked row shows "swapping…", other rows dimmed/inactive ── */
+.yui-vrm[aria-busy="true"] .yui-vrm__name,
+.yui-spk[aria-busy="true"] .yui-spk__name {
+  color: var(--yui-text-dim);
+}
+
+.yui-vrm__hint {
+  margin-left: auto;
+}
+
+.yui-spk__hint {
+  flex: 0 0 auto;
+}
+
+.yui-vrm__hint,
+.yui-spk__hint {
+  font-size: var(--yui-fs-caption);
+  color: var(--yui-text-mute);
+  white-space: nowrap;
+}
+
+.yui-vrm[aria-busy="true"] .yui-vrm__tick,
+.yui-spk[aria-busy="true"] .yui-spk__tick {
+  border-color: var(--yui-accent-soft);
+  background: transparent;
+}
+
+.yui-vrm[aria-busy="true"] .yui-vrm__tick::after,
+.yui-spk[aria-busy="true"] .yui-spk__tick::after {
+  width: 0.62rem;
+  height: 0.62rem;
+  background: transparent;
+  border: 1.5px solid var(--yui-accent);
+  border-top-color: transparent;
+  opacity: 1;
+  transform: scale(1);
+}
+
+/* Speaker-side spin is gated in no-preference block below. */
+.yui-vrm[aria-busy="true"] .yui-vrm__tick::after {
+  animation: yui-vrm-spin var(--yui-dur-spin) linear infinite;
+}
+
+@keyframes yui-vrm-spin {
+  to {
+    transform: rotate(360deg);
+  }
+}
+
+/* Other rows non-interactive during swap */
+.yui-vrms.is-swapping .yui-vrm:not([aria-busy="true"]),
+.yui-spks.is-swapping .yui-spk:not([aria-busy="true"]) {
+  opacity: 0.4;
+  pointer-events: none;
+}
+
+/* ── Error: selection reverted + warm-red inline guidance ── */
+.yui-vrm.is-error .yui-vrm__name,
+.yui-spk.is-error .yui-spk__name {
+  color: var(--yui-danger);
+}
+
+.yui-vrm.is-error .yui-vrm__tick,
+.yui-spk.is-error .yui-spk__tick {
+  border-color: var(--yui-danger);
+  background: transparent;
+}
+
+.yui-vrm.is-error .yui-vrm__tick::after,
+.yui-spk.is-error .yui-spk__tick::after {
+  opacity: 0;
+}
+
+.yui-mon__error,
+.yui-vrm__error,
+.yui-spk__error {
+  margin: 0 0.875rem 0.625rem 2.725rem;
+  font-size: var(--yui-fs-sub);
+  line-height: 1.4;
+  color: var(--yui-danger);
+}
+
+/* Monitor rows sit inside the source stack, which already carries the row inset. */
+.yui-mon__error {
+  margin: 0.375rem 0 0;
+}
+
+/* ── Active "Add from file…" row — interactive, lit amber on hover like every text button ── */
+.yui-vrm--add.is-ready,
+.yui-spk--add.is-ready {
+  color: var(--yui-text-dim);
+  cursor: pointer;
+  transition: color var(--yui-dur-fast) var(--yui-ease);
+}
+
+.yui-vrm--add.is-ready:hover,
+.yui-spk--add.is-ready:hover {
+  color: var(--yui-accent-ink);
+}
+
+.yui-vrm--add.is-ready:active,
+.yui-spk--add.is-ready:active {
+  transform: translateY(1px);
+}
+
+.yui-vrm.is-remove-armed,
+.yui-spk.is-remove-armed {
+  background: var(--yui-danger-faint);
+}
+
+.yui-vrm__remove-confirm,
+.yui-spk__remove-confirm {
+  display: none;
+}
+
+.yui-vrm.is-remove-armed .yui-vrm__remove.is-armed,
+.yui-spk.is-remove-armed .yui-spk__remove.is-armed {
+  display: inline-flex;
+  width: auto;
+  padding: 0 0.5rem;
+  border: 1px solid var(--yui-danger-soft);
+  border-radius: var(--yui-radius-pill);
+  background: var(--yui-danger-faint);
+  color: var(--yui-danger);
+  font-size: var(--yui-fs-caption);
+  font-weight: 600;
+  white-space: nowrap;
+  opacity: 1;
+}
+
+.yui-vrm__remove.is-armed .yui-vrm__remove-confirm,
+.yui-spk__remove.is-armed .yui-spk__remove-confirm {
+  display: inline;
+}
+
+/* ── Import placeholder row — transient, end of list ── */
+.yui-vrm__loading,
+.yui-spk__loading {
+  display: flex;
+  box-sizing: border-box;
+  align-items: center;
+  gap: 0.75rem;
+  min-height: 3rem;
+  padding: 0.625rem 0.875rem;
+  color: var(--yui-text-dim);
+}
+
+.yui-vrm__spin,
+.yui-spk__spin {
+  width: 1.1rem;
+  height: 1.1rem;
+  flex: 0 0 auto;
+  border-radius: 50%;
+  border: 1.5px solid var(--yui-accent-soft);
+  border-top-color: transparent;
+}
+
+.yui-vrm__spin {
+  animation: yui-vrm-spin var(--yui-dur-spin) linear infinite;
+}
+
+.yui-spk__spin {
+  animation: yui-vrm-spin var(--yui-dur-spin) linear infinite;
+}
+
+.yui-vrm__loading-name,
+.yui-spk__loading-name {
+  font-size: var(--yui-fs-body);
+  font-weight: 500;
+}
+
+/* ── Load/import error — inline, below add row. muted danger. ── */
+.yui-vrm__import-error,
+.yui-spk__import-error {
+  display: flex;
+  align-items: flex-start;
+  gap: 0.4rem;
+  margin: 0 0.875rem 0.625rem;
+  padding: 0.4rem 0.55rem;
+  border-radius: var(--yui-radius-control);
+  background: var(--yui-danger-faint);
+  font-size: var(--yui-fs-sub);
+  line-height: 1.4;
+  color: var(--yui-danger);
+}
+
+.yui-vrm__import-error[hidden],
+.yui-spk__import-error[hidden] {
+  display: none;
+}
+
+.yui-vrm__import-error svg,
+.yui-spk__import-error svg {
+  width: 0.85rem;
+  height: 0.85rem;
+  flex: 0 0 auto;
+  margin-top: 0.08rem;
+}
+
+/* ── Inline name editing — reuse .yui-input-wrap / .yui-ep-input ── */
+.yui-vrm--renaming,
+.yui-spk--renaming {
+  cursor: default;
+}
+
+/* Input wrapper inside the edit row grows within the row. */
+.yui-vrm--renaming .yui-input-wrap,
+.yui-spk--renaming .yui-input-wrap {
+  flex: 1;
+  min-width: 0;
+}
+
+/* Naming row: the typed name already exists, so committing replaces that asset. */
+.yui-spk__overwrite-warn {
+  color: var(--yui-danger);
+  font-weight: 600;
+}
+
+.yui-vrm__remove.is-armed svg,
+.yui-spk__remove.is-armed svg {
+  display: none;
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .yui-vrm__spin,
+  .yui-spk__spin {
+    animation: none;
+    border-top-color: var(--yui-accent-soft);
+  }
+  .yui-vrm[aria-busy="true"] .yui-vrm__tick::after {
+    animation: none;
+    border-top-color: var(--yui-accent);
+  }
+  .yui-mon__tick::after,
+  .yui-vrm__tick::after,
+  .yui-spk__tick::after {
+    transform: none;
+    transition: opacity var(--yui-dur-fast) var(--yui-ease);
+  }
+  .yui-vrm--add.is-ready:active,
+  .yui-spk--add.is-ready:active {
+    transform: none;
+  }
+}

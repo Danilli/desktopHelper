@@ -1,0 +1,209 @@
+/* Message window — the same bubble and input as the pet window, re-laid as a
+   top-left anchored column under a name-plate handle. The window itself is the
+   340px column, so the overlay's absolute positioning gives way to flow. */
+
+/* Both classes, because surfaces.css is injected after this file and its `.yui-ui`
+   base rule would otherwise win the tie and keep the column absolutely positioned. */
+.yui-ui.yui-ui--message {
+  box-sizing: border-box;
+  position: static;
+  inset: auto;
+  display: flex;
+  flex-direction: column;
+  align-items: flex-start;
+  gap: 8px;
+  width: 340px;
+  /* 12 lines at the speech size and line-height 1.75 + 62px padding */
+  --yui-bubble-max-h: calc(12 * 1.75 * var(--yui-fs-speech) + 62px);
+  padding: 8px;
+  pointer-events: auto;
+}
+
+/* ── Plate row — the handle and the delegation chip, side by side, with the
+   list wrapping onto its own full-width line beneath them ── */
+.yui-plate-row {
+  position: relative;
+  z-index: 1;
+  display: flex;
+  align-items: flex-start;
+  gap: 6px;
+  flex-wrap: wrap;
+  padding-left: 14px;
+}
+
+/* Beside the character the chip sits in the chip column; here display: contents unwraps it
+   so the chip button and the list become direct flex items of the row. */
+.yui-ui--message .yui-deleg {
+  display: contents;
+}
+
+/* display: contents would otherwise beat the UA [hidden] rule and keep a hidden chip's
+   children in the row. */
+.yui-ui--message .yui-deleg[hidden] {
+  display: none;
+}
+
+/* display: contents leaves .yui-deleg with no box to fade, so the chip button carries
+   the fade in this scope; transitionend still bubbles from it to .yui-deleg for afterFadeOut. */
+.yui-ui--message .yui-deleg__chip {
+  min-height: 26px;
+  box-sizing: border-box;
+  opacity: 0;
+  transform: translateY(-6px);
+  transition:
+    opacity var(--yui-dur) var(--yui-ease),
+    transform var(--yui-dur) var(--yui-ease);
+}
+.yui-ui--message .yui-deleg.is-visible .yui-deleg__chip {
+  opacity: 1;
+  transform: none;
+}
+
+/* The list takes its own full-width line under the plate and chip. */
+.yui-ui--message .yui-deleg__list {
+  position: static;
+  flex: 1 0 100%;
+  width: auto;
+  min-width: 0;
+  max-width: none;
+  box-sizing: border-box;
+}
+
+/* ── Bubble and input in flow ──
+   Both surfaces keep their own material; only the positioning is replaced. */
+/* Relative, not static, so the edge tools still have the wrapper as their containing block. */
+.yui-ui--message .yui-bubble {
+  position: relative;
+  inset: auto;
+  box-sizing: border-box;
+  transform: none;
+  width: 100%;
+}
+.yui-ui--message .yui-bubble.is-visible {
+  transform: none;
+}
+/* The bubble tucks 23px (15px over the box plus the column's 8px gap) under the plate's row, unless the delegation list or the backlog is open. */
+.yui-plate-row:not(:has(.yui-deleg__list.is-open))
++ .yui-bubble:not(:has(.yui-bubble__backlog:not([hidden]))) {
+  margin-top: -23px;
+}
+/* The plate floats with the box it rides. */
+.yui-ui--message .yui-plate-row:has(+ .yui-bubble.is-visible) > .yui-plate {
+  animation: yui-bob 6s ease-in-out infinite;
+}
+/* The backlog toggle hangs 15px under the box; the column's 8px gap takes the rest. */
+.yui-ui--message .yui-bubble:has(.yui-bubble__backlog-toggle:not([hidden])) {
+  margin-bottom: 7px;
+}
+/* The lift above the input is a pet-window trick; in flow the column already separates them. */
+.yui-ui--message .yui-bubble.is-above-input .yui-bubble__box {
+  min-height: min(132px, var(--yui-bubble-max-h, 34vh));
+}
+.yui-ui--message .yui-bubble.is-above-input .yui-bubble__scroll {
+  max-height: calc(
+    var(--yui-bubble-max-h, 34vh) -
+    var(--yui-bubble-pad-top) -
+    var(--yui-bubble-pad-bottom)
+  );
+}
+
+.yui-ui--message .yui-input {
+  position: static;
+  transform: none;
+  width: 100%;
+}
+.yui-ui--message .yui-input.is-open {
+  transform: none;
+}
+/* display: flex beats the UA's [hidden] rule, and in flow a closed input would
+   hold the column open at the height of a composer nobody summoned. */
+.yui-ui--message .yui-input[hidden] {
+  display: none;
+}
+
+/* 12 speech lines (0.95rem at line-height 1.4, scaled) + vertical padding — grows to here, then scrolls. */
+.yui-ui--message .yui-input__field {
+  max-height: calc(12 * 1.33rem * var(--yui-text-scale, 1) + 1.1rem);
+}
+
+/* Waiting tells — the input embers while thinking, the bubble border while responding.
+   The plate's row precedes both in the column, so the sibling combinator carries the state. */
+.yui-plate-row:has(.yui-plate[data-state="thinking"]) ~ .yui-input {
+  animation: yui-input-ember 2.4s ease-in-out infinite;
+}
+
+@keyframes yui-input-ember {
+  0%,
+  100% {
+    border-color: var(--yui-cloud-line);
+    box-shadow:
+      var(--yui-float),
+      0 0 0 1px transparent;
+  }
+  50% {
+    border-color: var(--yui-accent);
+    box-shadow:
+      var(--yui-float),
+      0 0 0 1px var(--yui-accent-soft);
+  }
+}
+
+.yui-plate-row:has(.yui-plate[data-state="responding"]) ~ .yui-bubble .yui-cloud-glow {
+  opacity: 1;
+}
+
+.yui-plate-row:has(.yui-plate[data-state="responding"]) ~ .yui-bubble .yui-cloud__line {
+  animation: yui-bubble-ember 2.4s ease-in-out infinite;
+}
+
+@keyframes yui-bubble-ember {
+  0%,
+  100% {
+    opacity: 0;
+  }
+  50% {
+    opacity: 1;
+  }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .yui-ui--message .yui-bubble,
+  .yui-ui--message .yui-input {
+    transform: none !important;
+  }
+  .yui-ui--message .yui-deleg__chip {
+    transition-duration: var(--yui-dur-fast) !important;
+    transition-property: opacity !important;
+    transform: none !important;
+  }
+  .yui-plate-row:has(.yui-plate[data-state="thinking"]) ~ .yui-input {
+    animation: none;
+    border-color: var(--yui-accent);
+  }
+  .yui-plate-row:has(.yui-plate[data-state="responding"]) ~ .yui-bubble .yui-cloud__line {
+    animation: none;
+  }
+  .yui-ui--message .yui-plate-row:has(+ .yui-bubble.is-visible) > .yui-plate {
+    animation: none;
+  }
+}
+
+/* The Command reply slot joins this column above the input and scrolls at its cap; only the pet window keeps the input fixed. */
+.yui-ui--message .yui-cmd-slot {
+  position: static;
+  transform: none;
+  width: 100%;
+  max-height: 260px;
+}
+.yui-ui--message .yui-cmd-slot:not(:has(.yui-cmd-reply:not([hidden]))) {
+  display: none;
+}
+
+.yui-ui--message .yui-cmd-list {
+  position: static;
+  margin-bottom: 8px;
+}
+
+.yui-ui--message .yui-cmd-slot:has(.yui-cmd-reply.is-resized) {
+  max-height: none;
+}

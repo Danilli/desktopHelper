@@ -1,0 +1,104 @@
+/** threads-position.test.ts — where the Threads window first opens beside the pet window, where a stored frame reopens, and where its grow starts. */
+
+import { describe, expect, it } from "vitest";
+import { restoreThreadsBox, threadsWindowRect } from "./threads-position";
+
+const WORK_AREA = { x: 0, y: 0, width: 2000, height: 1000 };
+const PANEL = { width: 880, height: 680 };
+
+describe("threadsWindowRect", () => {
+  it.each([
+    [
+      "sits 12px right of the pet when the right side is roomier",
+      { x: 200, y: 100, width: 400 },
+      WORK_AREA,
+      { x: 612, y: 100, width: 896, height: 696 },
+    ],
+    [
+      "sits 12px left of the pet when the left side is roomier",
+      { x: 1500, y: 100, width: 400 },
+      WORK_AREA,
+      { x: 592, y: 100, width: 896, height: 696 },
+    ],
+    [
+      "narrows to the room on the roomier side",
+      { x: 500, y: 100, width: 400 },
+      { x: 0, y: 0, width: 1600, height: 1000 },
+      { x: 912, y: 100, width: 676, height: 696 },
+    ],
+    [
+      "keeps the minimum and clamps over her when neither side holds it",
+      { x: 300, y: 100, width: 400 },
+      { x: 0, y: 0, width: 1000, height: 1000 },
+      { x: 612, y: 100, width: 376, height: 696 },
+    ],
+    [
+      "clamps into the work area 12px from its edge",
+      { x: 200, y: 400, width: 400 },
+      WORK_AREA,
+      { x: 612, y: 292, width: 896, height: 696 },
+    ],
+    [
+      "caps the height at the work area less 12px on each side",
+      { x: 0, y: 0, width: 300 },
+      { x: 0, y: 0, width: 900, height: 700 },
+      { x: 312, y: 12, width: 576, height: 676 },
+    ],
+    [
+      "takes the work area less 12px when it cannot hold the minimum",
+      { x: 0, y: 0, width: 100 },
+      { x: 0, y: 0, width: 300, height: 400 },
+      { x: 12, y: 12, width: 276, height: 376 },
+    ],
+  ])("%s", (_name, pet, workArea, expected) => {
+    expect(threadsWindowRect({ pet, workArea, panel: PANEL })).toEqual(expected);
+  });
+});
+
+const monitor = (x: number, y: number, width: number, height: number, scaleFactor = 1) => ({
+  bounds: { x, y, width, height },
+  workArea: { x, y, width, height },
+  scaleFactor,
+});
+const MAIN = monitor(0, 0, 2000, 1000);
+/** The measured three-monitor layout: the 2x built-in below two 1x externals. */
+const BUILTIN = monitor(0, 0, 1728, 1117, 2);
+const UPPER_RIGHT = monitor(878, -1080, 1920, 1080);
+const UPPER_LEFT = monitor(-1042, -1080, 1920, 1080);
+
+describe("restoreThreadsBox", () => {
+  it.each([
+    [
+      "reopens a stored frame as it was",
+      { x: 408, y: 208, width: 880, height: 680 },
+      [MAIN],
+      { x: 400, y: 200, width: 896, height: 696 },
+    ],
+    [
+      "moves a frame off every monitor into the nearest one",
+      { x: 3008, y: 208, width: 880, height: 680 },
+      [MAIN],
+      { x: 1092, y: 200, width: 896, height: 696 },
+    ],
+    [
+      "clamps into a monitor left of the primary, at a negative origin",
+      { x: -2500, y: 100, width: 880, height: 680 },
+      [MAIN, monitor(-1920, 0, 1920, 1080)],
+      { x: -1908, y: 92, width: 896, height: 696 },
+    ],
+    [
+      "clamps into a monitor's work area on the mixed-scale layout",
+      { x: 1500, y: -700, width: 880, height: 680 },
+      [BUILTIN, UPPER_RIGHT, UPPER_LEFT],
+      { x: 1492, y: -708, width: 896, height: 696 },
+    ],
+    [
+      "shrinks an oversized frame to the work area less 12px on each side",
+      { x: 108, y: 108, width: 2400, height: 1200 },
+      [MAIN],
+      { x: 12, y: 12, width: 1976, height: 976 },
+    ],
+  ])("%s", (_name, panel, monitors, expected) => {
+    expect(restoreThreadsBox(panel, monitors)).toEqual(expected);
+  });
+});

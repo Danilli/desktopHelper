@@ -1,0 +1,264 @@
+.yui-dances {
+  height: 100vh;
+  display: flex;
+  flex-direction: column;
+  background: #1a1a2e;
+  color: var(--yui-text, #f3eee6);
+  font: 13px var(--yui-font, sans-serif);
+  overflow: hidden;
+}
+.yui-dances__hd {
+  height: 48px;
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  padding: 0 12px 0 16px;
+  border-bottom: 1px solid var(--yui-edge, rgba(255, 255, 255, 0.1));
+}
+.yui-dances button {
+  min-width: 32px;
+  min-height: 32px;
+  border: 1px solid var(--yui-edge, rgba(255, 255, 255, 0.1));
+  border-radius: 8px;
+  background: transparent;
+  color: inherit;
+  cursor: pointer;
+}
+.yui-dances button:hover:not(:disabled),
+.yui-dances button.is-active {
+  background: var(--yui-accent-faint, rgba(238, 177, 84, 0.16));
+  color: var(--yui-accent, #eeb154);
+}
+.yui-dances button:disabled {
+  opacity: 0.35;
+  cursor: default;
+}
+.yui-dances__tabs {
+  display: flex;
+  gap: 3px;
+  margin: 8px 12px 0;
+  padding: 2px;
+  background: var(--yui-stage-bg, #0a0704);
+  border: 1px solid var(--yui-edge);
+  border-radius: 8px;
+}
+.yui-dances__tabs button {
+  flex: 1;
+  min-height: 24px;
+  border: 0;
+}
+.yui-dances__body {
+  flex: 1;
+  min-height: 0;
+  display: flex;
+  flex-direction: column;
+}
+.yui-dances__search {
+  display: flex;
+  gap: 6px;
+  padding: 8px 12px 4px;
+}
+.yui-dances__search input {
+  flex: 1;
+  min-width: 0;
+  background: var(--yui-stage-bg);
+  border: 1px solid var(--yui-edge);
+  border-radius: 8px;
+  color: inherit;
+  padding: 8px;
+}
+.yui-dances__listbar {
+  display: flex;
+  justify-content: space-between;
+  align-items: center;
+  padding: 2px 16px 4px;
+  color: var(--yui-text-mute, #989189);
+  font-size: 11px;
+}
+.yui-dances__listbar button {
+  border: 0;
+  font-size: 11px;
+  min-height: 24px;
+}
+.yui-dances__list {
+  flex: 1;
+  min-height: 0;
+  overflow: auto;
+  list-style: none;
+  padding: 4px 8px;
+  margin: 0;
+}
+.yui-dances__row,
+.yui-dances__qrow {
+  display: flex;
+  align-items: center;
+  gap: 4px;
+  min-height: 40px;
+  margin-bottom: 2px;
+  border-radius: 8px;
+}
+.yui-dances__row.is-selected,
+.yui-dances__qrow.is-selected {
+  background: var(--yui-selected, rgba(255, 255, 255, 0.11));
+}
+.yui-dances__row-main {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  flex: 1;
+  border: 0 !important;
+  text-align: left;
+  overflow: hidden;
+}
+.yui-dances__row-main span:nth-child(2),
+.yui-dances__qname {
+  flex: 1;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+.yui-dances small {
+  color: var(--yui-text-mute);
+  font-variant-numeric: tabular-nums;
+}
+.yui-dances__zero {
+  flex: 1;
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  justify-content: center;
+  gap: 10px;
+  color: var(--yui-text-dim);
+  text-align: center;
+  padding: 20px;
+}
+.yui-dances__zero strong {
+  font-size: 14px;
+  color: var(--yui-text);
+}
+.yui-dances__qidx {
+  width: 24px;
+  text-align: center;
+  color: var(--yui-text-mute);
+}
+.yui-dances__stepper {
+  display: flex;
+  align-items: center;
+}
+.yui-dances__stepper button {
+  min-width: 24px;
+  min-height: 26px;
+  border-radius: 4px;
+}
+.yui-dances__actbar {
+  display: flex;
+  gap: 8px;
+  padding: 8px 12px;
+}
+.yui-dances__actbar button:first-child {
+  flex: 1;
+  color: var(--yui-accent);
+}
+.yui-dances__player {
+  flex: none;
+  border-top: 1px solid var(--yui-edge);
+  padding: 10px 12px 12px;
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+}
+.yui-dances__now {
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+.yui-dances__progress {
+  height: 4px;
+  background: var(--yui-track, #67625d);
+  border-radius: 2px;
+  overflow: hidden;
+}
+.yui-dances__progress div {
+  height: 100%;
+  background: var(--yui-accent, #eeb154);
+}
+.yui-dances__time {
+  display: flex;
+  justify-content: space-between;
+  color: var(--yui-text-mute);
+  font-variant-numeric: tabular-nums;
+}
+.yui-dances__transport {
+  display: grid;
+  grid-template-columns: 1fr auto 1fr;
+  align-items: center;
+  gap: 4px;
+}
+.yui-dances__transport button:nth-child(1) {
+  grid-column: 1;
+}
+.yui-dances__transport button:nth-child(2),
+.yui-dances__play,
+.yui-dances__transport button:nth-child(4) {
+  grid-column: auto;
+}
+.yui-dances__play {
+  min-width: 112px !important;
+  background: var(--yui-accent, #eeb154) !important;
+  color: var(--yui-ink, #1e1a16) !important;
+  font-weight: 600;
+}
+.yui-dances__player label {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  color: var(--yui-text-mute);
+  font-size: 11px;
+}
+.yui-dances__player input[type="range"] {
+  flex: 1;
+  accent-color: var(--yui-accent, #eeb154);
+}
+.yui-dances output {
+  width: 40px;
+  text-align: right;
+  font-variant-numeric: tabular-nums;
+}
+@media (max-width: 400px) {
+  .yui-dances__row small {
+    display: none;
+  }
+  .yui-dances__play {
+    min-width: 104px !important;
+  }
+}
+.yui-dances__foldernote {
+  display: flex;
+  flex-direction: column;
+  gap: 6px;
+  margin: 4px 12px;
+  padding: 10px;
+  border: 1px solid var(--yui-edge, rgba(255, 255, 255, 0.12));
+  border-radius: 8px;
+  color: var(--yui-text-mute, #989189);
+  font-size: 11px;
+}
+.yui-dances__foldernote code {
+  color: var(--yui-text, #f3eee6);
+  word-break: break-all;
+  font-size: 11px;
+}
+.yui-dances__foldernote button {
+  align-self: flex-start;
+  min-height: 26px;
+  font-size: 11px;
+}
+.yui-dances__modes {
+  display: flex;
+  gap: 6px;
+}
+.yui-dances__modes button {
+  flex: 1;
+  min-height: 26px;
+  font-size: 11px;
+}

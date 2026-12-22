@@ -1,0 +1,391 @@
+/**
+ * perch-watch — the armed perch/peek state and its occlusion-aware detach poll.
+ *
+ * Once armed on a window, the poll re-checks ~1.4 Hz whether the target detached.
+ * Sit loses on gone or covered and follows a moved or resized host; peek loses on
+ * gone or moved because its target is expected to cover YUI. Loss fires the matching
+ * exit through the bus and disarms. The poll never mutates renderer state directly,
+ * except to clear the perch pin of a lost or suspended sit.
+ *
+ * Tauri deps (invoke) are injected so the module is unit-testable without the Tauri runtime.
+ */
+
+import type { WindowRect } from "../../../../contract";
+import type { ReadFootprint } from "../../../../io/window/geometry/footprint";
+import {
+  containsSeat,
+  MOVE_TH,
+  PERCH_AMBIGUOUS_LOST_TICKS,
+  PERCH_COVER_RESCUE_TICKS,
+  PERCH_POLL_MS,
+} from "../../../../io/window/geometry/perch";
+import type { ScreenWindow } from "../../../../io/window/geometry/screen-geometry";
+import { createLogger } from "../../../../logger";
+import type { EventBus } from "../../../core/event-bus";
+import type { CoverRescue } from "./cover-rescue";
+import type { PerchFollow } from "./perch-follow";
+
+const log = createLogger("window-drop");
+
+/** The renderer surface the window-drop modules need: the perch pin and its state. */
+export interface PerchProbeSource {
+  /** Whether the renderer is currently in perch-align mode. */
+  isPerched(): boolean;
+  setPerchTarget(target: { edgeLocalYpx: number } | null): void;
+}
+
+/** The pet window the window-drop modules read and move; everything is in screen points. */
+export type DropWindow = Pick<ScreenWindow, "frame"> & {
+  /** Moves the top-left corner; without it `placeOn` reports `unsupported`. */
+  moveTo?: ScreenWindow["moveTo"];
+};
+
+/** Tauri `invoke` (only `list_windows` is used here). */
+export type DropInvoke = (cmd: "list_windows") => Promise<WindowRect[]>;
+
+export interface PerchWatchDeps {
+  bus: EventBus;
+  renderer: PerchProbeSource;
+  invoke: DropInvoke;
+  /** Where she is on screen, in screen points. */
+  footprint: ReadFootprint;
+  /** Whether side-peek intent is currently active. */
+  peekActive: () => boolean;
+  /** An armed sit lost its host — the seat is gone and the character hangs where it was. */
+  onSitLost?: () => void;
+  /** Carries a seated character with her host window while a sit is armed. */
+  follow: PerchFollow;
+  /** Peeks out and nudges a foreground window that covers the seat; absent, a cover loses the seat. */
+  rescue?: CoverRescue;
+  /** Injectable timer fns (fake timers in tests). */
+  setInterval: typeof setInterval;
+  clearInterval: typeof clearInterval;
+}
+
+export interface PerchWatch {
+  /** Arm the poll on a window; a re-arm replaces the previous one. */
+  arm(
+    kind: "sit" | "peek",
+    windowNumber: number,
+    armRect: { x: number; y: number },
+    charHpx: number,
+    origin: "commit" | "adopt" | null,
+  ): void;
+  /** Disarm and push the sit leave/interrupt envelope for a miss or missing probe. */
+  pushExit(): void;
+  /** Stop the poll and forget the armed window. */
+  disarm(): void;
+  /** Arm a sit the mover already published. */
+  adoptSit(
+    windowNumber: number,
+    rect: { x: number; y: number },
+    charHpx: number,
+    origin: "commit" | "adopt",
+  ): void;
+  /** The window an armed sit is held on, and the standing height it was armed with. null when nothing, or a peek, is armed. */
+  armedSit(): { windowNumber: number; origin: "commit" | "adopt"; charHpx: number } | null;
+  /** Stop the sit poll and clear the renderer pin without publishing an exit. */
+  suspendSit(): {
+    windowNumber: number;
+    origin: "commit" | "adopt";
+    rect: { x: number; y: number };
+    charHpx: number;
+  } | null;
+  /** Restore a quietly suspended sit pin and its poll without publishing an event. */
+  resumeSit(edgeLocalYpx: number): void;
+  /**
+   * Drop a suspended sit for good: the armed identity goes with it and a later resumeSit
+   * does nothing. Silent — the caller that suspended the sit owns whatever it publishes.
+   */
+  abandonSit(): void;
+  /** Whether a perch/peek is armed or a sit is suspended. */
+  isHeld(): boolean;
+  /** Release any armed perch/peek and push the matching exit; a release with nothing held is silent. */
+  release(): void;
+}
+
+export function createPerchWatch(deps: PerchWatchDeps): PerchWatch {
+  const { bus, renderer, invoke, peekActive } = deps;
+  const setIntervalImpl = deps.setInterval;
+  const clearIntervalImpl = deps.clearInterval;
+
+  let armedWindowNumber: number | null = null;
+  let armedRect: { x: number; y: number } | null = null;
+  let armedKind: "sit" | "peek" | null = null;
+  let armedOrigin: "commit" | "adopt" | null = null;
+  let armedCharHpx = 0;
+  let sitSuspended = false;
+  let pollTimer: ReturnType<typeof setInterval> | null = null;
+  let lostStreak = 0;
+  // Bumped on every (re)arm; a tick captures it before awaiting and discards a
+  // stale result if a fresh drop re-armed mid-await.
+  let pollGen = 0;
+
+  /** Push the sit leave/interrupt envelope for a miss or missing probe. */
+  function pushExit(): void {
+    disarm();
+    bus.push({
+      source: "os_event_watcher",
+      event_name: "user.window_sit_exit",
+      ts: Date.now(),
+    });
+  }
+
+  function pushArmedExit(kind: "sit" | "peek"): void {
+    disarm();
+    bus.push({
+      source: "os_event_watcher",
+      event_name: kind === "sit" ? "user.window_sit_exit" : "user.peek_exit",
+      ts: Date.now(),
+    });
+  }
+
+  function isHeld(): boolean {
+    return armedKind !== null || sitSuspended;
+  }
+
+  function stopPoll(): void {
+    deps.follow.stop();
+    if (pollTimer !== null) {
+      clearIntervalImpl(pollTimer);
+      pollTimer = null;
+    }
+  }
+
+  /** The exit leaves the character standing where the seat was; a sit owes a fall. */
+  function loseSit(): void {
+    pushArmedExit("sit");
+    // The dispatcher clears the pin on that exit a pump later, too late for a fall
+    // starting here — the perch hold would swallow the falling clip until then.
+    renderer.setPerchTarget(null);
+    deps.onSitLost?.();
+  }
+
+  function disarm(): void {
+    pollGen++;
+    deps.rescue?.cancel();
+    stopPoll();
+    armedWindowNumber = null;
+    armedRect = null;
+    armedKind = null;
+    armedOrigin = null;
+    armedCharHpx = 0;
+    sitSuspended = false;
+    lostStreak = 0;
+  }
+
+  function arm(
+    kind: "sit" | "peek",
+    windowNumber: number,
+    armRect: { x: number; y: number },
+    charHpx: number,
+    origin: "commit" | "adopt" | null,
+  ): void {
+    armedWindowNumber = windowNumber;
+    armedRect = { x: armRect.x, y: armRect.y };
+    armedKind = kind;
+    armedOrigin = origin;
+    armedCharHpx = charHpx;
+    sitSuspended = false;
+    lostStreak = 0;
+    stopPoll();
+    pollGen++;
+    log.debug("perch.arm", {
+      armedWindowNumber,
+      armX: Math.round(armRect.x),
+      armY: Math.round(armRect.y),
+      charHpx: Math.round(charHpx),
+    });
+    pollTimer = setIntervalImpl(() => {
+      void tick().catch((err) =>
+        log.warn("perch_poll_tick_failed", { degrade: true, error: String(err) }),
+      );
+    }, PERCH_POLL_MS);
+    if (kind === "sit") deps.follow.start(windowNumber, loseSit);
+  }
+
+  async function tick(): Promise<void> {
+    const kind = armedKind;
+    if (kind === null) return;
+    // Held state ended elsewhere (manual re-grab / summon / dev exit) → silent disarm.
+    if ((kind === "sit" && !renderer.isPerched()) || (kind === "peek" && !peekActive())) {
+      disarm();
+      return;
+    }
+    const gen = pollGen;
+    const [windows, footprint] = await Promise.all([invoke("list_windows"), deps.footprint()]);
+    // A fresh drop re-armed mid-await → this result is stale; discard.
+    if (gen !== pollGen) return;
+    if ((kind === "sit" && !renderer.isPerched()) || (kind === "peek" && !peekActive())) {
+      disarm();
+      return;
+    }
+
+    let reason: "gone" | "covered" | "moved" | null = null;
+    let dx = 0;
+    let dy = 0;
+    let covering = false;
+    let coveringWindows: WindowRect[] = [];
+    const seat = footprint ? footprint.seat : null;
+    const armedIdx = windows.findIndex((w) => w.windowNumber === armedWindowNumber);
+    if (!footprint && kind === "sit") {
+      // No live footprint → treat as gone (unambiguous): the seat is unknowable.
+      reason = "gone";
+    } else if (armedIdx < 0) {
+      reason = "gone";
+    } else {
+      const w = windows[armedIdx];
+      dx = armedRect ? w.x - armedRect.x : 0;
+      dy = armedRect ? w.y - armedRect.y : 0;
+      const moved =
+        kind === "peek" && armedRect != null && (Math.abs(dx) > MOVE_TH || Math.abs(dy) > MOVE_TH);
+      if (kind === "sit" && seat) {
+        // A window earlier in the front-to-back list (above the armed one) covers the seat.
+        coveringWindows = windows.filter(
+          (candidate, i) => i < armedIdx && containsSeat(candidate, seat),
+        );
+        covering = coveringWindows.length > 0;
+      }
+      if (covering) reason = "covered";
+      else if (moved) reason = "moved";
+    }
+
+    if (reason) {
+      // The rescue runs, or just ended and her pose is still coming back from the peek: a
+      // "covered" reading now is its own tail, not a new cover. Count nothing, ask nothing.
+      if (kind === "sit" && reason === "covered" && deps.rescue?.busy()) {
+        lostStreak = 0;
+        return;
+      }
+      log.debug("perch.lost", {
+        armedWindowNumber,
+        armedIdx,
+        reason,
+        covering,
+        seatY: seat ? Math.round(seat.y) : null,
+        winY: armedIdx >= 0 ? Math.round(windows[armedIdx].y) : null,
+        armY: armedRect ? Math.round(armedRect.y) : null,
+        dx: Math.round(dx),
+        dy: Math.round(dy),
+      });
+      lostStreak++;
+      if (reason === "covered" && lostStreak === 1) {
+        // One line per cover, at its first tick: who is in front, and whether a rescue is wired.
+        log.warn("perch.cover", {
+          armedWindowNumber,
+          rescue: deps.rescue !== undefined,
+          covering: coveringWindows.slice(0, 3).map((c) => ({
+            windowNumber: c.windowNumber,
+            app: c.ownerName,
+            x: Math.round(c.x),
+            y: Math.round(c.y),
+            width: Math.round(c.width),
+            height: Math.round(c.height),
+          })),
+        });
+      }
+      // gone is unambiguous (1 tick); covered/moved ride out the debounce. A cover waits longer
+      // while the push-back rescue is on: it starts 2.1 to 2.8 s after the window came over her.
+      const rescuing = kind === "sit" && reason === "covered" && deps.rescue?.enabled() === true;
+      const need =
+        reason === "gone" ? 1 : rescuing ? PERCH_COVER_RESCUE_TICKS : PERCH_AMBIGUOUS_LOST_TICKS;
+      if (lostStreak >= need) {
+        log.warn("perch.lost", {
+          armedWindowNumber,
+          reason,
+          streak: lostStreak,
+          rescue: deps.rescue !== undefined,
+        });
+        if (kind === "sit" && reason === "covered" && deps.rescue && seat) {
+          const hostWindowNumber = armedWindowNumber;
+          if (hostWindowNumber !== null) {
+            const verdict = await deps.rescue.handle({
+              hostWindowNumber,
+              seat,
+              covering: coveringWindows,
+              giveUp: () => {
+                if (gen === pollGen) loseSit();
+              },
+            });
+            if (gen !== pollGen) return;
+            // The rescue owns the seat; the next tick sees it free again, or the rescue gives up.
+            if (verdict === "hold") {
+              // Start counting again: a cover that stays is asked about once per debounce, not
+              // on every tick.
+              lostStreak = 0;
+              return;
+            }
+          }
+        }
+        if (kind === "sit") loseSit();
+        else pushArmedExit(kind);
+      }
+    } else {
+      lostStreak = 0;
+    }
+  }
+
+  return {
+    arm,
+    pushExit,
+    disarm,
+    adoptSit(windowNumber, rect, charHpx, origin) {
+      arm("sit", windowNumber, rect, charHpx, origin);
+    },
+    armedSit() {
+      if (armedKind !== "sit" || armedWindowNumber === null || armedOrigin === null) return null;
+      return { windowNumber: armedWindowNumber, origin: armedOrigin, charHpx: armedCharHpx };
+    },
+    suspendSit() {
+      if (
+        armedKind !== "sit" ||
+        armedWindowNumber === null ||
+        armedRect === null ||
+        armedOrigin === null
+      ) {
+        return null;
+      }
+      stopPoll();
+      pollGen++;
+      deps.rescue?.cancel();
+      sitSuspended = true;
+      renderer.setPerchTarget(null);
+      return {
+        windowNumber: armedWindowNumber,
+        origin: armedOrigin,
+        rect: { ...armedRect },
+        charHpx: armedCharHpx,
+      };
+    },
+    resumeSit(edgeLocalYpx) {
+      if (
+        !sitSuspended ||
+        armedKind !== "sit" ||
+        armedWindowNumber === null ||
+        armedRect === null ||
+        armedOrigin === null
+      ) {
+        return;
+      }
+      const windowNumber = armedWindowNumber;
+      const rect = { ...armedRect };
+      const charHpx = armedCharHpx;
+      const origin = armedOrigin;
+      renderer.setPerchTarget({ edgeLocalYpx });
+      arm("sit", windowNumber, rect, charHpx, origin);
+    },
+    abandonSit() {
+      if (!sitSuspended) return;
+      disarm();
+    },
+    isHeld,
+    release() {
+      if (!isHeld()) return;
+      if (armedKind !== null) {
+        pushArmedExit(armedKind);
+        return;
+      }
+      pushExit();
+    },
+  };
+}

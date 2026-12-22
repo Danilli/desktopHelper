@@ -1,0 +1,206 @@
+/* ── Speaker section — row is div[role=radio]. To nest ▶ preview <button>,
+   row cannot be <button> (invalid nested HTML). List·row·state styles shared with VRM
+   in asset-list.css. ── */
+
+.yui-spk:focus-visible {
+  outline: none;
+  box-shadow: inset 0 0 0 2px var(--yui-accent-soft);
+}
+
+/* Speaker names ellipsize; the badge keeps its width. */
+.yui-spk__body {
+  overflow: hidden;
+}
+
+.yui-spk__name {
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+.yui-spk__badge {
+  flex: 0 0 auto;
+}
+
+/* ── Per-row ▶ preview · ↻ reference-voice refresh — ghost, lit amber on hover only. refresh before preview (left). ── */
+.yui-spk__preview,
+.yui-spk__refresh {
+  display: grid;
+  place-items: center;
+  width: 1.5rem;
+  height: 1.5rem;
+  flex: 0 0 auto;
+  padding: 0;
+  border: 0;
+  border-radius: var(--yui-radius-control);
+  background: transparent;
+  color: var(--yui-text-mute);
+  cursor: pointer;
+  opacity: 0.7;
+  transition:
+    background var(--yui-dur-fast) var(--yui-ease),
+    color var(--yui-dur-fast) var(--yui-ease),
+    opacity var(--yui-dur-fast) var(--yui-ease);
+}
+
+.yui-spk:hover .yui-spk__preview,
+.yui-spk:hover .yui-spk__refresh {
+  opacity: 1;
+}
+
+.yui-spk__preview:hover,
+.yui-spk__refresh:hover {
+  background: var(--yui-accent-faint);
+  color: var(--yui-accent-ink);
+}
+
+.yui-spk__preview:focus-visible,
+.yui-spk__refresh:focus-visible {
+  outline: none;
+  box-shadow: 0 0 0 2px var(--yui-accent-soft);
+}
+
+.yui-spk__preview:disabled,
+.yui-spk__refresh:disabled {
+  opacity: 0.3;
+  cursor: not-allowed;
+}
+
+.yui-spk__preview:disabled:hover,
+.yui-spk__refresh:disabled:hover {
+  background: transparent;
+  color: var(--yui-text-mute);
+}
+
+.yui-spk__preview svg {
+  width: 0.85rem;
+  height: 0.85rem;
+}
+
+.yui-spk__refresh svg {
+  width: 0.92rem;
+  height: 0.92rem;
+}
+
+/* Playing: amber-filled glyph pulses softly */
+.yui-spk__preview.is-playing {
+  color: var(--yui-accent-ink);
+  opacity: 1;
+}
+
+/* refreshing: inactive + ↻ glyph rotates in place (same vocabulary as swap spinner) */
+.yui-spk__refresh.is-refreshing {
+  color: var(--yui-accent-ink);
+  opacity: 1;
+  cursor: progress;
+}
+
+/* success: check glyph gets momentary warm-accent tint */
+.yui-spk__refresh.is-done {
+  color: var(--yui-accent-ink);
+  opacity: 1;
+}
+
+/* Neutral/positive inline guidance — same indent as error, but subdued dim, never warm-red */
+.yui-spk__note {
+  margin: 0 0.875rem 0.625rem 2.725rem;
+  font-size: var(--yui-fs-sub);
+  line-height: 1.4;
+  color: var(--yui-text-dim);
+  display: flex;
+  align-items: center;
+  gap: 0.3rem;
+}
+
+.yui-spk__note svg {
+  width: 0.8rem;
+  height: 0.8rem;
+  flex: 0 0 auto;
+  color: var(--yui-accent-ink);
+}
+
+.yui-spk-import {
+  display: grid;
+  gap: 0.5rem;
+  margin: 0 0.875rem 0.625rem;
+}
+.yui-spk-import label {
+  display: grid;
+  gap: 0.25rem;
+  color: var(--yui-text-dim);
+  font-size: var(--yui-fs-sub);
+}
+.yui-spk-import__actions {
+  display: flex;
+  gap: 0.75rem;
+}
+
+/* ── Paste-a-voice-id field ── */
+.yui-spk-manual {
+  margin: 0 0.875rem 0.625rem;
+}
+
+.yui-spk-manual .yui-input-wrap {
+  display: block;
+}
+
+/* invalid — the field rows' warm-red border and wash, with the reason underneath */
+.yui-spk-manual.is-invalid .yui-input-wrap {
+  border-color: var(--yui-danger);
+  background: var(--yui-danger-faint);
+}
+
+.yui-spk-manual__error {
+  display: none;
+  margin: 0.375rem 0 0;
+  font-size: var(--yui-fs-sub);
+  line-height: 1.4;
+  color: var(--yui-danger);
+}
+
+.yui-spk-manual.is-invalid .yui-spk-manual__error {
+  display: block;
+}
+
+/* ── Motion gated behind prefers-reduced-motion ── */
+@media (prefers-reduced-motion: no-preference) {
+  .yui-spk[aria-busy="true"] .yui-spk__tick::after {
+    animation: yui-spk-spin var(--yui-dur-spin) linear infinite;
+  }
+
+  .yui-spk__preview.is-playing {
+    animation: yui-spk-pulse 1.4s ease-in-out infinite;
+  }
+
+  .yui-spk__refresh.is-refreshing svg {
+    animation: yui-spk-spin var(--yui-dur-spin) linear infinite;
+    transform-origin: 50% 50%;
+  }
+}
+
+@keyframes yui-spk-spin {
+  to {
+    transform: rotate(360deg);
+  }
+}
+
+@keyframes yui-spk-pulse {
+  0%,
+  100% {
+    opacity: 1;
+  }
+  50% {
+    opacity: 0.5;
+  }
+}
+
+/* The busy tick's ring holds a closed circle while it is not spinning. */
+@media (prefers-reduced-motion: reduce) {
+  .yui-spk[aria-busy="true"] .yui-spk__tick::after {
+    border-top-color: var(--yui-accent);
+  }
+}
+
+.yui-spk__import-error span {
+  overflow-wrap: anywhere;
+}

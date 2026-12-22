@@ -1,0 +1,18 @@
+{
+  "name": "yui",
+  "owner": {
+    "name": "yw0nam"
+  },
+  "plugins": [
+    {
+      "name": "yui-notify",
+      "source": "./coding-agents/yui-notify",
+      "description": "Coding-agent Threads: Claude Code and Codex sessions post view-only Threads to YUI."
+    },
+    {
+      "name": "yui-dev",
+      "source": "./coding-agents/yui-dev",
+      "description": "Skills for a coding agent that extends YUI: build or contribute a YUI plugin, and wake one YUI character from a producer."
+    }
+  ]
+}

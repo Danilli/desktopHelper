@@ -1,0 +1,563 @@
+[
+  {
+    "id": "check-line",
+    "concept": "the checking, error and fade lines of a key or server check",
+    "owner": "src/ui/controls/check-line/check-line.css:.yui-check__checking",
+    "patterns": [
+      {
+        "regex": "(?<![A-Za-z0-9_-])yui-start(?:__(?:checking|dot|err-text|err-help|err|fade)|-fade|-pulse)(?![A-Za-z0-9_-])",
+        "paths": ["src/**", "mocks/**"]
+      },
+      {
+        "regex": "\\.yui-check__[A-Za-z0-9_-]+|@keyframes\\s+yui-check-[A-Za-z0-9_-]+",
+        "paths": ["src/**/*.css"],
+        "exclude": ["src/ui/controls/check-line/check-line.css"]
+      }
+    ],
+    "baseline": [],
+    "reason": "https://github.com/yw0nam/YUI/issues/2142"
+  },
+  {
+    "id": "child-handle",
+    "concept": "how a parent reaches a child component or element",
+    "owner": {
+      "library": "react"
+    },
+    "patterns": [
+      {
+        "regex": "\\{\\s*current:\\s*null\\b",
+        "paths": ["src/**"]
+      },
+      {
+        "regex": "\\bRefObject<[A-Z]\\w*(?:Handle|Commit)\\b",
+        "paths": ["src/**/*.tsx"]
+      }
+    ],
+    "baseline": [],
+    "reason": "https://github.com/yw0nam/YUI/issues/2142"
+  },
+  {
+    "id": "page-lifecycle",
+    "concept": "the lifecycle names of a settings page controller",
+    "owner": "src/features/quick-controls/ui/page-view.tsx:PageView",
+    "patterns": [
+      {
+        "regex": "(?:^|\\n)[ \\t]*(?:commit|reflect|loadMonitorsIfEnabled)\\s*[(:]",
+        "paths": ["src/features/quick-controls/ui/**/*-page.ts"]
+      },
+      {
+        "regex": "\\b\\w+Page\\??\\.\\s*(?:commit|reflect|loadMonitorsIfEnabled|refresh|entered|close|dispose)\\(",
+        "paths": [
+          "src/features/quick-controls/ui/**/*.ts",
+          "src/features/quick-controls/ui/**/*.tsx"
+        ],
+        "exclude": [
+          "src/features/quick-controls/ui/page-lifecycle.ts",
+          "src/features/quick-controls/ui/**/*.test.ts",
+          "src/features/quick-controls/ui/**/*.test.tsx"
+        ]
+      }
+    ],
+    "baseline": [],
+    "reason": "https://github.com/yw0nam/YUI/issues/2142"
+  },
+  {
+    "id": "switch-row",
+    "concept": "a settings on/off row: the label, the sub line and the switch",
+    "owner": "src/features/quick-controls/ui/switches/switch-row.tsx:SwitchRow",
+    "patterns": [
+      {
+        "regex": "<Switch\\b",
+        "paths": ["src/features/quick-controls/ui/**/*.tsx"],
+        "exclude": [
+          "src/features/quick-controls/ui/switches/switch-row.tsx",
+          "src/features/quick-controls/ui/proactive/cue-list/cue-row.tsx",
+          "src/features/quick-controls/ui/together/characters/characters-section.tsx",
+          "src/features/quick-controls/ui/voice/filler/filler-section.tsx",
+          "src/features/quick-controls/ui/settings-stage/**"
+        ]
+      }
+    ],
+    "baseline": [],
+    "reason": "https://github.com/yw0nam/YUI/issues/2142 — excluded: cue-row.tsx is a list row with a trigger field and delete, characters-section.tsx a face with two sub lines, filler-section.tsx a section-head switch"
+  },
+  {
+    "id": "test-deps",
+    "concept": "how a test replaces a YUI module",
+    "owner": "docs/agent-guide/testing.md:deps",
+    "patterns": [
+      {
+        "regex": "vi\\.(?:mock|doMock)\\(\\s*(?:import\\(\\s*)?[\"'`]\\.(?![^\"'`]*(?:\\.css|/logger|/tauri-env|/tauri-listen|/audio-player|/stt-vad|/stage-renderer|/motion-preview)[\"'`])",
+        "paths": ["**/*.test.ts", "**/*.test.tsx"]
+      }
+    ],
+    "baseline": [
+      { "file": "docs/landing/story.test.ts", "text": "vi.mock(\".", "count": 7 },
+      {
+        "file": "src/ambient/locomotion/climb/wire-climb.test.ts",
+        "text": "vi.mock(\".",
+        "count": 1
+      },
+      {
+        "file": "src/ambient/locomotion/perch/wire-perch.test.ts",
+        "text": "vi.mock(\".",
+        "count": 2
+      },
+      {
+        "file": "src/ambient/locomotion/travel/wire-travel-frame.test.ts",
+        "text": "vi.mock(\".",
+        "count": 1
+      },
+      {
+        "file": "src/app/cross-window/wire-cross-window.test.ts",
+        "text": "vi.mock(\".",
+        "count": 3
+      },
+      {
+        "file": "src/app/cross-window/wire-window-sync.test.ts",
+        "text": "vi.mock(\".",
+        "count": 3
+      },
+      { "file": "src/app/dev/wire-dev-globals.test.ts", "text": "vi.mock(\".", "count": 1 },
+      {
+        "file": "src/app/settings/wire-cue-locale-sync.test.ts",
+        "text": "vi.mock(\".",
+        "count": 1
+      },
+      { "file": "src/app/stage/stage-renderer.test.ts", "text": "vi.mock(\".", "count": 3 },
+      { "file": "src/app/stage/wire-gestures.test.ts", "text": "vi.mock(\".", "count": 1 },
+      {
+        "file": "src/app/turn/websocket/delegation-chip-mount.test.ts",
+        "text": "vi.mock(\".",
+        "count": 1
+      },
+      { "file": "src/app/turn/voice/wire-voice.test.ts", "text": "vi.mock(\".", "count": 1 },
+      { "file": "src/app/turn/wire-sources.same-tick.test.ts", "text": "vi.mock(\".", "count": 1 },
+      { "file": "src/app/turn/wire-sources.test.ts", "text": "vi.mock(\".", "count": 7 },
+      { "file": "src/io/chat/websocket/tool-calls.test.ts", "text": "vi.mock(\".", "count": 1 },
+      { "file": "src/io/voice/voices/fish-voices.test.ts", "text": "vi.mock(\".", "count": 1 },
+      { "file": "src/io/voice/voices/tts-server-check.test.ts", "text": "vi.mock(\".", "count": 1 },
+      { "file": "src/io/voice/voices/tts-voices.test.ts", "text": "vi.mock(\".", "count": 1 },
+      {
+        "file": "src/io/voice/voices/voice-import-flow.test.ts",
+        "text": "vi.mock(\".",
+        "count": 5
+      },
+      { "file": "src/ui/input/text-input.test.ts", "text": "vi.mock(\".", "count": 1 },
+      { "file": "src/ui/surfaces/wire.test.ts", "text": "vi.mock(\".", "count": 6 }
+    ],
+    "reason": "https://github.com/yw0nam/YUI/issues/2250"
+  },
+  {
+    "id": "react-forward-ref",
+    "concept": "how a component receives a ref",
+    "owner": {
+      "library": "react"
+    },
+    "patterns": [
+      {
+        "regex": "\\bforwardRef\\b",
+        "paths": ["src/**/*.ts", "src/**/*.tsx"]
+      }
+    ],
+    "baseline": [],
+    "reason": "https://github.com/yw0nam/YUI/issues/1982"
+  },
+  {
+    "id": "react-class-list",
+    "concept": "how a React component shows its state on its own DOM",
+    "owner": {
+      "library": "react"
+    },
+    "patterns": [
+      {
+        "regex": "\\.classList\\.",
+        "paths": ["src/**/*.tsx"],
+        "exclude": ["src/**/*.test.tsx"]
+      }
+    ],
+    "baseline": [
+      {
+        "file": "src/features/quick-controls/ui/connection/chat/chat-type.tsx",
+        "text": ".classList.",
+        "count": 2
+      },
+      {
+        "file": "src/features/quick-controls/ui/listening/readings/readings-section.tsx",
+        "text": ".classList.",
+        "count": 1
+      },
+      {
+        "file": "src/features/quick-controls/ui/plugins/plugin-parts.tsx",
+        "text": ".classList.",
+        "count": 1
+      },
+      {
+        "file": "src/features/quick-controls/ui/sections/endpoint-fields/endpoint-row.tsx",
+        "text": ".classList.",
+        "count": 1
+      }
+    ],
+    "reason": "https://github.com/yw0nam/YUI/issues/1982"
+  },
+  {
+    "id": "class-join",
+    "concept": "how a component composes conditional class names",
+    "owner": {
+      "library": "clsx"
+    },
+    "patterns": [
+      {
+        "regex": "(?:\\.filter\\(Boolean\\)|\\])\\s*\\.join\\(\" \"\\)",
+        "paths": ["src/**/*.tsx"],
+        "exclude": ["src/**/*.test.tsx"]
+      }
+    ],
+    "baseline": [],
+    "reason": "https://github.com/yw0nam/YUI/issues/1982"
+  },
+  {
+    "id": "react-root",
+    "concept": "how a window mounts a React root and catches its render errors",
+    "owner": "src/ui/react-root/mount-react-root.tsx:mountReactRoot",
+    "patterns": [
+      {
+        "regex": "[\"']react-dom/client[\"']",
+        "paths": ["src/**"],
+        "exclude": [
+          "src/ui/react-root/mount-react-root.tsx",
+          "src/**/*.test.ts",
+          "src/**/*.test.tsx",
+          "src/features/quick-controls/ui/test-helpers.ts"
+        ]
+      },
+      {
+        "regex": "[\"']react-error-boundary[\"']",
+        "paths": ["src/**"],
+        "exclude": [
+          "src/ui/react-root/render-boundary.tsx",
+          "src/**/*.test.ts",
+          "src/**/*.test.tsx"
+        ]
+      }
+    ],
+    "baseline": [],
+    "reason": "https://github.com/yw0nam/YUI/issues/2256"
+  },
+  {
+    "id": "line-glyph-paths",
+    "concept": "the shared line glyph paths, defined once in the glyph module",
+    "owner": "src/ui/glyph/glyph-markup.ts:CROSS_PATHS",
+    "patterns": [
+      {
+        "regex": "M6 6l12 12M18 6L6 18|M7 7l10 10M17 7L7 17|M9 6l6 6-6 6",
+        "paths": ["src/**/*.ts", "src/**/*.tsx"],
+        "exclude": ["src/ui/glyph/**", "src/**/*.test.ts", "src/**/*.test.tsx"]
+      }
+    ],
+    "baseline": [],
+    "reason": "https://github.com/yw0nam/YUI/issues/2301"
+  },
+  {
+    "id": "screen-points",
+    "concept": "window, monitor and cursor geometry read from or written to Tauri",
+    "owner": "src/io/window/geometry/tauri-frame-window.ts:screenWindow",
+    "patterns": [
+      {
+        "regex": "\\.(outerPosition|outerSize|innerPosition|innerSize|scaleFactor|cursorPosition)\\(",
+        "paths": ["src/**/*.ts", "src/**/*.tsx"],
+        "exclude": [
+          "src/io/window/geometry/tauri-frame-window.ts",
+          "src/**/*.test.ts",
+          "src/**/*.test.tsx"
+        ]
+      },
+      {
+        "regex": "\\b(availableMonitors|primaryMonitor|currentMonitor|monitorFromPoint|cursorPosition)\\b",
+        "paths": ["src/**/*.ts", "src/**/*.tsx"],
+        "exclude": [
+          "src/io/window/geometry/tauri-frame-window.ts",
+          "src/**/*.test.ts",
+          "src/**/*.test.tsx"
+        ]
+      },
+      {
+        "regex": "\\b(Physical|Logical)(Position|Size)\\b",
+        "paths": ["src/**/*.ts", "src/**/*.tsx"],
+        "exclude": [
+          "src/io/window/geometry/tauri-frame-window.ts",
+          "src/**/*.test.ts",
+          "src/**/*.test.tsx"
+        ]
+      },
+      {
+        "regex": "set_frame_logical|window_frame_logical",
+        "paths": ["src/**/*.ts", "src/**/*.tsx"],
+        "exclude": [
+          "src/io/window/geometry/tauri-frame-window.ts",
+          "src/**/*.test.ts",
+          "src/**/*.test.tsx"
+        ]
+      }
+    ],
+    "baseline": [],
+    "reason": "https://github.com/yw0nam/YUI/issues/2151"
+  },
+  {
+    "id": "footprint",
+    "concept": "where she stands on screen: her feet, body box and seat in screen points",
+    "owner": "src/io/window/geometry/footprint.ts:createFootprintReader",
+    "patterns": [
+      {
+        "regex": "\\.(getCharacterAnchor|getPerchProbe|getCharacterWidthPx)\\(",
+        "paths": ["src/**/*.ts", "src/**/*.tsx"],
+        "exclude": [
+          "src/io/window/geometry/footprint.ts",
+          "src/renderer/**",
+          "src/**/*.test.ts",
+          "src/**/*.test.tsx"
+        ]
+      }
+    ],
+    "baseline": [
+      { "file": "src/app/stage/wire-pet-stage.ts", "text": ".getCharacterAnchor(", "count": 1 },
+      {
+        "file": "src/features/devtools/ui/motion-preview/perch-hook.ts",
+        "text": ".getPerchProbe(",
+        "count": 1
+      },
+      {
+        "file": "src/features/settings-visit/ambient/stage-pin.ts",
+        "text": ".getPerchProbe(",
+        "count": 2
+      }
+    ],
+    "reason": "https://github.com/yw0nam/YUI/issues/2399"
+  },
+  {
+    "id": "settings-row",
+    "concept": "a settings row: the label, the sub and the control's column",
+    "owner": "src/ui/controls/row/row.tsx:Row",
+    "patterns": [
+      {
+        "regex": "yui-row__main",
+        "paths": ["src/features/quick-controls/ui/**/*.tsx"],
+        "exclude": [
+          "src/features/quick-controls/ui/**/*.test.tsx",
+          "src/features/quick-controls/ui/body/relations/relation-row.tsx",
+          "src/features/quick-controls/ui/history/start-fresh.tsx",
+          "src/features/quick-controls/ui/together/characters/characters-section.tsx"
+        ]
+      }
+    ],
+    "baseline": [],
+    "reason": "https://github.com/yw0nam/YUI/issues/2430 — excluded: relation-row.tsx draws an imperative hearts icon, start-fresh.tsx keeps its session action classes so search results do not change, characters-section.tsx leads with a character face"
+  },
+  {
+    "id": "section-head",
+    "concept": "a settings section heading: the title, its right-side control and the note under it",
+    "owner": "src/features/quick-controls/ui/sections/section-head/section-head.tsx:SectionHead",
+    "patterns": [
+      {
+        "regex": "className=\"yui-sec__head\"",
+        "paths": ["src/features/quick-controls/ui/**/*.tsx"],
+        "exclude": [
+          "src/features/quick-controls/ui/sections/section-head/section-head.tsx",
+          "src/features/quick-controls/ui/**/*.test.tsx"
+        ]
+      }
+    ],
+    "baseline": [],
+    "reason": "https://github.com/yw0nam/YUI/issues/2430"
+  },
+  {
+    "id": "number-row",
+    "concept": "a settings number row: the field, its unit slot and the row around them",
+    "owner": "src/features/quick-controls/ui/sections/number-row/number-row.tsx:NumberRow",
+    "patterns": [
+      {
+        "regex": "<NumberField\\b",
+        "paths": ["src/features/quick-controls/ui/**/*.tsx"],
+        "exclude": ["src/features/quick-controls/ui/sections/number-row/number-row.tsx"]
+      }
+    ],
+    "baseline": [],
+    "reason": "https://github.com/yw0nam/YUI/issues/2430"
+  },
+  {
+    "id": "input-sync",
+    "concept": "how a store value reaches a control the user may be typing in",
+    "owner": "src/features/quick-controls/ui/sections/set-value/set-value.ts:setValue",
+    "patterns": [
+      {
+        "regex": "\\b(?:document|ownerDocument)\\.activeElement\\s*(?:===|!==)\\s*(?:el|input|textarea|field)\\b",
+        "paths": [
+          "src/features/quick-controls/ui/**/*.ts",
+          "src/features/quick-controls/ui/**/*.tsx"
+        ],
+        "exclude": [
+          "src/features/quick-controls/ui/sections/set-value/set-value.ts",
+          "src/features/quick-controls/ui/**/*.test.ts",
+          "src/features/quick-controls/ui/**/*.test.tsx"
+        ]
+      }
+    ],
+    "baseline": [],
+    "reason": "https://github.com/yw0nam/YUI/issues/2430"
+  },
+  {
+    "id": "glyph-markup",
+    "concept": "how a line glyph's constant markup reaches the DOM",
+    "owner": "src/ui/glyph/glyph.tsx:Glyph",
+    "patterns": [
+      {
+        "regex": "\\bdangerouslySetInnerHTML\\b",
+        "paths": ["src/features/quick-controls/ui/**/*.tsx"]
+      }
+    ],
+    "baseline": [],
+    "reason": "https://github.com/yw0nam/YUI/issues/2430"
+  },
+  {
+    "id": "yui-start",
+    "concept": "the No agent yet row's classes",
+    "owner": "src/features/quick-controls/ui/connection/quick-start/quick-start.css:.yui-start__rise",
+    "patterns": [
+      {
+        "regex": "(?<![A-Za-z0-9_-])yui-start(?:__[A-Za-z0-9_-]+|-rise)(?![A-Za-z0-9_-])",
+        "paths": ["src/**", "DESIGN.md"],
+        "exclude": [
+          "src/features/quick-controls/ui/connection/quick-start/**",
+          "src/**/*.test.ts",
+          "src/**/*.test.tsx"
+        ]
+      }
+    ],
+    "baseline": [],
+    "reason": "https://github.com/yw0nam/YUI/issues/2430"
+  },
+  {
+    "id": "avatar-face",
+    "concept": "how a preset's face reaches an element",
+    "owner": "src/ui/avatar/face.tsx:Face",
+    "patterns": [
+      {
+        "regex": "replaceChildren\\(\\s*avatarEl\\(",
+        "paths": ["src/**/*.tsx"]
+      }
+    ],
+    "baseline": [],
+    "reason": "https://github.com/yw0nam/YUI/issues/2430"
+  },
+  {
+    "id": "server-url-join",
+    "concept": "joining a server base URL with a request path",
+    "owner": "src/config/server-url.ts:joinUrl",
+    "patterns": [
+      {
+        "regex": "\\.replace(All)?\\(/\\\\/[+*?]?\\$/",
+        "paths": ["src/**"],
+        "exclude": ["src/config/server-url.ts", "src/**/*.test.ts", "src/**/*.test.tsx"]
+      },
+      {
+        "regex": "\\$\\{[A-Za-z_]+\\.[A-Za-z_]*([bB]aseUrl|base_url)\\}/",
+        "paths": ["src/**"],
+        "exclude": ["src/config/server-url.ts", "src/**/*.test.ts", "src/**/*.test.tsx"]
+      }
+    ],
+    "baseline": [],
+    "reason": "https://github.com/yw0nam/YUI/issues/2458"
+  },
+  {
+    "id": "window-create",
+    "concept": "how an app window is created",
+    "owner": "src/io/window/openers/create-app-window.ts:createAppWindow",
+    "patterns": [
+      {
+        "regex": "new WebviewWindow\\(",
+        "paths": ["src/**"]
+      }
+    ],
+    "baseline": [],
+    "reason": "https://github.com/yw0nam/YUI/issues/2505"
+  },
+  {
+    "id": "face-leases",
+    "concept": "showing her face and giving it back",
+    "owner": "src/renderer/expression/face-leases.ts:createFaceLeases",
+    "patterns": [
+      {
+        "regex": "\\.(?:setEmotion|easeEmotionToRest|isEmotionAtRest)\\b",
+        "paths": ["src/**/*.ts", "src/**/*.tsx"],
+        "exclude": [
+          "src/renderer/expression/face-leases.ts",
+          "src/**/*.test.ts",
+          "src/**/*.test.tsx"
+        ]
+      }
+    ],
+    "baseline": [],
+    "reason": "https://github.com/yw0nam/YUI/issues/2558"
+  },
+  {
+    "id": "motion-claims",
+    "concept": "motion claim, release and per-signal mirroring",
+    "owner": "src/renderer/motion/playback/motion-playback.ts:createMotionPlayback",
+    "patterns": [
+      {
+        "regex": "\\.getCurrentMotion\\s*\\(\\s*\\)\\s*(?:\\?\\.|\\.)\\s*id\\s*(?:===|!==|==|!=)",
+        "paths": ["src/**/*.ts", "src/**/*.tsx"],
+        "exclude": [
+          "src/dispatcher/tier1/render.ts",
+          "src/features/settings-visit/ambient/stage-pin.ts",
+          "src/**/*.test.ts",
+          "src/**/*.test.tsx"
+        ]
+      },
+      {
+        "regex": "\\.playMotion\\s*\\(\\s*null\\s*\\)",
+        "paths": ["src/**/*.ts", "src/**/*.tsx"],
+        "exclude": [
+          "src/app/turn/voice/speak-turn.ts",
+          "src/ambient/locomotion/sitter.ts",
+          "src/features/settings-visit/ambient/stage-pin.ts",
+          "src/renderer/index.ts",
+          "src/renderer/motion/playback/motion-playback.ts",
+          "src/**/*.test.ts",
+          "src/**/*.test.tsx"
+        ]
+      },
+      {
+        "regex": "\\bsetMotionMirror\\b",
+        "paths": ["src/**/*.ts", "src/**/*.tsx"],
+        "exclude": ["src/**/*.test.ts", "src/**/*.test.tsx"]
+      },
+      {
+        "regex": "\\bsetMirror\\b",
+        "paths": ["src/renderer/index.ts", "src/renderer/motion/**/*.ts"],
+        "exclude": ["src/**/*.test.ts"]
+      }
+    ],
+    "baseline": [],
+    "reason": "https://github.com/yw0nam/YUI/issues/2558 — tier-1 checks perch pose dedup and stage-pin checks a returning state clip; explicit idle resets remain in speak-turn (thinking end), sitter (stand-up), stage-pin (replaced branch), renderer/index (pin clear), and motion-playback (deferred kept release)."
+  },
+  {
+    "id": "websocket-api",
+    "concept": "how src decides a chat API is websocket",
+    "owner": "src/contract/types.ts:isWebSocketApi",
+    "patterns": [
+      {
+        "regex": "(?<![\"'`])(?:(?<![A-Za-z0-9_])chat_api|(?<![A-Za-z0-9_])chatApi|(?<![A-Za-z0-9_])chat\\.api|(?<![A-Za-z0-9_])effectiveChatApi(?:\\([^)]*\\))?|(?<![\\w.])api)(?![A-Za-z0-9_])[^\\n;&|,]*?(?:===|!==|==|!=)\\s*[\"']websocket[\"']",
+        "paths": ["src/**"],
+        "exclude": ["src/contract/types.ts", "src/**/*.test.ts", "src/**/*.test.tsx"]
+      },
+      {
+        "regex": "(?<![\"'`])[\"']websocket[\"']\\s*(?:===|!==|==|!=)[^\\n;&|,]*?(?:(?<![A-Za-z0-9_])chat_api|(?<![A-Za-z0-9_])chatApi|(?<![A-Za-z0-9_])chat\\.api|(?<![A-Za-z0-9_])effectiveChatApi(?:\\([^)]*\\))?|(?<![\\w.])api)(?![A-Za-z0-9_])",
+        "paths": ["src/**"],
+        "exclude": ["src/contract/types.ts", "src/**/*.test.ts", "src/**/*.test.tsx"]
+      }
+    ],
+    "baseline": [],
+    "reason": "https://github.com/yw0nam/YUI/issues/2499"
+  }
+]

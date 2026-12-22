@@ -1,0 +1,263 @@
+/* Unified chat window — a frameless 340px column on a transparent page: the cast row (the recipient
+   picker, the grip that with the row's empty space drags the window, and its ×), one dialogue box, and the composer. The window takes
+   the column's height. */
+
+.yui-uc {
+  box-sizing: border-box;
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+  width: 340px;
+  padding: 8px;
+  color: var(--yui-text);
+  font-family: var(--yui-font);
+  text-shadow: var(--yui-text-shadow);
+}
+.yui-uc *,
+.yui-uc *::before,
+.yui-uc *::after {
+  box-sizing: border-box;
+}
+
+/* ── Cast row: a radio chip per open character and one for everyone, wrapping, then the grip and the × ── */
+.yui-uc__cast {
+  display: flex;
+  align-items: flex-start;
+  gap: 6px;
+  cursor: grab;
+}
+.yui-uc__cast:active {
+  cursor: grabbing;
+}
+.yui-uc__chips {
+  display: flex;
+  flex: 1;
+  flex-wrap: wrap;
+  gap: 5px;
+  min-width: 0;
+}
+.yui-uc__chip {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  height: 28px;
+  margin: 0;
+  padding: 0 10px 0 3px;
+  border: 1px solid var(--yui-edge);
+  border-radius: var(--yui-radius-chip);
+  background: var(--yui-scrim-strong);
+  box-shadow: var(--yui-float);
+  color: var(--yui-text-dim);
+  font: inherit;
+  cursor: pointer;
+  transition:
+    border-color var(--yui-dur) var(--yui-ease),
+    color var(--yui-dur-fast) var(--yui-ease);
+}
+.yui-uc__chip:not(:has(.yui-uc__avatar, .yui-uc__dot)) {
+  padding-left: 10px;
+}
+.yui-uc__chip:hover {
+  color: var(--yui-text);
+}
+.yui-uc__chip[data-state="talk"] {
+  border-color: var(--yui-accent-soft);
+}
+/* Amber faint over the chip's Plate: the window is transparent, so the tint alone would show the desktop through. */
+.yui-uc__chip[aria-checked="true"] {
+  border-color: var(--yui-accent-soft);
+  background:
+    linear-gradient(var(--yui-accent-faint), var(--yui-accent-faint)), var(--yui-scrim-strong);
+  color: var(--yui-text);
+}
+.yui-uc__chip:disabled {
+  opacity: 0.55;
+  cursor: not-allowed;
+}
+.yui-uc__chip-name {
+  font-size: var(--yui-fs-sub);
+  font-weight: 600;
+  white-space: nowrap;
+}
+.yui-uc__chip-dot {
+  flex: none;
+  width: 6px;
+  height: 6px;
+  border-radius: 50%;
+  background: var(--yui-text-mute);
+  opacity: 0.55;
+}
+.yui-uc__chip[data-state="think"] .yui-uc__chip-dot {
+  background: var(--yui-text-dim);
+  opacity: 1;
+  animation: yui-plate-breathe 2.4s ease-in-out infinite;
+}
+.yui-uc__chip[data-state="talk"] .yui-uc__chip-dot {
+  background: var(--yui-accent);
+  opacity: 1;
+  animation: yui-plate-pulse 1.6s ease-in-out infinite;
+}
+.yui-uc__grip,
+.yui-uc__close {
+  display: grid;
+  flex: none;
+  place-items: center;
+  width: 28px;
+  height: 28px;
+  padding: 0;
+  border: 1px solid var(--yui-edge);
+  border-radius: 50%;
+  background: var(--yui-scrim-strong);
+  box-shadow: var(--yui-float);
+  color: var(--yui-text-dim);
+}
+.yui-uc__close {
+  cursor: pointer;
+  transition: color var(--yui-dur-fast) var(--yui-ease);
+}
+.yui-uc__grip svg,
+.yui-uc__close svg {
+  width: 12px;
+  height: 12px;
+}
+.yui-uc__close:hover {
+  color: var(--yui-text);
+}
+.yui-uc__chip:focus-visible,
+.yui-uc__close:focus-visible {
+  outline: none;
+  box-shadow: 0 0 0 2px var(--yui-accent-soft);
+}
+
+/* ── Box: the message window's bubble in flow, its plate riding the top edge ── */
+.yui-uc .yui-ui.yui-ui--message {
+  width: 100%;
+  padding: 0;
+}
+/* With nothing to show, the box takes no room in the column. */
+.yui-uc .yui-ui--message:not(:has(> .yui-bubble:not([hidden]), .yui-cmd-reply:not([hidden]))) {
+  display: none;
+}
+/* The cast chip carries the state, so the plate shows the face and the name alone. */
+.yui-uc .yui-plate__dot,
+.yui-uc .yui-plate__state {
+  display: none;
+}
+/* The plate drags the window; the bubble around it passes pointers through. */
+.yui-uc .yui-bubble.is-visible .yui-plate {
+  pointer-events: auto;
+}
+/* Room for the plate, which rides 15px above the box. */
+.yui-uc .yui-ui--message > .yui-bubble {
+  margin-top: 15px;
+}
+
+/* ── Composer: the message window's field and the @ list ── */
+.yui-uc__dock {
+  display: flex;
+  flex-direction: column;
+  gap: 6px;
+}
+.yui-uc__dock .yui-input,
+.yui-uc__dock .yui-input.is-open {
+  position: static;
+  transform: none;
+  width: auto;
+  opacity: 1;
+  pointer-events: auto;
+}
+/* display: flex beats the UA's [hidden] rule. */
+.yui-uc__dock .yui-input[hidden] {
+  display: none;
+}
+/* No attachments here: the message carries text only. */
+.yui-uc__dock .yui-input__attach {
+  display: none;
+}
+/* The row wraps, so an error takes its own line under the field and send. */
+.yui-uc__dock .yui-input__row {
+  align-items: center;
+}
+.yui-uc__dock .yui-input__field {
+  max-height: calc(8 * 1.33rem * var(--yui-text-scale, 1) + 1.1rem);
+}
+
+/* The @ list, in flow above the field so the window grows to hold it. */
+.yui-uc__pop {
+  display: flex;
+  flex-direction: column;
+  gap: 2px;
+  padding: 0.3125rem;
+  border: 1px solid var(--yui-edge-strong);
+  border-radius: var(--yui-radius-group);
+  background: var(--yui-scrim-strong);
+  box-shadow: var(--yui-float);
+}
+.yui-uc__pop[hidden] {
+  display: none;
+}
+.yui-uc__opt {
+  display: flex;
+  align-items: center;
+  gap: 0.5rem;
+  min-height: 2.125rem;
+  padding: 0 0.5rem;
+  border-radius: var(--yui-radius-control);
+  color: var(--yui-text-dim);
+  font-size: var(--yui-fs-body);
+  font-weight: 500;
+  cursor: pointer;
+}
+.yui-uc__opt[aria-selected="true"] {
+  background: var(--yui-selected);
+  color: var(--yui-text);
+}
+.yui-uc__opt-sub {
+  min-width: 0;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+  font-size: var(--yui-fs-sub);
+  font-weight: 400;
+  color: var(--yui-text-mute);
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .yui-uc__chip[data-state] .yui-uc__chip-dot {
+    animation: none;
+  }
+}
+
+/* The Command reply sits above the speech line, with both above the composer. */
+.yui-uc .yui-ui--message {
+  display: flex;
+  flex-direction: column;
+  gap: 6px;
+}
+.yui-uc .yui-cmd-slot {
+  position: static;
+  order: -1;
+  transform: none;
+  width: 100%;
+}
+.yui-uc .yui-cmd-reply {
+  max-height: 260px;
+}
+.yui-uc__dock .yui-cmd-list {
+  position: static;
+}
+
+.yui-uc .yui-cmd-slot:not(:has(.yui-cmd-reply:not([hidden]))) {
+  display: none;
+}
+
+/* Why the recipient is held to main while Threads are attached. */
+.yui-uc__threads-hint {
+  margin: 0 0 6px;
+  padding: 6px 9px;
+  border-radius: var(--yui-radius-control);
+  background: var(--yui-scrim-strong);
+  color: var(--yui-text-dim);
+  font-size: var(--yui-fs-caption);
+  line-height: 1.4;
+}

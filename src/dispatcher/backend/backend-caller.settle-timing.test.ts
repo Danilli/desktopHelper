@@ -1,0 +1,73 @@
+/**
+ * backend-caller.settle-timing.test.ts — where the reply settle runs relative to microtasks queued
+ * while the stream attempt closes.
+ *
+ * The attempt returns through one promise, so the settle runs one microtask after the attempt's
+ * last verdict and flush. These cases pin that hop and that nothing re-judges the turn across it.
+ */
+
+import { beforeEach, describe, expect, it, vi } from "vitest";
+import {
+  CONFIG,
+  completedEvent,
+  createTestBackendCaller as createBackendCaller,
+  createScriptedStream,
+  deltaEvent,
+  makeTurnOutput,
+  turnOf,
+  userEnv,
+} from "../test-helpers";
+import type { BackendCaller } from "./backend-caller";
+
+const script = createScriptedStream();
+let turnOutput: ReturnType<typeof makeTurnOutput>;
+let caller: BackendCaller;
+
+beforeEach(() => {
+  script.reset();
+  turnOutput = makeTurnOutput();
+  caller = createBackendCaller({
+    config: CONFIG,
+    renderer: { applyDirective: vi.fn() } as never,
+    getApiKey: async () => "k",
+    getFetch: async () => undefined,
+    stream: script.stream,
+    turnOutput,
+  });
+});
+
+// A stream that ends on a held "[SIL" head makes the attempt's flush emit one last delta; the
+// settle then signals the end of speech.
+const HELD_HEAD = [deltaEvent("[SIL"), completedEvent({ speech_text: "[SIL" })];
+
+describe("backend_caller — reply settle timing", () => {
+  it("runs the settle exactly one microtask after the attempt's flush", async () => {
+    const order: string[] = [];
+    turnOutput.delta.mockImplementation(() => {
+      order.push("delta");
+      queueMicrotask(() => {
+        order.push("first");
+        queueMicrotask(() => order.push("second"));
+      });
+    });
+    turnOutput.end.mockImplementation(() => order.push("end"));
+    script.events = HELD_HEAD;
+
+    await caller.call(turnOf(userEnv()));
+
+    expect(order).toEqual(["delta", "first", "end", "second"]);
+  });
+
+  // Guards against an abort re-check after the attempt: a verdict already reached stays the outcome.
+  it("an abort landing in that hop does not undo the verdict already reached", async () => {
+    const ac = new AbortController();
+    turnOutput.delta.mockImplementation(() => queueMicrotask(() => ac.abort()));
+    script.events = HELD_HEAD;
+
+    const res = await caller.call(turnOf(userEnv()), ac.signal);
+
+    expect(res).toBe("ok");
+    expect(turnOutput.end).toHaveBeenCalledTimes(1);
+    expect(turnOutput.abort).not.toHaveBeenCalled();
+  });
+});

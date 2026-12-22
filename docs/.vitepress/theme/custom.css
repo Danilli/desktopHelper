@@ -1,0 +1,690 @@
+/* ── YUI "Hearthlight" theme — VitePress var overrides ─────────────────────
+   Dark-mode-first warm-neutral chrome with a single point of Hearth Amber.
+   OKLCH only, every neutral micro-tinted toward warm amber (~70–80°). */
+
+/* The Pretendard JP Variable family is served as a dynamic subset via the
+   stylesheet linked in config.ts head (/fonts/pretendardjp/…); no @font-face
+   lives here. */
+
+:root {
+  /* Hearthlight tokens (mirror of src/ui/tokens.css + DESIGN.md) */
+  --yui-accent: oklch(0.8 0.13 75);
+  --yui-accent-hover: oklch(0.84 0.13 75);
+  --yui-accent-soft: oklch(0.8 0.13 75 / 0.45);
+  --yui-accent-faint: oklch(0.8 0.13 75 / 0.16);
+
+  --yui-text: oklch(0.95 0.012 80);
+  --yui-text-dim: oklch(0.78 0.016 75);
+  --yui-text-mute: oklch(0.66 0.014 72);
+
+  --yui-ink: oklch(0.22 0.01 70);
+  --yui-danger: oklch(0.77 0.11 35);
+
+  /* Page-level warm dark ground — a doc site, not the desktop scrim */
+  --yui-bg: oklch(0.13 0.01 72);
+  --yui-bg-raised: oklch(0.17 0.012 73);
+  --yui-bg-card: oklch(0.19 0.013 74);
+  --yui-border: oklch(0.97 0.01 80 / 0.09);
+  --yui-border-hover: oklch(0.97 0.01 80 / 0.16);
+
+  --yui-radius: 14px;
+  --yui-radius-input: 12px;
+  --yui-radius-chip: 999px;
+  --yui-radius-row: 10px;
+
+  --yui-ease: cubic-bezier(0.22, 1, 0.36, 1);
+  --yui-dur: 200ms;
+  --yui-dur-fast: 140ms;
+
+  --yui-font: 'Pretendard JP Variable', system-ui, sans-serif;
+}
+
+/* Force dark-first: VitePress reads these whether or not .dark is set. */
+:root {
+  --vp-c-bg: var(--yui-bg);
+  --vp-c-bg-alt: var(--yui-bg-raised);
+  --vp-c-bg-elv: var(--yui-bg-card);
+  --vp-c-bg-soft: var(--yui-bg-raised);
+
+  --vp-c-text-1: var(--yui-text);
+  --vp-c-text-2: var(--yui-text-dim);
+  --vp-c-text-3: var(--yui-text-mute);
+
+  --vp-c-divider: var(--yui-border);
+  --vp-c-border: var(--yui-border);
+  --vp-c-gutter: var(--yui-border);
+
+  /* Brand = Hearth Amber. Kept scarce per the 10% rule: applied to active
+     states, the CTA buttons, and link hover — not flooded across the page. */
+  --vp-c-brand-1: var(--yui-accent);
+  --vp-c-brand-2: var(--yui-accent-hover);
+  --vp-c-brand-3: var(--yui-accent);
+  --vp-c-brand-soft: var(--yui-accent-faint);
+
+  --vp-c-default-soft: var(--yui-border);
+  --vp-c-gray-soft: var(--yui-border);
+
+  --vp-font-family-base: var(--yui-font);
+
+  /* Links rest as warm dim text, igniting to amber on hover (10% rule). */
+  --vp-c-text-link: var(--yui-text-dim);
+
+  /* Solid CTA buttons: amber fill, warm-ink label. */
+  --vp-button-brand-bg: var(--yui-accent);
+  --vp-button-brand-hover-bg: var(--yui-accent-hover);
+  --vp-button-brand-active-bg: var(--yui-accent-hover);
+  --vp-button-brand-text: var(--yui-ink);
+  --vp-button-brand-hover-text: var(--yui-ink);
+  --vp-button-brand-active-text: var(--yui-ink);
+  --vp-button-brand-border: transparent;
+  --vp-button-brand-hover-border: transparent;
+
+  --vp-home-hero-name-color: var(--yui-text);
+
+  /* Nav/local-search chrome */
+  --vp-nav-bg-color: oklch(0.13 0.01 72 / 0.88);
+  --vp-local-search-bg: var(--yui-bg-raised);
+
+  /* Code surfaces: warm raised ground, not VitePress's cold default grey. */
+  --vp-code-block-bg: var(--yui-bg-raised);
+  --vp-code-line-highlight-color: var(--yui-accent-faint);
+}
+
+/* Mirror onto .dark so the dark class (default) carries the same palette. */
+.dark {
+  --vp-c-bg: var(--yui-bg);
+  --vp-c-bg-alt: var(--yui-bg-raised);
+  --vp-c-bg-elv: var(--yui-bg-card);
+  --vp-c-bg-soft: var(--yui-bg-raised);
+  --vp-c-text-1: var(--yui-text);
+  --vp-c-text-2: var(--yui-text-dim);
+  --vp-c-text-3: var(--yui-text-mute);
+  --vp-c-divider: var(--yui-border);
+  --vp-c-border: var(--yui-border);
+  --vp-c-gutter: var(--yui-border);
+  --vp-c-brand-1: var(--yui-accent);
+  --vp-c-brand-2: var(--yui-accent-hover);
+  --vp-c-brand-3: var(--yui-accent);
+  --vp-c-brand-soft: var(--yui-accent-faint);
+}
+
+/* Headings on doc pages wear the warm-humanist display face. */
+.vp-doc h1,
+.vp-doc h2,
+.vp-doc h3,
+.vp-doc h4,
+.VPNavBarTitle .title {
+  letter-spacing: -0.01em;
+}
+
+/* Documentation prose: amber arrives only on hover, never at rest. */
+.vp-doc a {
+  color: var(--yui-text-dim);
+  text-decoration-color: var(--yui-accent-soft);
+  transition: color var(--yui-dur-fast) var(--yui-ease);
+}
+.vp-doc a:hover {
+  color: var(--yui-accent);
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .yui-home *,
+  .yui-home *::before,
+  .yui-home *::after {
+    transition-duration: 0.01ms !important;
+  }
+}
+
+/* ── Custom Home — scoped to .yui-home ────────────────────────────────────── */
+.yui-home {
+  color: var(--yui-text);
+  line-height: 1.5;
+}
+
+/* One content column shared by every section and the footer. */
+.yui-home .yui-main,
+.yui-home .home-foot {
+  width: min(1080px, 100% - 3rem);
+  margin-inline: auto;
+}
+
+.yui-home a {
+  color: inherit;
+  text-decoration: none;
+}
+
+/* Shared media frame: hairline edge, one deep shadow, system radius. */
+.yui-home .media {
+  margin: 0;
+  border-radius: var(--yui-radius);
+  overflow: hidden;
+  border: 1px solid var(--yui-border);
+  box-shadow: 0 24px 64px oklch(0.1 0.02 70 / 0.5);
+  background: var(--yui-bg-raised);
+}
+.yui-home .media :is(img, video) {
+  display: block;
+  width: 100%;
+  height: auto;
+}
+
+/* ── Hero ─────────────────────────────────────────────────────────────────── */
+.yui-home .hero {
+  display: grid;
+  grid-template-columns: 5fr 7fr;
+  gap: 3rem;
+  align-items: center;
+  padding: 4.5rem 0 5rem;
+}
+
+.yui-home .hero-title {
+  margin: 0 0 1.25rem;
+  font-size: clamp(2.5rem, 5vw, 3.75rem);
+  font-weight: 650;
+  line-height: 1.02;
+  letter-spacing: -0.03em;
+}
+
+.yui-home .hero-lede {
+  margin: 0 0 2rem;
+  max-width: 34ch;
+  font-size: 1.125rem;
+  color: var(--yui-text-dim);
+  text-wrap: pretty;
+}
+
+.yui-home .hero-cta {
+  display: flex;
+  gap: 0.75rem;
+  flex-wrap: wrap;
+}
+
+.yui-home .btn {
+  display: inline-flex;
+  align-items: center;
+  gap: 0.4rem;
+  height: 2.75rem;
+  padding: 0 1.25rem;
+  border-radius: var(--yui-radius-chip);
+  font-weight: 600;
+  font-size: 0.9375rem;
+  transition: transform var(--yui-dur) var(--yui-ease),
+    background var(--yui-dur) var(--yui-ease),
+    color var(--yui-dur) var(--yui-ease),
+    border-color var(--yui-dur) var(--yui-ease);
+}
+.yui-home .btn:active {
+  transform: scale(0.98);
+}
+.yui-home .btn--primary {
+  background: var(--yui-accent);
+  color: var(--yui-ink);
+}
+.yui-home .btn--primary:hover {
+  background: var(--yui-accent-hover);
+  color: var(--yui-ink);
+}
+.yui-home .btn--quiet {
+  color: var(--yui-text-dim);
+  border: 1px solid var(--yui-border);
+}
+.yui-home .btn--quiet:hover {
+  color: var(--yui-text);
+  border-color: var(--yui-border-hover);
+}
+
+/* ── Sections ─────────────────────────────────────────────────────────────── */
+.yui-home .sec {
+  padding: 4rem 0;
+  border-top: 1px solid var(--yui-border);
+}
+
+.yui-home .h2 {
+  margin: 0 0 0.75rem;
+  font-size: 1.875rem;
+  font-weight: 650;
+  letter-spacing: -0.02em;
+  line-height: 1.15;
+}
+
+.yui-home .sub {
+  margin: 0;
+  max-width: 58ch;
+  color: var(--yui-text-dim);
+  font-size: 1.0625rem;
+  text-wrap: pretty;
+}
+
+/* One full-width feature, then a pair of cards. */
+.yui-home .feat-wide {
+  display: grid;
+  grid-template-columns: 1fr;
+  gap: 1.5rem;
+  margin-top: 2rem;
+}
+.yui-home .feat-wide .media img {
+  aspect-ratio: 720 / 465;
+  object-fit: cover;
+}
+
+.yui-home .pair {
+  display: grid;
+  grid-template-columns: 1fr 1fr;
+  gap: 2rem;
+  margin-top: 3rem;
+}
+.yui-home .card {
+  display: grid;
+  grid-template-rows: auto 1fr;
+  gap: 1.25rem;
+}
+.yui-home .card .media img {
+  aspect-ratio: 4 / 3;
+  object-fit: cover;
+  object-position: top;
+}
+.yui-home .h3 {
+  margin: 0 0 0.4rem;
+  font-size: 1.25rem;
+  font-weight: 600;
+  letter-spacing: -0.01em;
+}
+.yui-home .card p {
+  margin: 0;
+  color: var(--yui-text-dim);
+  text-wrap: pretty;
+}
+.yui-home .card code {
+  font-family: ui-monospace, Menlo, monospace;
+  font-size: 0.9em;
+  padding: 0.05em 0.35em;
+  border: 1px solid var(--yui-border);
+  border-radius: 5px;
+}
+
+/* Four-step path: the diagram, then one card per step. */
+.yui-home .steps {
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  gap: 12px;
+  margin-top: 16px;
+}
+.yui-home .step {
+  padding: 16px 18px;
+  background: var(--yui-bg-card);
+  border: 1px solid var(--yui-border);
+  border-radius: var(--yui-radius-row);
+  transition: border-color var(--yui-dur-fast) var(--yui-ease);
+}
+.yui-home .step:hover {
+  border-color: var(--yui-accent);
+}
+.yui-home .step h3 {
+  margin: 0 0 4px;
+  font-size: 1rem;
+  font-weight: 600;
+}
+.yui-home .step p {
+  margin: 0;
+  font-size: 0.875rem;
+  color: var(--yui-text-dim);
+}
+.yui-home .step .num {
+  margin-right: 6px;
+  color: var(--yui-accent);
+}
+.yui-home kbd {
+  font-family: ui-monospace, Menlo, monospace;
+  font-size: 0.85em;
+  padding: 0.05em 0.4em;
+  border: 1px solid var(--yui-border);
+  border-bottom-width: 2px;
+  border-radius: 4px;
+  background: var(--yui-bg-raised);
+}
+
+/* Body and brain: two plain columns, hairline rows, no boxes. */
+.yui-home .split {
+  display: grid;
+  grid-template-columns: 1fr 1fr;
+  gap: 3rem;
+  margin-top: 2.5rem;
+}
+.yui-home .col h3 {
+  margin: 0 0 0.75rem;
+  font-size: 1rem;
+  font-weight: 600;
+  color: var(--yui-text);
+}
+.yui-home .col ul {
+  margin: 0;
+  padding: 0;
+  list-style: none;
+  color: var(--yui-text-dim);
+}
+.yui-home .col li {
+  padding: 0.55rem 0;
+  border-top: 1px solid var(--yui-border);
+}
+.yui-home .col li:first-child {
+  border-top: 0;
+}
+
+/* What you need: one Required line, then a two-column optional list. */
+.yui-home .req {
+  display: flex;
+  gap: 1rem;
+  align-items: baseline;
+  margin-top: 2rem;
+  padding: 1rem 1.25rem;
+  border-radius: var(--yui-radius-input);
+  background: var(--yui-bg-raised);
+}
+.yui-home .req b {
+  flex: none;
+  color: var(--yui-accent);
+  font-weight: 600;
+}
+.yui-home .req span {
+  color: var(--yui-text-dim);
+}
+.yui-home .opt {
+  display: grid;
+  grid-template-columns: 1fr 1fr;
+  column-gap: 3rem;
+  margin-top: 1.5rem;
+}
+.yui-home .opt div {
+  padding: 0.9rem 0;
+  border-top: 1px solid var(--yui-border);
+}
+.yui-home .opt b {
+  display: block;
+  font-weight: 600;
+  margin-bottom: 0.15rem;
+}
+.yui-home .opt span {
+  color: var(--yui-text-mute);
+  font-size: 0.9375rem;
+}
+
+/* ── Closing + footer ─────────────────────────────────────────────────────── */
+.yui-home .close {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 2rem;
+  padding: 3rem 0 5rem;
+}
+.yui-home .close p {
+  margin: 0;
+  font-size: 1.25rem;
+  font-weight: 600;
+  letter-spacing: -0.01em;
+}
+
+.yui-home .home-foot {
+  display: flex;
+  justify-content: space-between;
+  padding: 1.5rem 0 2.5rem;
+  border-top: 1px solid var(--yui-border);
+  font-size: 0.8125rem;
+  color: var(--yui-text-mute);
+}
+.yui-home .home-foot-links a {
+  margin-left: 1.25rem;
+  transition: color var(--yui-dur-fast) var(--yui-ease);
+}
+.yui-home .home-foot-links a:hover {
+  color: var(--yui-text-dim);
+}
+
+/* ── Responsive ───────────────────────────────────────────────────────────── */
+@media (max-width: 820px) {
+  .yui-home .yui-main,
+  .yui-home .home-foot {
+    width: min(1080px, 100% - 2rem); /* 16px gutter */
+  }
+  .yui-home .hero,
+  .yui-home .pair,
+  .yui-home .split,
+  .yui-home .opt,
+  .yui-home .steps {
+    grid-template-columns: 1fr;
+  }
+  .yui-home .hero {
+    padding: 2.5rem 0 3rem;
+    gap: 2rem;
+  }
+  .yui-home .close {
+    flex-direction: column;
+    align-items: flex-start;
+  }
+}
+
+/* ── Content pages — Hearthlight polish ───────────────────────────────────────
+   Shared doc/reference pages inherit VitePress defaults; these warm the few
+   elements the docs actually use (tables, blockquotes, code) into the system. */
+
+/* A wider column than VitePress's 688px; equal specificity to its scoped rule, and this file loads after it. */
+.VPDoc.has-aside .content .content-container {
+  max-width: 760px;
+}
+
+/* Running text sits dim under bright headings; bold UI names brighten, not thicken. */
+.vp-doc :is(p, li, td) {
+  color: var(--yui-text-dim);
+}
+.vp-doc :is(p, li) {
+  max-width: 70ch;
+}
+.vp-doc strong {
+  color: var(--yui-text);
+  font-weight: 500;
+}
+.vp-doc h2 {
+  border-top: 0;
+}
+
+/* Inline code: no box; inherits the colour of the text around it. */
+.vp-doc :not(pre) > code {
+  background: none;
+  border-radius: 0;
+  color: inherit;
+  font-size: 0.88em;
+  padding: 0;
+}
+
+/* Code blocks: hairline frame + system radius, matching the home surfaces. */
+.vp-doc div[class*='language-'] {
+  border: 1px solid var(--yui-border);
+  border-radius: var(--yui-radius);
+}
+
+/* Tables: tinted header, hairline rules, rounded container — scannable, warm.
+   block + overflow-x so a wide table scrolls inside its column instead of
+   spilling into the right "On this page" aside. */
+.vp-doc table {
+  display: block;
+  width: max-content;
+  max-width: 100%;
+  border-collapse: separate;
+  border-spacing: 0;
+  border: 1px solid var(--yui-border);
+  border-radius: var(--yui-radius);
+  overflow-x: auto;
+}
+.vp-doc th,
+.vp-doc td {
+  border: none;
+  border-bottom: 1px solid var(--yui-border);
+  padding: 0.6rem 0.85rem;
+}
+.vp-doc th {
+  background: var(--yui-bg-raised);
+  color: var(--yui-text);
+  font-weight: 600;
+  text-align: left;
+}
+.vp-doc tr,
+.vp-doc tr:nth-child(2n) {
+  background: transparent;
+}
+.vp-doc tbody tr:last-child td {
+  border-bottom: none;
+}
+
+/* Two-column tables read as definition rows: name left, text right, a hairline between. */
+.vp-doc table:has(> thead > tr > th:nth-child(2):last-child) {
+  position: relative;
+  width: auto;
+  border: 0;
+  border-radius: 0;
+}
+.vp-doc table:has(> thead > tr > th:nth-child(2):last-child) > thead {
+  position: absolute;
+  width: 1px;
+  height: 1px;
+  overflow: hidden;
+  clip-path: inset(50%);
+  white-space: nowrap;
+}
+.vp-doc table:has(> thead > tr > th:nth-child(2):last-child) > tbody {
+  display: block;
+}
+.vp-doc table:has(> thead > tr > th:nth-child(2):last-child) tbody tr {
+  display: grid;
+  grid-template-columns: 180px minmax(0, 1fr);
+  gap: 24px;
+  padding: 16px 0;
+  border-top: 0;
+}
+.vp-doc table:has(> thead > tr > th:nth-child(2):last-child) tbody tr + tr {
+  border-top: 1px solid var(--yui-border);
+}
+.vp-doc table:has(> thead > tr > th:nth-child(2):last-child) td {
+  border: 0;
+  padding: 0;
+  font-size: inherit;
+  line-height: 1.65;
+}
+.vp-doc table:has(> thead > tr > th:nth-child(2):last-child) td:first-child {
+  color: var(--yui-text);
+  font-weight: 500;
+}
+@media (max-width: 640px) {
+  .vp-doc table:has(> thead > tr > th:nth-child(2):last-child) tbody tr {
+    grid-template-columns: minmax(0, 1fr);
+    gap: 4px;
+  }
+}
+
+/* Mermaid diagrams sit on their own fixed surface, so they read the same on any ground. */
+.mermaid {
+  margin: 16px 0;
+  padding: 20px;
+  background: var(--yui-bg-card);
+  border: 1px solid var(--yui-border);
+  border-radius: var(--yui-radius);
+  overflow-x: auto;
+}
+.mermaid svg {
+  display: block;
+  max-width: 100%;
+  margin-inline: auto;
+}
+/* On a phone a doc-page diagram keeps a readable size and scrolls inside its surface. */
+@media (max-width: 640px) {
+  .vp-doc .mermaid svg {
+    min-width: 600px;
+  }
+}
+
+/* Long-read guides (pageClass yui-read) set larger, looser running text. */
+.yui-read .vp-doc :is(p, li) {
+  font-size: 17px;
+  line-height: 1.75;
+}
+.yui-read .vp-doc h3 {
+  margin-top: 28px;
+  font-size: 19px;
+}
+
+/* Blockquotes: a single amber-soft edge and a faint warm wash — the one
+   sanctioned moment of warmth in body prose (10% Warmth Rule). */
+.vp-doc blockquote {
+  border-left: 2px solid var(--yui-accent-soft);
+  background: var(--yui-accent-faint);
+  border-radius: 0 var(--yui-radius-row) var(--yui-radius-row) 0;
+  padding: 0.6rem 1rem;
+  color: var(--yui-text-dim);
+}
+.vp-doc blockquote > p {
+  margin: 0;
+}
+
+/* ── Branded 404 ──────────────────────────────────────────────────────────────
+   The default VitePress NotFound, recomposed in YUI's calm voice. */
+.yui-404 {
+  position: relative;
+  isolation: isolate;
+  min-height: 70vh;
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  justify-content: center;
+  text-align: center;
+  padding: 4rem 1.5rem;
+  font-family: var(--yui-font);
+}
+.yui-404::before {
+  content: '';
+  position: absolute;
+  z-index: -1;
+  top: 18%;
+  width: min(420px, 70%);
+  aspect-ratio: 1;
+  background: radial-gradient(circle, oklch(0.8 0.13 75 / 0.08) 0%, transparent 68%);
+  pointer-events: none;
+}
+.yui-404 .yui-404-code {
+  font-size: clamp(3.5rem, 12vw, 6rem);
+  font-weight: 700;
+  letter-spacing: -0.03em;
+  line-height: 1;
+  color: var(--yui-text);
+}
+.yui-404 .yui-404-title {
+  margin-top: 1rem;
+  font-size: 1.05rem;
+  font-weight: 600;
+  color: var(--yui-text);
+}
+.yui-404 .yui-404-sub {
+  margin-top: 0.5rem;
+  max-width: 42ch;
+  font-size: 0.9rem;
+  color: var(--yui-text-mute);
+  line-height: 1.6;
+}
+.yui-404 .yui-404-home {
+  margin-top: 1.75rem;
+  display: inline-flex;
+  align-items: center;
+  gap: 0.4rem;
+  padding: 0.6rem 1.2rem;
+  background: var(--yui-accent);
+  color: var(--yui-ink);
+  font-size: 0.9rem;
+  font-weight: 600;
+  border-radius: var(--yui-radius-input);
+  text-decoration: none;
+  box-shadow: 0 2px 8px oklch(0.8 0.13 75 / 0.25);
+  transition: background var(--yui-dur-fast) var(--yui-ease),
+    transform var(--yui-dur-fast) var(--yui-ease);
+}
+.yui-404 .yui-404-home:hover {
+  background: var(--yui-accent-hover);
+  transform: translateY(-1px);
+  color: var(--yui-ink);
+}

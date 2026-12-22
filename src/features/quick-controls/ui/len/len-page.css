@@ -1,0 +1,96 @@
+/* The «Лен» settings tab (82 §2): three segments over one draft, cards, save bar and toast. */
+.len-settings {
+  display: flex;
+  flex-direction: column;
+  gap: 10px;
+  max-width: 544px;
+  padding: 14px 28px 40px;
+  color: var(--yui-text);
+  font-size: 13px;
+}
+.len-settings__sub { margin: 0; color: var(--yui-text-mute); font-size: 12px; }
+.len-settings__seg { align-self: flex-start; }
+.len-settings__seg-label { display: inline-flex; align-items: center; gap: 6px; }
+.len-settings__dot { width: 6px; height: 6px; border-radius: 50%; background: var(--yui-accent); display: inline-block; }
+.len-settings__pane { display: flex; flex-direction: column; gap: 8px; }
+.len-settings__note,
+.len-settings__muted { margin: 0; color: var(--yui-text-mute); font-size: 11px; line-height: 1.4; }
+.len-settings__h2 { margin: 8px 0 2px; font-size: 11px; font-weight: 700; letter-spacing: .06em; color: var(--yui-text-mute); }
+.len-settings__count { color: var(--yui-text-mute); font-size: 11px; font-variant-numeric: tabular-nums; white-space: nowrap; }
+.len-settings__search { display: flex; align-items: center; gap: 8px; }
+.len-settings__search .len-settings__input { flex: 1; }
+.len-settings__input {
+  box-sizing: border-box; width: 100%; height: 32px; padding: 0 10px; border-radius: var(--yui-radius-control, 8px);
+  border: 1px solid var(--yui-edge); background: var(--yui-field); color: var(--yui-text); font: inherit; font-size: 13px;
+}
+.len-settings__input:focus-visible { outline: none; box-shadow: 0 0 0 2px var(--yui-accent-soft); }
+.len-settings__input.is-invalid { border-color: var(--yui-danger); }
+.len-settings__group,
+.len-settings__card {
+  display: flex; flex-direction: column; gap: 8px; padding: 12px; border-radius: 12px;
+  border: 1px solid var(--yui-edge); background: var(--yui-group-bg);
+}
+.len-settings__card.has-error { border-color: var(--yui-danger-soft); }
+.len-settings__group-head,
+.len-settings__card-head,
+.len-settings__scale-head { display: flex; align-items: flex-start; justify-content: space-between; gap: 8px; }
+.len-settings__group-title b,
+.len-settings__card-head b { font-size: 13px; font-weight: 600; }
+.len-settings__chip {
+  display: inline-block; margin-left: 8px; padding: 1px 7px; border-radius: 999px; font-size: 10.5px;
+  background: var(--yui-accent-faint); color: var(--yui-accent-ink); vertical-align: 1px;
+}
+.len-settings__phrase { display: flex; flex-direction: column; gap: 2px; }
+.len-settings__phrase-row { display: flex; align-items: center; gap: 6px; }
+.len-settings__phrase-row .len-settings__input { flex: 1; }
+.len-settings__counter { min-width: 38px; text-align: right; font-size: 11px; font-variant-numeric: tabular-nums; color: var(--yui-text-mute); }
+.len-settings__counter.is-invalid { color: var(--yui-danger); }
+.len-settings__x {
+  display: inline-flex; align-items: center; justify-content: center; flex: none; width: 26px; height: 26px;
+  border: 0; border-radius: 8px; background: transparent; color: var(--yui-text-mute); font-size: 16px; line-height: 1; cursor: pointer;
+}
+.len-settings__x:hover:not(:disabled) { background: var(--yui-hover); color: var(--yui-text); }
+.len-settings__x:disabled { opacity: .35; cursor: default; }
+.len-settings__x:focus-visible { outline: none; box-shadow: 0 0 0 2px var(--yui-accent-soft); }
+.len-settings__add { align-self: flex-start; }
+.len-settings__err { margin: 0; color: var(--yui-danger); font-size: 11px; line-height: 1.35; }
+.len-settings__warn { margin: 0; color: var(--yui-accent-ink); font-size: 11px; line-height: 1.35; }
+.len-settings__grid2 { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 8px; }
+.len-settings__field { display: flex; flex-direction: column; gap: 4px; min-width: 0; }
+.len-settings__field > span { font-size: 11px; color: var(--yui-text-mute); }
+.len-settings__empty { display: flex; flex-direction: column; gap: 4px; align-items: flex-start; padding: 12px; color: var(--yui-text-mute); font-size: 12px; }
+.len-settings__scale-head { align-items: center; }
+.len-settings__scale-value { font-size: 26px; font-weight: 700; font-variant-numeric: tabular-nums; line-height: 1.1; }
+.len-settings__marks { display: grid; grid-template-columns: repeat(4, 1fr); font-size: 11px; color: var(--yui-text-mute); }
+.len-settings__marks span { text-align: center; }
+.len-settings__marks span:first-child { text-align: left; }
+.len-settings__marks span:last-child { text-align: right; }
+.len-settings__marks span.is-current { color: var(--yui-text); font-weight: 600; }
+.len-settings__what { margin: 4px 0 0; padding-left: 18px; display: flex; flex-direction: column; gap: 4px; font-size: 12px; line-height: 1.4; color: var(--yui-text-dim); }
+.len-settings__footer-links { display: flex; justify-content: flex-start; padding-top: 4px; }
+.len-settings__confirm {
+  display: flex; align-items: center; justify-content: space-between; gap: 8px; flex-wrap: wrap;
+  padding: 8px 12px; border-radius: 10px; background: var(--yui-accent-faint); font-size: 12px;
+}
+.len-settings__confirm-actions { display: inline-flex; align-items: center; gap: 10px; }
+.len-settings__savebar {
+  position: sticky; bottom: 0; display: flex; align-items: center; justify-content: space-between; gap: 8px; flex-wrap: wrap;
+  margin: 0 -28px; padding: 12px 28px; border-top: 1px solid var(--yui-edge); background: var(--yui-panel-bg);
+}
+.len-settings__dirty { font-size: 12px; color: var(--yui-accent-ink); }
+.len-settings__primary {
+  padding: 6px 16px; border-radius: 9px; border: 0; background: var(--yui-accent); color: var(--yui-ink);
+  font: inherit; font-size: 12px; font-weight: 600; cursor: pointer;
+}
+.len-settings__primary:hover:not(:disabled) { filter: brightness(1.05); }
+.len-settings__primary:disabled { opacity: .45; cursor: default; }
+.len-settings__primary:focus-visible { outline: none; box-shadow: 0 0 0 2px var(--yui-accent-soft); }
+.len-settings__toast {
+  position: sticky; bottom: 64px; align-self: flex-start; padding: 6px 12px; border-radius: 999px;
+  background: var(--yui-ok-soft); color: var(--yui-text); font-size: 12px;
+}
+.len-settings .yui-link-btn.is-danger { color: var(--yui-danger); }
+@media (max-width: 1000px) {
+  .len-settings { padding: 14px 20px 40px; }
+  .len-settings__savebar { margin: 0 -20px; padding: 12px 20px; }
+}

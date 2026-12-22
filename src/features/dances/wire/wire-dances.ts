@@ -1,0 +1,138 @@
+/**
+ * Wiring for the dances feature on the PET WINDOW side.
+ *
+ * Listens for dances:play / dances:stop from the dances window,
+ * drives renderer.playMotion() with clip overrides, forwards motion-ended
+ * and len-ux panic back to the dances window.
+ */
+
+import type { Logger } from "../../../logger";
+import type { Renderer } from "../../../renderer";
+import { isTauri } from "../../../tauri-env";
+import type { LenStore } from "../../len-ux";
+
+export interface DancesWiring {
+  dispose(): void;
+  isDancing(): boolean;
+}
+
+export interface DancesWiringDeps {
+  renderer: Pick<Renderer, "playMotion" | "onMotionChange"> & {
+    setMotionPaused?: (paused: boolean) => void;
+    setMotionSpeed?: (speed: number) => void;
+  };
+  lenStore: Pick<LenStore, "subscribe" | "get">;
+  log: Logger;
+  pet?: string;
+  /** Takes her off a window she sits or peeks on, so the dance does not start on a seat. */
+  leavePerch?: () => Promise<void>;
+}
+
+/** Motion id used as the base entry for dance clip overrides. */
+// `idle` is always present in the motion registry; `clip` replaces its VRMA path.
+// A dance is kept separate from the registry so user files need no config edit.
+const DANCE_MOTION_ID = "idle";
+
+export function wireDances(deps: DancesWiringDeps): DancesWiring {
+  if (!isTauri()) return { dispose() {}, isDancing: () => false };
+
+  let disposed = false;
+  let dancing = false;
+  const unlisteners: Array<() => void> = [];
+
+  async function setup(): Promise<void> {
+    const { listen, emitTo } = await import("@tauri-apps/api/event");
+    const { convertFileSrc } = await import("@tauri-apps/api/core");
+
+    const danceLabel = "dances";
+
+    // Listen for play request from the dances window.
+    const unPlay = await listen<{ vrmaPath: string; speed: number; pet?: string }>(
+      "dances:play",
+      async (event) => {
+        if (disposed) return;
+        const { vrmaPath, speed, pet } = event.payload;
+        if (deps.pet && pet && deps.pet !== pet) return;
+        // A dance never starts from a seat: step down first, and start anyway if she cannot.
+        try {
+          await deps.leavePerch?.();
+        } catch (err) {
+          deps.log.warn("dances_leave_perch_failed", { degrade: true, error: String(err) });
+        }
+        if (disposed) return;
+        const url = convertFileSrc(vrmaPath);
+        deps.renderer.playMotion({
+          id: DANCE_MOTION_ID,
+          clip: url,
+          speed: speed ?? 1,
+          fade_ms: 400,
+        });
+        deps.renderer.setMotionPaused?.(false);
+        deps.renderer.setMotionSpeed?.(speed ?? 1);
+        dancing = true;
+        deps.log.info("dances_play", { vrmaPath });
+      },
+    );
+
+    // Listen for stop request.
+    const unStop = await listen<{ pet?: string }>("dances:stop", (event) => {
+      if (disposed) return;
+      if (deps.pet && event.payload?.pet && deps.pet !== event.payload.pet) return;
+      deps.renderer.playMotion(null);
+      dancing = false;
+      deps.log.info("dances_stop");
+    });
+
+    const unPause = await listen<{ pet?: string }>("dances:pause", (event) => {
+      if (disposed) return;
+      if (deps.pet && event.payload?.pet && deps.pet !== event.payload.pet) return;
+      deps.renderer.setMotionPaused?.(true);
+    });
+    const unResume = await listen<{ pet?: string }>("dances:resume", (event) => {
+      if (disposed) return;
+      if (deps.pet && event.payload?.pet && deps.pet !== event.payload.pet) return;
+      deps.renderer.setMotionPaused?.(false);
+    });
+    const unSpeed = await listen<{ speed?: number; pet?: string }>("dances:speed", (event) => {
+      if (disposed) return;
+      if (deps.pet && event.payload?.pet && deps.pet !== event.payload.pet) return;
+      if (typeof event.payload?.speed === "number") {
+        deps.renderer.setMotionSpeed?.(event.payload.speed);
+      }
+    });
+
+    unlisteners.push(unPlay, unStop, unPause, unResume, unSpeed);
+
+    // Forward motion-ended events so the dances window can loop.
+    const unMotion = deps.renderer.onMotionChange((e) => {
+      if (disposed) return;
+      if (e.type === "ended" && e.id === DANCE_MOTION_ID) {
+        void emitTo(danceLabel, "dances:motion-ended", {}).catch(() => {});
+      }
+    });
+    unlisteners.push(unMotion);
+
+    // Forward panic state so audio stops immediately.
+    const unStore = deps.lenStore.subscribe((snap) => {
+      if (disposed) return;
+      if (snap.status?.panic) {
+        dancing = false;
+        deps.renderer.playMotion(null);
+        void emitTo(danceLabel, "dances:panic", {}).catch(() => {});
+      }
+    });
+    unlisteners.push(unStore);
+  }
+
+  void setup().catch((err) => deps.log.warn("wire_dances_setup_failed", { error: String(err) }));
+
+  return {
+    dispose() {
+      disposed = true;
+      for (const u of unlisteners) u();
+    },
+    isDancing() {
+      return dancing;
+    },
+  };
+}

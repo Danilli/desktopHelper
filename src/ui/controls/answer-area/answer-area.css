@@ -1,0 +1,271 @@
+/* The answer area: an Ask's prompt, numbered choices, growing field and send button, in the Ask card; the Terminal request card borrows its look. Tokens in ../tokens.css. */
+
+.yui-answer {
+  display: grid;
+  gap: 8px;
+  padding: 12px 28px 16px;
+  border-top: 1px solid var(--yui-edge);
+  background: var(--yui-threads-head);
+}
+
+.yui-answer__head {
+  flex: none;
+}
+
+.yui-answer__head {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: baseline;
+  justify-content: space-between;
+  gap: 12px;
+}
+
+.yui-answer__prompt {
+  min-width: 0;
+  font-size: var(--yui-fs-head);
+  font-weight: 600;
+  overflow-wrap: anywhere;
+}
+
+.yui-answer__prompt-body {
+  display: contents;
+}
+
+.yui-answer__prompt-body > * {
+  margin: 0 0 0.5em;
+}
+
+.yui-answer__prompt-body > :last-child {
+  margin-bottom: 0;
+}
+
+/* The first block heads the prompt; the blocks after it read as its body. */
+.yui-answer__prompt-body > * + * {
+  color: var(--yui-text-dim);
+  font-size: var(--yui-fs-body);
+  font-weight: 400;
+}
+
+/* A line's own newlines show; the markup's newlines between blocks stay collapsed. */
+.yui-answer__prompt :is(p, li) {
+  white-space: pre-wrap;
+}
+
+.yui-answer__prompt code {
+  font-family: var(--yui-font-mono);
+  font-size: var(--yui-fs-inline-code);
+}
+
+/* A command wraps inside the prompt rather than scrolling it sideways. */
+.yui-answer__prompt pre {
+  padding: 8px 10px;
+  border-radius: var(--yui-radius-control);
+  background: var(--yui-selected);
+  color: var(--yui-text);
+  font-weight: 400;
+  line-height: 1.5;
+  white-space: pre-wrap;
+}
+
+.yui-answer__head small,
+.yui-answer__multiple {
+  color: var(--yui-text-mute);
+  font-size: var(--yui-fs-sub);
+}
+
+/* Gives up its room before the field does. */
+.yui-answer__choices {
+  display: flex;
+  flex: 0 1000 auto;
+  flex-direction: column;
+  gap: 2px;
+  box-sizing: border-box;
+  min-height: 44px;
+  margin: -4px;
+  padding: 4px;
+  overflow-y: auto;
+  overscroll-behavior: contain;
+}
+
+.yui-answer__choices[hidden] {
+  display: none;
+}
+
+/* Text mute edges read 6.66:1 (Dawn) and 6.23:1 (Hearth) on the Panel. */
+.yui-answer button {
+  position: relative;
+  min-height: 36px;
+  padding: 8px 12px;
+  border: 1px solid var(--yui-text-mute);
+  border-radius: var(--yui-radius-control);
+  background: none;
+  color: inherit;
+  font: inherit;
+  white-space: nowrap;
+  cursor: pointer;
+}
+
+.yui-answer button:hover:not(:disabled, [aria-pressed="true"]) {
+  background: var(--yui-hover);
+}
+
+.yui-answer__choices button:active:not(:disabled, [aria-pressed="true"]) {
+  background: var(--yui-selected);
+}
+
+.yui-answer__choices button::before {
+  content: "";
+  position: absolute;
+  inset: -4px;
+}
+
+/* One borderless row per choice, as wide as the area; the pick shows by fill and weight. */
+.yui-answer__choices button {
+  display: inline-flex;
+  flex: none;
+  align-items: center;
+  gap: 8px;
+  padding: 6px 12px 6px 10px;
+  border: 0;
+  font-size: var(--yui-fs-body);
+  font-weight: 500;
+  white-space: normal;
+  text-align: left;
+}
+
+.yui-answer__choices kbd {
+  color: var(--yui-text-mute);
+  font: inherit;
+  font-size: var(--yui-fs-sub);
+  line-height: 1.5;
+  font-variant-numeric: tabular-nums;
+}
+
+.yui-answer__choices [aria-pressed="true"] {
+  background: var(--yui-selected);
+  color: var(--yui-accent-ink);
+  font-weight: 600;
+}
+
+.yui-answer__choices .is-danger {
+  color: var(--yui-danger);
+}
+
+.yui-answer__choices .is-danger[aria-pressed="true"] {
+  background: var(--yui-danger-faint);
+  color: var(--yui-danger);
+}
+
+.yui-answer__composer {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) auto;
+  grid-template-rows: minmax(0, 1fr);
+  min-height: 44px;
+  align-items: end;
+  gap: 8px;
+}
+
+/* One line that grows with the reply up to 200px or the room left, then scrolls. */
+.yui-answer textarea {
+  box-sizing: border-box;
+  width: 100%;
+  min-height: 44px;
+  max-height: 100%;
+  padding: 8px 12px;
+  resize: none;
+  border: 1px solid var(--yui-text-mute);
+  border-radius: var(--yui-radius-input);
+  background: var(--yui-field);
+  color: inherit;
+  font: inherit;
+  font-size: var(--yui-fs-speech);
+  line-height: 1.6;
+}
+
+/* An empty field is one line, so a long placeholder stays on it rather than showing its next line's top. */
+.yui-answer textarea:placeholder-shown {
+  overflow: hidden;
+  white-space: nowrap;
+}
+
+.yui-answer textarea::placeholder {
+  color: var(--yui-text-mute);
+}
+
+.yui-answer__composer > .yui-answer__send:only-child {
+  grid-column: 2;
+}
+
+.yui-answer__send {
+  min-height: 44px;
+  border: 1px solid var(--yui-text);
+  border-radius: var(--yui-radius-control);
+  background: var(--yui-text);
+  color: var(--yui-panel-bg);
+  font: inherit;
+  font-weight: 600;
+  white-space: nowrap;
+  cursor: pointer;
+  transition:
+    background var(--yui-dur-fast) var(--yui-ease),
+    opacity var(--yui-dur-fast) var(--yui-ease),
+    transform var(--yui-dur-fast) var(--yui-ease);
+}
+
+.yui-answer__send:hover:not(:disabled) {
+  background: var(--yui-text-dim);
+}
+
+.yui-answer__send:active:not(:disabled) {
+  opacity: 0.82;
+  transform: scale(0.97);
+}
+
+.yui-answer__send.is-danger {
+  border-color: var(--yui-danger);
+  background: var(--yui-danger);
+}
+
+.yui-answer__send:disabled {
+  opacity: 0.55;
+  border-color: var(--yui-edge-strong);
+  background: var(--yui-selected);
+  color: var(--yui-text-mute);
+  cursor: not-allowed;
+}
+
+/* Shrinks to its first line and scrolls when the area runs out of room. */
+.yui-answer__error {
+  min-height: 1lh;
+  margin: 0;
+  overflow-y: auto;
+  padding: 6px 10px;
+  border-radius: var(--yui-radius-control);
+  background: var(--yui-danger-faint);
+  color: var(--yui-danger);
+  font-size: var(--yui-fs-sub);
+}
+
+.yui-answer__multiple {
+  flex: none;
+}
+
+.yui-answer__check {
+  flex: none;
+  width: 14px;
+  height: 14px;
+  visibility: hidden;
+}
+
+[aria-pressed="true"] > .yui-answer__check {
+  visibility: visible;
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .yui-answer__send {
+    transition: none;
+  }
+  .yui-answer__send:active:not(:disabled) {
+    transform: none;
+  }
+}
