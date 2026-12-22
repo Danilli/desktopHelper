@@ -413,11 +413,15 @@ describe("configs/motions.json and its clips", () => {
   });
 
   it("names every clip file under public/motions/ from one motion", () => {
+    // Every clip file under public/motions/ must be named by a motion entry, the masculine pools included.
     const named = new Set(
-      Object.entries<any>(m)
-        .filter(([id]) => id !== "masculine")
-        .flatMap(([, entry]) => clipsOf(entry))
-        .filter((path) => path.startsWith("/motions/")),
+      [
+        ...Object.entries<any>(m)
+          .filter(([id]) => id !== "masculine")
+          .flatMap(([, entry]) => clipsOf(entry)),
+        ...(m.masculine?.idle_variants ?? []),
+        ...(m.masculine?.dance_variants ?? []),
+      ].filter((path) => path.startsWith("/motions/")),
     );
     const discrepancies = [...clipFiles()]
       .filter((name) => name.endsWith(".vrma") && !named.has(`/motions/${name}`))
