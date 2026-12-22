@@ -1,6 +1,9 @@
 /** Pose rate formula (106 M5/R-3, AC-146/147) and masculine pool selection (106 M2/M3, AC-143/144). */
 
+import { readFileSync } from "node:fs";
+import { resolve } from "node:path";
 import { describe, expect, it } from "vitest";
+import { validateMotions } from "../../../config/validators/motions";
 import type { MotionRegistry } from "../../../contract";
 import { createMotionController, poseRateCycles, scaleCycles } from "./motion-controller";
 
@@ -201,5 +204,22 @@ describe("masculine pool selection (106 M2/M3)", () => {
   it("window_sit is not affected by masculine", () => {
     const mc = createMotionController(poolRegistry, { masculine: true, rng: () => 0 });
     expect(mc.resolve({ id: "window_sit" })!.vrma_path).toBe("/motions/sit_01.vrma");
+  });
+
+  it("shipped configs/motions.json: masculine ON resolves to the HUSBANDO clips", () => {
+    const raw = JSON.parse(readFileSync(resolve(process.cwd(), "configs/motions.json"), "utf8"));
+    const registry = validateMotions("configs/motions.json", raw);
+    expect(registry.idle.masculine_variants).toHaveLength(9);
+    expect(registry.dance.masculine_variants).toHaveLength(4);
+
+    const on = createMotionController(registry, { masculine: true, rng: seqRng([0, 0.5, 0.99]) });
+    for (let i = 0; i < 12; i++) {
+      expect(on.resolve({ id: "idle" })!.vrma_path).toMatch(/^\/motions\/hus_idle_0[1-9]\.vrma$/);
+    }
+    expect(on.resolve({ id: "dance" })!.vrma_path).toMatch(/^\/motions\/hus_dance_0[1-4]\.vrma$/);
+
+    const off = createMotionController(registry, { masculine: false, rng: () => 0 });
+    expect(off.resolve({ id: "idle" })!.vrma_path).not.toMatch(/hus_/);
+    expect(off.resolve({ id: "dance" })!.vrma_path).not.toMatch(/hus_/);
   });
 });

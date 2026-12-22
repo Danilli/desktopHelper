@@ -1,7 +1,22 @@
 {
   "masculine": {
-    "idle_variants": [],
-    "dance_variants": []
+    "idle_variants": [
+      "/motions/hus_idle_01.vrma",
+      "/motions/hus_idle_02.vrma",
+      "/motions/hus_idle_03.vrma",
+      "/motions/hus_idle_04.vrma",
+      "/motions/hus_idle_05.vrma",
+      "/motions/hus_idle_06.vrma",
+      "/motions/hus_idle_07.vrma",
+      "/motions/hus_idle_08.vrma",
+      "/motions/hus_idle_09.vrma"
+    ],
+    "dance_variants": [
+      "/motions/hus_dance_01.vrma",
+      "/motions/hus_dance_02.vrma",
+      "/motions/hus_dance_03.vrma",
+      "/motions/hus_dance_04.vrma"
+    ]
   },
   "idle": {
     "vrma_path": "/motions/calm.vrma",

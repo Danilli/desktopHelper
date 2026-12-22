@@ -318,6 +318,19 @@ User dances are not added to `configs/motions.json` or the motion catalog. A dan
 | dance_12.vrma | PET_DANCING/PET_DANCING_12 | 6.3s |
 | dance_13.vrma | PET_DANCING/PET_DANCING_13 | 19.6s |
 
+## Masculine pools (HUSBANDO)
+
+`configs/motions.json` has a `masculine` section beside the motion entries: `masculine.idle_variants` and `masculine.dance_variants`. The validator attaches them to `idle` and `dance` as `masculine_variants`.
+
+With the masculine style switch on, `idle` draws only from the idle pool and the reaction `dance` only from the dance pool. An empty or missing pool falls back to the normal pool with one `masculine_clips_missing` warning.
+
+| pool | clips | source clip |
+|---|---|---|
+| `masculine.idle_variants` | `hus_idle_01.vrma` … `hus_idle_09.vrma` | PET_IDLE/ME_02/HUSBANDO `HUS_IDLE01` … `HUS_IDLE09` |
+| `masculine.dance_variants` | `hus_dance_01.vrma` … `hus_dance_04.vrma` | PET_DANCING/ME_02/HUSBANDO `HUS_DANCE_01` … `HUS_DANCE_04` |
+
+The HUSBANDO clips are converted offline from Mate Engine's Unity `.anim` humanoid clips at 30 FPS on a T-pose reference, the same contract as the other Mate Engine clips.
+
 ## Sources
 
 Clips come from five origins. Durations are the source clip length.
@@ -325,6 +338,8 @@ Clips come from five origins. Durations are the source clip length.
 ### Mate Engine
 
 [Mate Engine](https://github.com/shinyflvre/Mate-Engine) (Shiny) supplies the bulk set, extracted from the Unity project (`Assets/MATE ENGINE - Animations/…`) to `.vrma` via the `unity-cli exec → YuiExport.YuiVrmaExport.ExportBatch` pipeline (30 FPS, T-pose reference, model-independent retarget). Used under Mate Engine's non-commercial terms, with attribution to Shiny required; commercial use needs separate permission.
+
+The HUSBANDO animations (`hus_idle_*`, `hus_dance_*`) come from `PET_IDLE/ME_02/HUSBANDO/` and `PET_DANCING/ME_02/HUSBANDO/`. HUSBANDO animations © Shiny, Mate Engine, non-commercial.
 
 ### necocoya
 
