@@ -113,6 +113,10 @@ export function avatarFixture(): AvatarConfig {
       peek_ms: 1400,
       push_delay_ms: 500,
     },
+    len_ux: {
+      status_peek_ms: 4000,
+      step_aside_hint_ms: 1500,
+    },
     tap: {
       spam_count: 4,
       spam_window_ms: 3000,

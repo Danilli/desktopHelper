@@ -228,4 +228,47 @@ describe("wireGlobalShortcuts", () => {
     await vi.waitFor(() => expect(order).toEqual(["resume", "summon"]));
     await summonHotkey.dispose();
   });
+
+  it("registers the Step aside resume accelerator and calls onPress on Pressed only (AC-118)", async () => {
+    mocks.isTauri.mockReturnValue(true);
+    shortcut.register.mockClear();
+    const onPress = vi.fn();
+    const { stepAsideResume } = wireGlobalShortcuts({
+      summonAccelerator: "",
+      surfaces: { summonInput: () => {} },
+      bus: { push: vi.fn() } as never,
+      resume: async () => {},
+      peek: { active: () => false, exit: async () => {} },
+      stepAsideResume: { accelerator: "Ctrl+Alt+Shift+R", onPress },
+      log: createLogger("test"),
+    });
+    await vi.waitFor(() =>
+      expect(shortcut.register).toHaveBeenCalledWith("Ctrl+Alt+Shift+R", expect.any(Function)),
+    );
+    const index = shortcut.register.mock.calls.findIndex(
+      (call) => call[0] === "Ctrl+Alt+Shift+R",
+    );
+    const trigger = shortcut.register.mock.calls[index][1];
+    trigger({ state: "Released", shortcut: "Ctrl+Alt+Shift+R", id: 3 });
+    expect(onPress).not.toHaveBeenCalled();
+    trigger({ state: "Pressed", shortcut: "Ctrl+Alt+Shift+R", id: 3 });
+    expect(onPress).toHaveBeenCalledTimes(1);
+    await stepAsideResume.dispose();
+  });
+
+  it("leaves the resume accelerator unregistered when it is empty", async () => {
+    mocks.isTauri.mockReturnValue(true);
+    shortcut.register.mockClear();
+    const { stepAsideResume } = wireGlobalShortcuts({
+      summonAccelerator: "",
+      surfaces: { summonInput: () => {} },
+      bus: { push: vi.fn() } as never,
+      resume: async () => {},
+      peek: { active: () => false, exit: async () => {} },
+      stepAsideResume: { accelerator: "", onPress: vi.fn() },
+      log: createLogger("test"),
+    });
+    await stepAsideResume.apply("");
+    expect(shortcut.register).not.toHaveBeenCalled();
+  });
 });

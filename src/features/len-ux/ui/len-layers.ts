@@ -17,16 +17,11 @@ import { createHoldGate, HOLD_MS } from "../dispatcher/hold";
 import { bubbleLines, counterSeconds, tone } from "../dispatcher/status-text";
 import { type LenSnapshot, viewOf } from "../dispatcher/store";
 import type { ThoughtQueue } from "../dispatcher/thought-queue";
+import type { LenState, LenStatusFrame } from "../../../contract/len-events";
+import { t } from "../../../ui/i18n";
 import "./len-layers.css";
 
-export type RailActionId =
-  | "encourage"
-  | "pat"
-  | "praise"
-  | "stop_turn"
-  | "call"
-  | "rest"
-  | "dances";
+export type RailActionId = "encourage" | "pat" | "praise" | "stop_turn" | "rest" | "dances";
 
 export interface LenLayerActions {
   onRailAction(id: RailActionId): void;
@@ -60,10 +55,16 @@ export interface LenLayersDeps {
   showRail?: boolean;
   /** Notified whenever the MMB panel opens or closes (the wiring holds click-through capture). */
   onActionsOpenChange?: (open: boolean) => void;
+  /** How long a tap on the avatar peeks the idle status bubble (`avatar.json → len_ux.status_peek_ms`). */
+  statusPeekMs?: () => number;
+  /** True while the masculine motion style is on: the «Погладить» tile is disabled with a reason. */
+  isPatDisabled?: () => boolean;
   now?: () => number;
   /** Timers bound locally (WebKit throws on `deps.setInterval`). */
   setInterval?: (fn: () => void, ms: number) => unknown;
   clearInterval?: (id: unknown) => void;
+  setTimeout?: (fn: () => void, ms: number) => unknown;
+  clearTimeout?: (id: unknown) => void;
 }
 
 export interface LenLayers {
@@ -76,6 +77,8 @@ export interface LenLayers {
   closeActions(opts?: { immediate?: boolean }): void;
   toggleActions(): void;
   isActionsOpen(): boolean;
+  /** A tap on the avatar: shows the idle status bubble for `status_peek_ms` (restarts the timer). */
+  peekStatus(): void;
   /** Layer root, for the interactive-overlay selectors and tests. */
   readonly el: HTMLElement;
   dispose(): void;
@@ -91,6 +94,12 @@ const TAIL_SIZE = 14;
 /** Fallback heights when layout is not readable (jsdom / display:none). */
 const RAIL_FALLBACK_QTY = 376;
 const BUBBLE_FALLBACK_H = 44;
+/** Default idle status-bubble peek after a tap (ms) when the config omits or breaks the value. */
+export const STATUS_PEEK_DEFAULT_MS = 4000;
+const STATUS_PEEK_MIN_MS = 1000;
+const STATUS_PEEK_MAX_MS = 10000;
+/** Minimum on-screen time for a terminal state before the bubble may leave (spec 2.3). */
+const MIN_SHOW_MS: Partial<Record<LenState, number>> = { success: 2000, error: 3000 };
 
 /** MMB panel geometry (80 §2.1/§2.3). */
 const PANEL_W = 176;
@@ -211,12 +220,11 @@ const RAIL: ReadonlyArray<{ id: RailActionId; icon: string; tip: string } | { se
   { id: "praise", icon: "☆", tip: "Похвалить" },
   { id: "stop_turn", icon: "▢", tip: "Остановить ход" },
   { sep: true },
-  { id: "call", icon: "💬", tip: "Позвать / поговорить" },
   { id: "rest", icon: "☾", tip: "Отдохнуть" },
   { sep: true },
 ];
 
-/** The 6 action tiles of the MMB panel in grid order (80 §2.2): id, label lines, SVG paths. */
+/** The 6 action tiles of the MMB panel in 2×3 grid order (80 §2.2, D23): no «Позвать». */
 interface PanelTile {
   id: RailActionId;
   label: string[];
@@ -243,11 +251,6 @@ const PANEL_TILES: readonly PanelTile[] = [
     id: "stop_turn",
     label: ["Остановить", "ход"],
     icon: '<rect x="7" y="5.5" width="3.2" height="13" rx="1"/><rect x="13.8" y="5.5" width="3.2" height="13" rx="1"/>',
-  },
-  {
-    id: "call",
-    label: ["Позвать"],
-    icon: '<path d="M4.5 6.5A2.5 2.5 0 0 1 7 4h10a2.5 2.5 0 0 1 2.5 2.5v6A2.5 2.5 0 0 1 17 15h-4.5L8 18.5V15H7a2.5 2.5 0 0 1-2.5-2.5v-6Z"/>',
   },
   {
     id: "rest",
@@ -321,7 +324,7 @@ function visibleBubbleRects(doc: Document): Box[] {
   const out: Box[] = [];
   for (const selector of [
     ".len-cloud",
-    ".len-sb",
+    ".len-sb.is-visible",
     ".yui-bubble.is-visible:not([data-cmd-aside])",
   ]) {
     for (const node of doc.querySelectorAll<HTMLElement>(selector)) {
@@ -335,9 +338,6 @@ function visibleBubbleRects(doc: Document): Box[] {
 }
 
 export function createLenLayers(deps: LenLayersDeps): LenLayers {
-  const now = deps.now ?? Date.now;
-  const setIntervalImpl = deps.setInterval ?? ((fn, ms) => globalThis.setInterval(fn, ms));
-  const clearIntervalImpl = deps.clearInterval ?? ((id) => globalThis.clearInterval(id as number));
   let snap: LenSnapshot | null = null;
   // The 250 ms tick timer exists only while the layer is on screen: a hidden layer has nothing to
   // refresh, and in idle it is the only thing this timer would wake for.
@@ -349,6 +349,11 @@ export function createLenLayers(deps: LenLayersDeps): LenLayers {
   const setHidden = (node: HTMLElement, hidden: boolean): void => {
     if (node.hidden !== hidden) node.hidden = hidden;
   };
+  const now = deps.now ?? Date.now;
+  const setIntervalImpl = deps.setInterval ?? ((fn, ms) => globalThis.setInterval(fn, ms));
+  const clearIntervalImpl = deps.clearInterval ?? ((id) => globalThis.clearInterval(id as number));
+  const setTimeoutImpl = deps.setTimeout ?? ((fn, ms) => globalThis.setTimeout(fn, ms));
+  const clearTimeoutImpl = deps.clearTimeout ?? ((id) => globalThis.clearTimeout(id as number));
   const syncTimer = (): void => {
     const want = !layer.hidden;
     if (want && timer === null) {
@@ -497,6 +502,93 @@ export function createLenLayers(deps: LenLayersDeps): LenLayers {
   let clearSince: number | null = null;
   let lastDimCheck = 0;
 
+  // Status bubble visibility (D24 / AC-116): hidden in idle unless a tap peeked it, or while a
+  // terminal state still owes its minimum on-screen time before the bubble may leave.
+  let peekUntil: number | null = null;
+  let prevState: LenState | null = null;
+  let prevStatus: LenStatusFrame | null = null;
+  let stateEnteredAt = 0;
+  let minHold: { status: LenStatusFrame; until: number } | null = null;
+  let wakeTimer: unknown = null;
+
+  const statusPeekMs = (): number => {
+    const raw = deps.statusPeekMs?.() ?? STATUS_PEEK_DEFAULT_MS;
+    return Number.isFinite(raw) && raw >= STATUS_PEEK_MIN_MS && raw <= STATUS_PEEK_MAX_MS
+      ? raw
+      : STATUS_PEEK_DEFAULT_MS;
+  };
+
+  function clearWakeTimer(): void {
+    if (wakeTimer !== null) {
+      clearTimeoutImpl(wakeTimer);
+      wakeTimer = null;
+    }
+  }
+
+  /** Bubble source for the current snapshot: the state to draw, or null while it should stay hidden. */
+  function bubbleSource(n: number): LenStatusFrame | null {
+    const st = snap?.status;
+    if (!st || !snap) return null;
+    const view = viewOf(snap);
+    if (!view) return null;
+    if (st.state !== "idle" || view.panic || view.pendingCount > 0) return st;
+    if (minHold) {
+      if (n < minHold.until) return minHold.status;
+      minHold = null;
+    }
+    if (peekUntil !== null) {
+      if (n < peekUntil) return st;
+      peekUntil = null;
+    }
+    return null;
+  }
+
+  /** One wake-up at the exact peek / minimum-hold deadline (the 250 ms tick alone would be late). */
+  function scheduleBubbleWake(n: number): void {
+    clearWakeTimer();
+    const st = snap?.status;
+    if (!st || st.state !== "idle") return;
+    const deadline = minHold ? minHold.until : peekUntil;
+    if (deadline === null || deadline === undefined) return;
+    wakeTimer = setTimeoutImpl(() => {
+      wakeTimer = null;
+      tick();
+    }, Math.max(0, deadline - n));
+  }
+
+  function setBubbleVisible(visible: boolean): void {
+    if (sb.classList.contains("is-visible") === visible) return;
+    sb.classList.toggle("is-visible", visible);
+    sb.setAttribute("aria-hidden", visible ? "false" : "true");
+  }
+
+  /** Records state arrivals so a leaving success/error keeps its bubble for the minimum time. */
+  function trackState(s: LenSnapshot): void {
+    const st = s.status;
+    if (!st) return;
+    if (st.state === prevState) {
+      prevStatus = st;
+      return;
+    }
+    const at = now();
+    if (st.state === "idle" && prevState !== null && prevStatus) {
+      const min = MIN_SHOW_MS[prevState] ?? 0;
+      const until = stateEnteredAt + min;
+      minHold = min > 0 && at < until ? { status: prevStatus, until } : null;
+    } else if (st.state !== "idle") {
+      minHold = null;
+    }
+    prevState = st.state;
+    prevStatus = st;
+    stateEnteredAt = at;
+  }
+
+  function peekStatus(): void {
+    if (!snap || !snap.status) return;
+    peekUntil = now() + statusPeekMs();
+    tick();
+  }
+
   function openActions(): boolean {
     if (!panelAllowed) return false;
     if (actionsOpen) return true;
@@ -643,15 +735,19 @@ export function createLenLayers(deps: LenLayersDeps): LenLayers {
 
   function syncPanelButtons(): void {
     const v = snap ? viewOf(snap) : null;
+    const patOff = deps.isPatDisabled?.() ?? false;
     for (const [id, b] of panelButtons) {
       const offlineDisabled = id !== "stop_turn" && !!v?.offline;
-      const disabled = offlineDisabled || (id === "stop_turn" && !v?.turnActive);
+      const patDisabled = id === "pat" && patOff;
+      const disabled = offlineDisabled || patDisabled || (id === "stop_turn" && !v?.turnActive);
       if (b.disabled !== disabled) b.disabled = disabled;
       const title = offlineDisabled
         ? "Лен недоступен"
-        : id === "stop_turn" && disabled
-          ? "Нет активного хода"
-          : "";
+        : patDisabled
+          ? t("masculine.pat_disabled")
+          : id === "stop_turn" && disabled
+            ? "Нет активного хода"
+            : "";
       if (b.title !== title) b.title = title;
     }
     if (panelStop.disabled) panelStop.disabled = false;
@@ -659,12 +755,17 @@ export function createLenLayers(deps: LenLayersDeps): LenLayers {
 
   function render(s: LenSnapshot): void {
     snap = s;
+    trackState(s);
     const v = viewOf(s);
     setHidden(layer, v === null);
     syncTimer();
     if (!v || !s.status) {
       panelAllowed = false;
       closeActions({ immediate: true });
+      peekUntil = null;
+      minHold = null;
+      clearWakeTimer();
+      setBubbleVisible(false);
       return;
     }
     const pending = s.pending;
@@ -672,9 +773,13 @@ export function createLenLayers(deps: LenLayersDeps): LenLayers {
     const showExpired = !v.panic && pending.length === 0 && s.expired !== null;
     panelAllowed = v.railVisible && !showExpired;
     setHidden(rail, !(deps.showRail ?? false) || !v.railVisible || showExpired);
+    const patOff = deps.isPatDisabled?.() ?? false;
     for (const [id, b] of railButtons) {
-      const disabled = !v.railEnabled || (id === "stop_turn" && !v.turnActive);
+      const patDisabled = id === "pat" && patOff;
+      const disabled = !v.railEnabled || patDisabled || (id === "stop_turn" && !v.turnActive);
       if (b.disabled !== disabled) b.disabled = disabled;
+      const title = patDisabled ? t("masculine.pat_disabled") : "";
+      if (b.title !== title) b.title = title;
     }
     stop.disabled = false; // STOP stays pressable even offline
     setHidden(cloud, !v.cloudVisible);
@@ -729,8 +834,11 @@ export function createLenLayers(deps: LenLayersDeps): LenLayers {
     if (layer.hidden) return;
     if (typeof document !== "undefined" && document.visibilityState === "hidden") return;
     const n = now();
-    const lines = bubbleLines(snap.status, n);
-    const nextTone = tone(snap.status.state);
+    const shown = bubbleSource(n);
+    setBubbleVisible(shown !== null);
+    const source = shown ?? snap.status;
+    const lines = bubbleLines(source, n);
+    const nextTone = tone(source.state);
     if (sb.dataset.tone !== nextTone) sb.dataset.tone = nextTone;
     setText(sbL1, lines.line1);
     setText(sbL2, lines.line2 ?? "");
@@ -738,7 +846,7 @@ export function createLenLayers(deps: LenLayersDeps): LenLayers {
     const nextTitle = lines.title ?? "";
     if (sbL2.title !== nextTitle) sbL2.title = nextTitle;
     setHidden(sbDots, !lines.dots);
-    const sec = counterSeconds(snap.status, n);
+    const sec = counterSeconds(source, n);
     setText(sbCount, sec === null ? "" : `${sec} с`);
     const view = viewOf(snap);
     const th = view?.cloudVisible ? deps.thoughts.current(n) : null;
@@ -750,7 +858,9 @@ export function createLenLayers(deps: LenLayersDeps): LenLayers {
       setText(cloudMore, th.more > 0 ? `+${th.more} ещё` : "");
       setHidden(cloudMore, th.more === 0);
     }
+    syncPanelButtons();
     relayout();
+    scheduleBubbleWake(n);
   }
 
   // Esc closes; a press outside the panel closes it and is swallowed so no body reaction fires;
@@ -785,10 +895,12 @@ export function createLenLayers(deps: LenLayersDeps): LenLayers {
     closeActions,
     toggleActions,
     isActionsOpen: () => actionsOpen,
+    peekStatus,
     el: layer,
     dispose() {
       if (timer !== null) clearIntervalImpl(timer);
       timer = null;
+      clearWakeTimer();
       if (closeTimer !== null) clearTimeout(closeTimer);
       closeTimer = null;
       document.removeEventListener("keydown", onKeyDown);

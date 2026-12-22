@@ -18,3 +18,9 @@ export {
 } from "./io/step-aside-client";
 export { wireClickThrough } from "./wire/wire-click-through";
 export { wirePresentationHold } from "./wire/wire-presentation-hold";
+export {
+  resolveHintMs,
+  stepAsideHintText,
+  wireStepAsideHint,
+  type StepAsideHintSurface,
+} from "./wire/wire-step-aside-hint";

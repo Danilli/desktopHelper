@@ -38,8 +38,6 @@ export interface StatusLabelDraw {
 
 const SCREEN_PATHS =
   '<path d="M2 12s3.6-6.5 10-6.5S22 12 22 12s-3.6 6.5-10 6.5S2 12 2 12Z"/><circle cx="12" cy="12" r="2.6"/>';
-const CAPTURE_PATHS =
-  '<path d="M4 8.5V6a2 2 0 0 1 2-2h2.5M15.5 4H18a2 2 0 0 1 2 2v2.5M20 15.5V18a2 2 0 0 1-2 2h-2.5M8.5 20H6a2 2 0 0 1-2-2v-2.5"/><circle cx="12" cy="12" r="2.4"/>';
 const VOICE_PATHS =
   '<rect x="9" y="3" width="6" height="11" rx="3"/><path d="M6 11a6 6 0 0 0 12 0M12 17v4"/>';
 const TOOL_PATHS = '<polyline points="4 17 10 11 4 5"/><line x1="12" y1="19" x2="20" y2="19"/>';
@@ -52,7 +50,6 @@ const ACTION_PATHS =
 const SEGMENT_PATHS: Record<StatusSegmentKey, string> = {
   allCommands: PADLOCK_PATHS,
   screen: SCREEN_PATHS,
-  capture: CAPTURE_PATHS,
   voice: VOICE_PATHS,
   tool: TOOL_PATHS,
   rest: DND_PATHS,
@@ -67,8 +64,6 @@ function buttonClassOf(seg: StatusSegmentDraw): string {
       return "yui-status__allow-all-btn";
     case "screen":
       return "yui-status__screen";
-    case "capture":
-      return "yui-status__capture";
     case "voice":
       return clsx("yui-status__voice", seg.voiceToggle && "is-toggle");
     case "tool":
@@ -137,7 +132,6 @@ function StatusSegment({ seg, disclosure }: StatusSegmentProps) {
           attrs={{ className: "yui-status__icon", ...ICON_ATTRS }}
           paths={SEGMENT_PATHS[seg.key]}
         />
-        {seg.key === "capture" && <span className="yui-status__capture-dot" aria-hidden="true" />}
         {seg.key === "voice" && (
           <span className="yui-status__dot" data-voice={seg.voiceState} aria-hidden="true" />
         )}

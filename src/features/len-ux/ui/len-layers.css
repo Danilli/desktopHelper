@@ -19,7 +19,9 @@
 /* status bubble — top band, centered over the avatar stage */
 .len-sb { position: absolute; left: calc(var(--ox) + (100% - var(--ox)) / 2); top: 14px; transform: translateX(-50%); min-width: 150px; max-width: 360px;
   padding: 7px 14px 7px 12px; border-radius: 20px; background: rgba(24, 26, 32, .88); color: #f2f4f8;
-  display: grid; grid-template-columns: auto 1fr auto; column-gap: 9px; align-items: center; font-size: 13px; }
+  display: grid; grid-template-columns: auto 1fr auto; column-gap: 9px; align-items: center; font-size: 13px;
+  opacity: 0; transition: opacity .25s ease; pointer-events: none; }
+.len-sb.is-visible { opacity: 1; }
 .len-sb__dot { width: 9px; height: 9px; border-radius: 50%; grid-row: 1; background: #3ec9b0; }
 .len-sb[data-tone="work"] .len-sb__dot { background: #f5c451; }
 .len-sb[data-tone="attention"] .len-sb__dot { background: #ff9a3c; }
@@ -100,7 +102,9 @@
 .len-actions__icon { display: inline-flex; line-height: 0; }
 .len-actions__label { display: flex; flex-direction: column; align-items: center; font-size: 11px; font-weight: 600;
   line-height: 1.2; text-align: center; }
-.len-actions__sep { height: 1px; margin: 8px 0; background: rgba(255, 255, 255, .12); }
+/* 6 tiles in 3 rows: 24 (head) + 174 (grid) + 15 (separator) + 46 (STOP) = 259, the content
+   height of the 281 px plate inside 10 px padding and 1 px border. */
+.len-actions__sep { height: 1px; margin: 7px 0; background: rgba(255, 255, 255, .12); }
 .len-actions__stop { position: relative; display: flex; align-items: center; gap: 10px; box-sizing: border-box;
   width: 156px; height: 46px; padding: 0 14px; border-radius: 12px; overflow: hidden;
   border: 1px solid rgba(255, 94, 108, .65); background: rgba(216, 52, 74, .18); color: #ffb6bd;
@@ -156,6 +160,7 @@
 /* Less animation when the OS asks for it: the dots, the card pulse and the panel transitions stop. */
 @media (prefers-reduced-motion: reduce) {
   .len-sb__dots::after, .len-l2 { animation: none; }
+  .len-sb { transition: none; }
   .len-actions, .len-actions.is-dim { transition: none; }
   .len-actions:not([hidden]) .len-actions__plate,
   .len-actions.is-closing .len-actions__plate { animation: none; }

@@ -2,5 +2,6 @@
   "summon_global": "CmdOrCtrl+Shift+Y",
   "push_to_talk": "",
   "len_stop": "Ctrl+Alt+Shift+S",
-  "dances_window": "Ctrl+Alt+Shift+D"
+  "dances_window": "Ctrl+Alt+Shift+D",
+  "len_step_aside_resume": "Ctrl+Alt+Shift+R"
 }

@@ -30,7 +30,6 @@ export interface StatusSegmentsInput {
   allCommandsOn: boolean;
   turnOffAllCommands: () => void;
   screenOn: boolean;
-  captureOn: boolean;
   voice: VoiceInputStatusSnapshot;
   tool: { state: ToolMark; label: string } | null;
   restState: RestState | null;
@@ -146,7 +145,6 @@ export function resolveInfo(notice: TurnNotice | null, clear: () => void): Activ
 export function activeSegmentKeys(state: {
   allCommandsOn: boolean;
   screenOn: boolean;
-  captureOn: boolean;
   voiceVisible: boolean;
   hasTool: boolean;
   dndOn: boolean;
@@ -157,7 +155,6 @@ export function activeSegmentKeys(state: {
   const keys = new Set<StatusSegmentKey>();
   if (state.allCommandsOn) keys.add("allCommands");
   if (state.screenOn) keys.add("screen");
-  if (state.captureOn) keys.add("capture");
   if (state.voiceVisible) keys.add("voice");
   if (state.hasTool) keys.add("tool");
   if (state.dndOn) keys.add("rest");
@@ -172,7 +169,6 @@ export function buildStatusSegments({
   allCommandsOn,
   turnOffAllCommands,
   screenOn,
-  captureOn,
   voice,
   tool,
   restState,
@@ -213,20 +209,6 @@ export function buildStatusSegments({
       action: onOpenSettings && {
         label: t("screen.action_open_page"),
         onClick: () => onOpenSettings("react"),
-      },
-    });
-  }
-  if (captureOn) {
-    const label = t("capture.watching");
-    segments.push({
-      key: "capture",
-      ariaLabel: label,
-      detail: label,
-      expanded: expanded === "capture",
-      tabIndex: 0,
-      action: onOpenSettings && {
-        label: t("capture.action_open_page"),
-        onClick: () => onOpenSettings("perms"),
       },
     });
   }

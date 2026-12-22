@@ -173,7 +173,6 @@ async function bootstrap(): Promise<BootstrapHandle> {
   // Tool tells stay with the character in both window modes, so the status label backs the local surfaces.
   const statusLabel = createStatusLabel({
     mount: root,
-    settings: settingsStores.screenshotSettings,
     screenSettings: settingsStores.screenSettings,
     voice: voiceInputStatus,
     rest: activeHours,

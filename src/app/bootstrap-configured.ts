@@ -54,6 +54,7 @@ import {
   type EffectiveHold,
   wireClickThrough,
   wirePresentationHold,
+  wireStepAsideHint,
 } from "../features/step-aside";
 import type { ThreadReactionDeps } from "../features/threads";
 import { threadEventId, wireThreadTurns } from "../features/threads";
@@ -317,6 +318,16 @@ const realFactories: ConfiguredBootstrapFactories = {
     const stepAside = createStepAsideClient();
     register(stepAside.dispose);
     await stepAside.ready;
+    // D27 / AC-119: the manual Step aside hint in the speech bubble before the windows hide.
+    register(
+      wireStepAsideHint({
+        client: stepAside,
+        surfaces,
+        hintMs: () => config.get().avatar.len_ux.step_aside_hint_ms,
+        accelerator: () => config.get().hotkeys.len_step_aside_resume ?? "",
+        log,
+      }),
+    );
     const screenLock = createScreenLock();
     register(screenLock.dispose);
     await screenLock.ready;
@@ -750,10 +761,11 @@ const realFactories: ConfiguredBootstrapFactories = {
       hitTest,
       speech: surfaces,
       host: {
-        openChat: () => surfaces.summonInput(),
         stopTurn: () => lenStopTurn.fn(),
         startRest: () => settings.restSettings.start("hour"),
       },
+      statusPeekMs: () => config.get().avatar.len_ux.status_peek_ms,
+      masculineEnabled: () => settings.masculineSettings.get().enabled,
       isPerched: () => renderer.isPerched() || (peekState?.active() ?? false),
       leavePerch: createLeavePerch({
         isSitting: () => locomotion.armedSit() !== null,
@@ -839,6 +851,20 @@ const realFactories: ConfiguredBootstrapFactories = {
           surfaces.beginSpeech();
           surfaces.pushSpeech(t("hotkey.register_failed", { accelerator }));
           surfaces.endSpeech();
+        },
+      },
+      stepAsideResume: {
+        accelerator: cfg.hotkeys.len_step_aside_resume ?? "",
+        onPress: () => {
+          if (!stepAside.isAway()) {
+            log.debug("step_aside_resume_noop");
+            return;
+          }
+          void stepAside
+            .resume()
+            .catch((error: unknown) =>
+              log.warn("step_aside_resume_failed", { error: String(error) }),
+            );
         },
       },
       isInputBlocked: () => entrance?.isRunning() ?? false,

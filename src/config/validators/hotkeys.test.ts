@@ -72,3 +72,40 @@ describe("validateHotkeys — push_to_talk type", () => {
     }
   });
 });
+
+describe("validateHotkeys — len_step_aside_resume", () => {
+  it("keeps a configured accelerator", () => {
+    const out = validateHotkeys(FILE, { len_step_aside_resume: "Ctrl+Alt+Shift+R" });
+    expect(out.len_step_aside_resume).toBe("Ctrl+Alt+Shift+R");
+  });
+
+  it("leaves the key undefined when the file omits it and disables it on an empty string", () => {
+    expect("len_step_aside_resume" in validateHotkeys(FILE, {})).toBe(false);
+    expect(validateHotkeys(FILE, { len_step_aside_resume: "" }).len_step_aside_resume).toBe("");
+  });
+
+  it("rejects a non-string value", () => {
+    try {
+      validateHotkeys(FILE, { len_step_aside_resume: 42 });
+      expect.unreachable("validateHotkeys should have thrown");
+    } catch (e) {
+      expect(e).toBeInstanceOf(ConfigError);
+      const err = e as ConfigError;
+      expect(err.issues.some((i) => i.includes("len_step_aside_resume must be a string"))).toBe(true);
+    }
+  });
+
+  it("reports a duplicate accelerator shared with another key", () => {
+    try {
+      validateHotkeys(FILE, {
+        len_stop: "Ctrl+Alt+Shift+S",
+        len_step_aside_resume: "Ctrl+Alt+Shift+S",
+      });
+      expect.unreachable("validateHotkeys should have thrown");
+    } catch (e) {
+      expect(e).toBeInstanceOf(ConfigError);
+      const err = e as ConfigError;
+      expect(err.issues).toContain("hotkey_duplicate: Ctrl+Alt+Shift+S");
+    }
+  });
+});
