@@ -1,0 +1,22 @@
+# dev-box:node26-rust — dev-box с Rust/Tauri-зависимостями для тяжёлых проверок YUI вне VPS (GR-P0-2, AC-ARCH-23).
+# build: docker build -f Dockerfile.rust -t dev-box:node26-rust .
+FROM dev-box:node26
+
+ENV RUSTUP_HOME=/usr/local/rustup \
+    CARGO_HOME=/usr/local/cargo \
+    PATH=/usr/local/cargo/bin:$PATH
+
+# Системные библиотеки Tauri v2 (Linux-цель: cargo check/clippy) + тулчейн сборки.
+RUN apt-get update \
+ && apt-get install -y --no-install-recommends \
+      build-essential pkg-config libssl-dev file patchelf curl ca-certificates \
+      libwebkit2gtk-4.1-dev libgtk-3-dev libsoup-3.0-dev libjavascriptcoregtk-4.1-dev \
+      librsvg2-dev libxdo-dev libayatana-appindicator3-dev \
+ && rm -rf /var/lib/apt/lists/*
+
+# Rust минимальный профиль (rustc/cargo), версия = rust-version из src-tauri/Cargo.toml (1.89).
+RUN curl --proto '=https' --tlsv1.2 -sSf https://sh.rustup.rs \
+      | sh -s -- -y --profile minimal --default-toolchain 1.89.0 \
+ && rustc --version && cargo --version
+
+WORKDIR /workspace
