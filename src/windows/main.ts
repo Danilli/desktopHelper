@@ -388,6 +388,17 @@ async function bootstrap(): Promise<BootstrapHandle> {
     };
     applyAvatarScale();
     register(config.subscribeUser(applyAvatarScale));
+    // Pose change speed per axis (106 R-5): applied at boot and on every user.json save/hot-reload.
+    const applyPoseRate = (): void => {
+      renderer.setPoseRate(config.getUserConfig().pose_rate ?? { idle: 1, sit: 1 });
+    };
+    applyPoseRate();
+    register(config.subscribeUser(applyPoseRate));
+    // Masculine motion style (106 M1/M8): follows the yui.masculine switch, live.
+    const applyMasculine = (): void =>
+      renderer.setMasculine(settingsStores.masculineSettings.get().enabled);
+    applyMasculine();
+    register(settingsStores.masculineSettings.subscribe(applyMasculine));
     if (isTauri()) {
       void import("@tauri-apps/api/event")
         .then(({ listen }) =>

@@ -44,6 +44,8 @@ interface TapSourceDeps {
    * `proactive.touch_*` (D10). `tap_bored` and the `head_pat` cue stay.
    */
   reactions?: TapReactions;
+  /** Masculine motion style: while on, a head-pat hold does not offer the `proactive.head_pat` cue (106 M-4). */
+  isMasculine?: () => boolean;
 }
 
 export interface TapReactions {
@@ -120,7 +122,12 @@ export function createTapSource(deps: TapSourceDeps): TapSource {
       }
 
       const cue = deps.config.region_cues?.head;
-      if (!withCue || !cue || ts - lastTouchCueTs < deps.config.touch_cue_cooldown_ms) {
+      if (
+        !withCue ||
+        !cue ||
+        deps.isMasculine?.() === true ||
+        ts - lastTouchCueTs < deps.config.touch_cue_cooldown_ms
+      ) {
         return;
       }
       lastTouchCueTs = ts;

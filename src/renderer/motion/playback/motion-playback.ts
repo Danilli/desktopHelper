@@ -3,6 +3,8 @@
 
 import type { VRM } from "@pixiv/three-vrm";
 import * as THREE from "three";
+import type { PoseRate } from "../../../config/user-config";
+import { normalizePoseRate } from "../../../config/user-config";
 import type { MotionRegistry } from "../../../contract";
 import type { Logger } from "../../../logger";
 import type { VrmParticipant } from "../../vrm-participant";
@@ -65,6 +67,10 @@ export interface MotionPlayback extends VrmParticipant {
   currentTime(): number | null;
   setRegistry(registry: MotionRegistry): void;
   setIdleVariants(paths: readonly string[]): void;
+  /** Pose change speed per axis (106 R-5): applies from the next variant pick, without restarting the clip. */
+  setPoseRate(rate: PoseRate): void;
+  /** Masculine motion style (106 M8): applies from the next variant pick, without restarting the clip. */
+  setMasculine(on: boolean): void;
   /** Share of the pose (0..1) coming from grounded actions — follows the crossfade. */
   groundedWeight(): number;
 }
@@ -81,6 +87,10 @@ export function createMotionPlayback(deps: {
   let motionRegistry: MotionRegistry | undefined = deps.registry;
   /** User-selected ambient idle variants; null until the settings overlay is applied. */
   let idleVariants: readonly string[] | null = null;
+  /** Pose change speed per axis (106 M4–M5); default 1.0 each. */
+  let poseRate: PoseRate = { idle: 1, sit: 1 };
+  /** Masculine motion style (106 M2–M3); default off. */
+  let masculine = false;
   /** The pool a resolve may pick from: the ambient selection where there is one, and no dead clip. */
   function liveVariants(id: string, variants: readonly string[]): readonly string[] {
     // A supplied list is the whole pool: the caller already picked it from the catalog.
@@ -89,7 +99,11 @@ export function createMotionPlayback(deps: {
   }
   /** Every controller resolves the ambient pool through the live selection. */
   function newMotionController(registry: MotionRegistry): MotionController {
-    return createMotionController(registry, { variantFilter: liveVariants });
+    return createMotionController(registry, {
+      variantFilter: liveVariants,
+      poseRate,
+      masculine,
+    });
   }
   let controller: MotionController | undefined = motionRegistry
     ? newMotionController(motionRegistry)
@@ -167,7 +181,7 @@ export function createMotionPlayback(deps: {
       if (!controller || !id) return;
       // if cycle motion, hold settling final frame for cycle_dwell_ms then swap.
       const isCycle = controller.current()?.cycle ?? false;
-      const dwell = motionRegistry?.[id]?.cycle_dwell_ms;
+      const dwell = controller.current()?.cycle_dwell_ms;
       const swap = (): void => completeMotion(id);
       if (kept.park(id, swap)) return;
       cycleDwell.onFinish(isCycle, dwell, swap);
@@ -383,6 +397,20 @@ export function createMotionPlayback(deps: {
     controller?.invalidatePool(IDLE_POOL_ID);
   }
 
+  function setPoseRate(rate: PoseRate): void {
+    const next = normalizePoseRate(rate);
+    if (next.idle === poseRate.idle && next.sit === poseRate.sit) return;
+    poseRate = next;
+    log.info("pose_rate_apply", { idle: next.idle, sit: next.sit });
+    controller?.setPoseRate(next);
+  }
+
+  function setMasculine(on: boolean): void {
+    if (masculine === on) return;
+    masculine = on;
+    controller?.setMasculine(on);
+  }
+
   return {
     onVrmLoaded(next) {
       vrm = next;
@@ -452,6 +480,8 @@ export function createMotionPlayback(deps: {
     },
     setRegistry,
     setIdleVariants,
+    setPoseRate,
+    setMasculine,
     groundedWeight() {
       let grounded = 0;
       let all = 0;

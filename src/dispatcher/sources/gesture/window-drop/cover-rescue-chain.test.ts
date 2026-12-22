@@ -20,6 +20,7 @@ const CFG: WindowSugarConfig = {
   input_quiet_ms: 1200,
   peek_ms: 1400,
   push_delay_ms: 500,
+  auto_sit_ms: 150,
 };
 
 const MONITOR: ScreenMonitor = {

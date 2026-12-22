@@ -277,6 +277,8 @@ const realFactories: ConfiguredBootstrapFactories = {
       climbSettings,
       fallSettings,
       windowSugarSettings,
+      dropStaySettings,
+      masculineSettings,
       entranceSettings,
       hintSettings,
       lastTogetherSettings,
@@ -666,6 +668,7 @@ const realFactories: ConfiguredBootstrapFactories = {
       peekActive: () => peekState?.active() ?? false,
       fallSettings,
       windowSugarSettings,
+      dropStaySettings,
       climbSettings,
       // The perch and climb loops start behind async imports, so this reads the const below.
       isFree: () => availability.isFree(),
@@ -755,6 +758,7 @@ const realFactories: ConfiguredBootstrapFactories = {
         startRest: () => settings.restSettings.start("hour"),
       },
       isPerched: () => renderer.isPerched() || (peekState?.active() ?? false),
+      isMasculine: () => masculineSettings.get().enabled,
       leavePerch: createLeavePerch({
         isSitting: () => locomotion.armedSit() !== null,
         isPeeking: () => peekState?.active() ?? false,
@@ -793,6 +797,7 @@ const realFactories: ConfiguredBootstrapFactories = {
       cameraSettings: settings.cameraSettings,
       register,
       reactions: lenUx.reactions,
+      isMasculine: () => masculineSettings.get().enabled,
     });
     ensureActive();
     const askPerformance = wireAskPerformance({

@@ -32,6 +32,8 @@ export interface MotionPorts {
   toolPanels?: SwitchRowStore;
   climb?: SwitchRowStore;
   fall?: SwitchRowStore;
+  dropStay?: SwitchRowStore;
+  masculine?: SwitchRowStore;
   windowSugar?: SwitchRowStore;
   entrance?: SwitchRowStore;
   idleThrottle: SwitchRowStore;
@@ -50,6 +52,8 @@ export function createMotionPorts(deps: {
   toolPanelsSettings?: SwitchRowStore;
   climbSettings?: SwitchRowStore;
   fallSettings?: SwitchRowStore;
+  dropStaySettings?: SwitchRowStore;
+  masculineSettings?: SwitchRowStore;
   windowSugarSettings?: SwitchRowStore;
   entranceSettings?: SwitchRowStore;
   idleThrottleSettings: SwitchRowStore;
@@ -74,6 +78,8 @@ export function createMotionPorts(deps: {
     toolPanels: deps.toolPanelsSettings && rowStore(deps.toolPanelsSettings),
     climb: deps.climbSettings && rowStore(deps.climbSettings),
     fall: deps.fallSettings && rowStore(deps.fallSettings),
+    dropStay: deps.dropStaySettings && rowStore(deps.dropStaySettings),
+    masculine: deps.masculineSettings && rowStore(deps.masculineSettings),
     windowSugar: deps.windowSugarSettings && rowStore(deps.windowSugarSettings),
     entrance: deps.entranceSettings && rowStore(deps.entranceSettings),
     idleThrottle: rowStore(deps.idleThrottleSettings),

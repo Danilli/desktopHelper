@@ -1,4 +1,8 @@
 {
+  "masculine": {
+    "idle_variants": [],
+    "dance_variants": []
+  },
   "idle": {
     "vrma_path": "/motions/calm.vrma",
     "variants": [

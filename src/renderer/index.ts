@@ -443,6 +443,8 @@ export function createRenderer(options: RendererOptions): Renderer {
     },
     setZoom: rig.setZoom,
     setAvatarScale: rig.setAvatarScale,
+    setPoseRate: motion.setPoseRate,
+    setMasculine: motion.setMasculine,
     setOrbit: rig.setOrbit,
     getCharacterAnchor: probes.getCharacterAnchor,
     getFrameFit: probes.getFrameFit,

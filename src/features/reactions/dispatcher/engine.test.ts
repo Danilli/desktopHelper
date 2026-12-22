@@ -421,3 +421,57 @@ describe("perchOnly — seated or peeking on a window", () => {
     expect(out?.motion).toBeUndefined();
   });
 });
+
+describe("masculine pat gate (105 AC-142 / 106 AC-145)", () => {
+  const patCfg = cfg({
+    rules: [
+      rule(
+        "pat.head",
+        { trigger: "pat", zone: "head" },
+        { emotion: { id: "relaxed" }, motion: { id: "head_pat" }, replica: { text: "pat" } },
+        { cooldown_ms: 0 },
+      ),
+      rule(
+        "action.pat.default",
+        { trigger: "action", action: "pat" },
+        { emotion: { id: "happy" } },
+        { cooldown_ms: 0 },
+      ),
+      rule("tap.head", { trigger: "tap", zone: "head" }, { emotion: { id: "happy" } }, { cooldown_ms: 0 }),
+    ],
+  });
+
+  function makeMasculine(on: () => boolean) {
+    const logs: ReactionLogEntry[] = [];
+    const engine = createReactionEngine(patCfg, {
+      world: () => WORLD,
+      masculine: on,
+      log: (l) => logs.push(l),
+    });
+    return { engine, logs };
+  }
+
+  it("while on, a pat hold gives no pat rule, no charge and logs pat_suppressed", () => {
+    const { engine, logs } = makeMasculine(() => true);
+
+    expect(engine.dispatch({ trigger: "pat", zone: "head", ts: 1 })).toBeNull();
+    expect(engine.getCharge()).toBe(0);
+    expect(engine.dispatch({ trigger: "action", action: "pat", ts: 2 })).toBeNull();
+    expect(engine.getCharge()).toBe(0);
+    expect(logs.at(-1)).toMatchObject({ event: "pat_suppressed", data: { reason: "masculine" } });
+
+    // A short tap on the head still reacts.
+    expect(engine.dispatch(tap(3, "head"))?.rule_id).toBe("tap.head");
+  });
+
+  it("after switching off, pat and charge work again", () => {
+    let on = true;
+    const { engine } = makeMasculine(() => on);
+    expect(engine.dispatch({ trigger: "pat", zone: "head", ts: 1 })).toBeNull();
+    expect(engine.getCharge()).toBe(0);
+
+    on = false;
+    expect(engine.dispatch({ trigger: "pat", zone: "head", ts: 2 })?.rule_id).toBe("pat.head");
+    expect(engine.getCharge()).toBe(1);
+  });
+});

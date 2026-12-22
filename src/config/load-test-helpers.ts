@@ -110,8 +110,9 @@ export function avatarFixture(): AvatarConfig {
       push_margin_px: 16,
       push_cooldown_ms: 5000,
       input_quiet_ms: 1200,
-      peek_ms: 1400,
+      peek_ms: 1800,
       push_delay_ms: 500,
+      auto_sit_ms: 150,
     },
     tap: {
       spam_count: 4,
@@ -126,9 +127,10 @@ export function avatarFixture(): AvatarConfig {
     peek: {
       side_out_frac: 0.28,
       side_in_frac: 0.23,
-      inset_frac: 0.12,
+      inset_frac: 0.04,
       mirror_side: "right",
     },
+    window_sit: { seat_lift_px: 8 },
     walk: {
       interval_min_ms: 30_000,
       interval_max_ms: 60_000,
@@ -187,7 +189,7 @@ export function avatarFixture(): AvatarConfig {
         },
         glum: { emotions: ["sad", "sleepy", "embarrassed"], clips: ["stretch", "idle_10"] },
       },
-      edge_entries: { peek_in: { inset: 0.06 }, peek: { inset: 0.12, play_ms: 11500 } },
+      edge_entries: { peek_in: { inset: 0.06 }, peek: { inset: 0.04, play_ms: 11500 } },
       edge_release_ms: 600,
       pickup_hold_ms: 200,
     },

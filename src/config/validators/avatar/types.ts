@@ -308,6 +308,14 @@ export interface WindowSugarConfig {
   peek_ms: number;
   /** Delay from the peek's start to the push. */
   push_delay_ms: number;
+  /** Hold time over a window's top catch zone while dragging before she sits (auto-sit). */
+  auto_sit_ms: number;
+}
+
+/** Window-sit pose contact offset (`configs/avatar.json` → `window_sit`). */
+export interface WindowSitConfig {
+  /** How far above the window edge the hip pin sits, in points at 100% avatar scale. */
+  seat_lift_px: number;
 }
 
 /** Conversation attention gaze angles (degrees), timings (seconds) and roll damping. */
@@ -418,6 +426,8 @@ export interface AvatarConfig {
   tap: TapConfig;
   /** Side-peek geometry and mirroring knobs. */
   peek: PeekConfig;
+  /** Window-sit pose contact offset. */
+  window_sit: WindowSitConfig;
   /** Ambient floor-stroll knobs. */
   walk: WalkConfig;
   /** Ambient stroll knobs for a drag-origin window-top perch. */

@@ -35,9 +35,11 @@ import type {
   StageConfig,
   TapConfig,
   WalkConfig,
+  WindowSitConfig,
   WindowSugarConfig,
 } from "./types";
 import { validatePerchWalk, validateWalk } from "./walk";
+import { validateWindowSit } from "./window-sit";
 import { validateWindowSugar } from "./window-sugar";
 
 /**
@@ -70,6 +72,7 @@ export function validateAvatar(file: string, raw: unknown): AvatarConfig {
   const hit_test = validateHitTest(raw, ctx);
   const tap = validateTap(raw, ctx);
   const peek = validatePeek(raw, ctx);
+  const window_sit = validateWindowSit(raw, ctx);
   const walk = validateWalk(raw, ctx);
   const perch_walk = validatePerchWalk(raw, ctx);
   const fall = validateFall(raw, ctx);
@@ -93,6 +96,7 @@ export function validateAvatar(file: string, raw: unknown): AvatarConfig {
     hit_test: hit_test as HitTestKnobs,
     tap: tap as TapConfig,
     peek: peek as PeekConfig,
+    window_sit: window_sit as WindowSitConfig,
     walk: walk as WalkConfig,
     perch_walk: perch_walk as PerchWalkConfig,
     fall: fall as FallConfig,

@@ -292,6 +292,8 @@ export async function wireTurnCore(
     getEndpoints,
     getGuardrails,
     getConfig: () => config.get(),
+    seatLiftPx: () =>
+      config.get().avatar.window_sit.seat_lift_px * (config.getUserConfig().avatar_scale_pct / 100),
     getSecret: (name) => config.secrets.get(name),
     getFetch: () => selectFetch(),
     onUsage,

@@ -175,6 +175,10 @@ export interface Renderer {
   setZoom(z: number): void;
   /** Len user avatar scale (pct/100 clamped 0.6..1.2): scales her body around the feet and refits once. */
   setAvatarScale(scale: number): void;
+  /** Pose change speed per axis (106 R-5): idle and window_sit variant cycling; applies on the next pick. */
+  setPoseRate(rate: { idle: number; sit: number }): void;
+  /** Masculine motion style (106 M8): idle/dance pick the masculine pool; applies on the next pick. */
+  setMasculine(on: boolean): void;
   /**
    * Set orbit viewpoint (radians). azimuth is free (immediately applied); polar eases and narrows to [60°,120°]
    * while perched, then returns to saved free angle on perch release.

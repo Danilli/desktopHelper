@@ -111,17 +111,61 @@ export interface WindowDropSourceDeps {
   /** Injectable timer fns (fake timers in tests). */
   setInterval?: typeof setInterval;
   clearInterval?: typeof clearInterval;
+  /** Stay-where-dropped flag (105 S15): ON means a drag release never starts a fall. Default off. */
+  isDropStayEnabled?: () => boolean;
+  /** The user's Falling switch; only consulted for the `drop_settle` log mode. Default on. */
+  isFallEnabled?: () => boolean;
+  /** Auto-sit hold time over a top catch zone while dragging (105 S16); absent disables auto-sit. */
+  getAutoSitMs?: () => number;
+  /** Plays a motion locally (auto-sit arm/cancel) — the renderer's playMotion. */
+  playMotion?: (signal: { id: string; fade_ms?: number }) => unknown;
+  /** Wall clock (fake timers in tests). */
+  now?: () => number;
 }
 
 /** Where a dragged window's drop comes to rest: seated on a window, peeking from its edge, or on the floor. */
 export type DropSettle = "sat" | "peeked" | "floor";
 
+/** Which surface a drop settled on, for the `drop_settle` log line. */
+type DropSurface = "window" | "taskbar" | "air";
+
 /** What a settle pass landed on. `interrupted` is a sit whose sit-down a pickup cut short. */
 type SettleOutcome =
-  | { kind: "sit"; app: string | null; window_title: string | null }
-  | { kind: "peek"; side: "left" | "right"; app: string | null; window_title: string | null }
-  | { kind: "none" }
+  | { kind: "sit"; app: string | null; window_title: string | null; surface: DropSurface }
+  | {
+      kind: "peek";
+      side: "left" | "right";
+      app: string | null;
+      window_title: string | null;
+      surface: DropSurface;
+    }
+  | { kind: "none"; surface: DropSurface }
   | { kind: "interrupted" };
+
+/** Auto-sit hold detection cadence and hysteresis (105 S16). */
+const AUTO_SIT_POLL_MS = 50;
+const AUTO_SIT_OFF_MS = 150;
+const AUTO_SIT_HYSTERESIS_PX = 8;
+
+/** A taskbar row comes from `list_taskbars`: the shell's "Taskbar" window owned by Windows. */
+function isTaskbarWindow(w: WindowRect): boolean {
+  return w.name === "Taskbar" && w.ownerName === "Windows";
+}
+
+function surfaceOf(w: WindowRect): DropSurface {
+  return isTaskbarWindow(w) ? "taskbar" : "window";
+}
+
+/** How far `seat` sits outside `win`'s top catch zone, in points (0 when inside). */
+function outsideCatchZonePx(seat: ScreenPoint, win: WindowRect, charHpx: number): number {
+  const left = win.x;
+  const right = win.x + win.width;
+  const top = win.y - CATCH_U * charHpx;
+  const bottom = win.y + CATCH_D * charHpx;
+  const dx = seat.x < left ? left - seat.x : seat.x > right ? seat.x - right : 0;
+  const dy = seat.y < top ? top - seat.y : seat.y > bottom ? seat.y - bottom : 0;
+  return Math.max(dx, dy);
+}
 
 const RESTED = { sit: "sat", peek: "peeked", none: "floor" } as const satisfies Record<
   Exclude<SettleOutcome["kind"], "interrupted">,
@@ -175,6 +219,8 @@ export interface WindowDropSource {
   release(): void;
   /** Record at drag start whether a perch/peek is held, for the release that follows. */
   notePickup(): void;
+  /** The gesture ended in JS (pointerup); stop the drag poll but keep an armed sit for the release event. */
+  noteDragEnd(): void;
 }
 
 /**
@@ -270,6 +316,9 @@ export function createWindowDropSource(deps: WindowDropSourceDeps): WindowDropSo
     setInterval: deps.setInterval ?? setInterval,
     clearInterval: deps.clearInterval ?? clearInterval,
   };
+  const now = deps.now ?? (() => Date.now());
+  const isDropStayEnabled = deps.isDropStayEnabled ?? (() => false);
+  const isFallEnabled = deps.isFallEnabled ?? (() => true);
   const follow = createPerchFollow({
     windowBounds: deps.windowBounds,
     getWindow,
@@ -320,7 +369,7 @@ export function createWindowDropSource(deps: WindowDropSourceDeps): WindowDropSo
     if (!target) {
       log.debug("perch.host_gone_before_seat", { targetWindowNumber: dropped.windowNumber });
       perch.pushExit();
-      return { kind: "none" };
+      return { kind: "none", surface: "air" };
     }
     // Global top edge → pet-window-local px.
     const edgeLocalYpx = target.y - pos.y;
@@ -347,7 +396,12 @@ export function createWindowDropSource(deps: WindowDropSourceDeps): WindowDropSo
       });
     }
     perch.arm("sit", target.windowNumber, { x: target.x, y: target.y }, charHpx, "commit");
-    return { kind: "sit", app: target.ownerName, window_title: target.name };
+    return {
+      kind: "sit",
+      app: target.ownerName,
+      window_title: target.name,
+      surface: surfaceOf(target),
+    };
   }
 
   /** Commit a peek on `target`'s `side` edge — same shape as {@link commitSit}. */
@@ -386,7 +440,13 @@ export function createWindowDropSource(deps: WindowDropSourceDeps): WindowDropSo
       },
     });
     perch.arm("peek", target.windowNumber, { x: target.x, y: target.y }, charHpx, null);
-    return { kind: "peek", side, app: target.ownerName, window_title: target.name };
+    return {
+      kind: "peek",
+      side,
+      app: target.ownerName,
+      window_title: target.name,
+      surface: surfaceOf(target),
+    };
   }
 
   /** The drag-release pass: infer the target from where the seat landed, then commit. */
@@ -395,7 +455,7 @@ export function createWindowDropSource(deps: WindowDropSourceDeps): WindowDropSo
     heldAtPickup = false;
     function miss(): SettleOutcome {
       if (held) perch.pushExit();
-      return { kind: "none" };
+      return { kind: "none", surface: "air" };
     }
     const win = getWindow();
     // The live seat and the frame it is projected over are read together, so neither skews.
@@ -441,6 +501,163 @@ export function createWindowDropSource(deps: WindowDropSourceDeps): WindowDropSo
     return commitSit(target, origin, charHpx, false);
   }
 
+  /**
+   * Auto-sit while a drag is in progress (105 S16): with the button held, a seat that stays in a
+   * window/taskbar top catch zone for `auto_sit_ms` snaps to a sit without ending the drag. Moving
+   * the seat more than the hysteresis past the zone for 150 ms cancels back to the drag clip.
+   */
+  let autoSitTimer: ReturnType<typeof setInterval> | null = null;
+  let autoSitGen = 0;
+  let autoSitBusy = false;
+  let autoSitCand: { windowNumber: number; since: number } | null = null;
+  let autoSitArmed: {
+    windowNumber: number;
+    edgeLocalYpx: number;
+    charHpx: number;
+    offSince: number | null;
+  } | null = null;
+
+  function stopAutoSit(): void {
+    autoSitGen++;
+    if (autoSitTimer !== null) {
+      timers.clearInterval(autoSitTimer);
+      autoSitTimer = null;
+    }
+    autoSitCand = null;
+  }
+
+  function cancelAutoSit(): void {
+    if (!autoSitArmed) return;
+    const windowNumber = autoSitArmed.windowNumber;
+    autoSitArmed = null;
+    autoSitCand = null;
+    renderer.setPerchTarget(null);
+    deps.playMotion?.({ id: "drag", fade_ms: 500 });
+    log.info("perch.auto_sit_cancel", { windowNumber });
+  }
+
+  /** Takes the armed auto-sit (if any) and stops the drag poll; called on release. */
+  function takeAutoSit(): { windowNumber: number; charHpx: number } | null {
+    const armed = autoSitArmed;
+    autoSitArmed = null;
+    stopAutoSit();
+    return armed ? { windowNumber: armed.windowNumber, charHpx: armed.charHpx } : null;
+  }
+
+  async function autoSitTick(gen: number): Promise<void> {
+    if (gen !== autoSitGen) return;
+    const win = getWindow();
+    const [footprint, frame] = await Promise.all([deps.footprint(), win.frame()]);
+    if (gen !== autoSitGen || !footprint) return;
+    const windows = await invoke("list_windows");
+    if (gen !== autoSitGen) return;
+    const seat = footprint.seat;
+    const charHpx = footprint.box.height;
+
+    if (autoSitArmed) {
+      const target = windows.find((w) => w.windowNumber === autoSitArmed?.windowNumber);
+      if (!target) {
+        cancelAutoSit();
+        return;
+      }
+      if (outsideCatchZonePx(seat, target, charHpx) > AUTO_SIT_HYSTERESIS_PX) {
+        autoSitArmed.offSince ??= now();
+        if (now() - autoSitArmed.offSince >= AUTO_SIT_OFF_MS) cancelAutoSit();
+        return;
+      }
+      autoSitArmed.offSince = null;
+      const edgeLocalYpx = target.y - frame.y;
+      if (Math.abs(edgeLocalYpx - autoSitArmed.edgeLocalYpx) > 0.5) {
+        autoSitArmed.edgeLocalYpx = edgeLocalYpx;
+        renderer.setPerchTarget({ edgeLocalYpx });
+      }
+      return;
+    }
+
+    const targetIdx = windows.findIndex((w) => inCatchZone(seat, w, charHpx));
+    const target = targetIdx < 0 ? undefined : windows[targetIdx];
+    const covered =
+      target !== undefined && windows.some((w, i) => i < targetIdx && containsSeat(w, seat));
+    if (!target || covered) {
+      autoSitCand = null;
+      return;
+    }
+    if (autoSitCand?.windowNumber !== target.windowNumber) {
+      autoSitCand = { windowNumber: target.windowNumber, since: now() };
+      return;
+    }
+    const holdMs = deps.getAutoSitMs?.() ?? 150;
+    if (now() - autoSitCand.since < holdMs) return;
+    const edgeLocalYpx = target.y - frame.y;
+    autoSitArmed = {
+      windowNumber: target.windowNumber,
+      edgeLocalYpx,
+      charHpx,
+      offSince: null,
+    };
+    autoSitCand = null;
+    renderer.setPerchTarget({ edgeLocalYpx });
+    deps.playMotion?.({ id: "window_sit", fade_ms: 500 });
+    log.info("perch.auto_sit_arm", { windowNumber: target.windowNumber });
+  }
+
+  function startAutoSit(): void {
+    if (!deps.getAutoSitMs) return;
+    stopAutoSit();
+    autoSitArmed = null;
+    const gen = autoSitGen;
+    autoSitTimer = timers.setInterval(() => {
+      if (autoSitBusy) return;
+      autoSitBusy = true;
+      void autoSitTick(gen)
+        .catch((err) => log.warn("perch.auto_sit_tick_failed", { error: String(err) }))
+        .finally(() => {
+          autoSitBusy = false;
+        });
+    }, AUTO_SIT_POLL_MS);
+  }
+
+  /** Commit the auto-sit at release: seat taken on the armed host, no settle replay, no fall. */
+  async function commitAutoSit(armed: {
+    windowNumber: number;
+    charHpx: number;
+  }): Promise<SettleOutcome> {
+    const target = (await invoke("list_windows")).find(
+      (w) => w.windowNumber === armed.windowNumber,
+    );
+    if (!target) return { kind: "none", surface: "air" };
+    const frame = await getWindow().frame();
+    const edgeLocalYpx = target.y - frame.y;
+    bus.push({
+      source: "os_event_watcher",
+      event_name: "user.window_sit_drop",
+      ts: Date.now(),
+      payload: {
+        edge_local_ypx: edgeLocalYpx,
+        app: target.ownerName,
+        window_title: target.name,
+      },
+    });
+    const windowSitCue = getGestureCues().window_sit;
+    bus.push({
+      source: "os_event_watcher",
+      event_name: "proactive.window_sit",
+      ts: Date.now(),
+      payload: {
+        cue_id: "window_sit",
+        ...cueFields(windowSitCue, target.name),
+      },
+    });
+    perch.arm("sit", target.windowNumber, { x: target.x, y: target.y }, armed.charHpx, "commit");
+    log.info("perch.auto_sit_commit", { windowNumber: target.windowNumber });
+    return {
+      kind: "sit",
+      app: target.ownerName,
+      window_title: target.name,
+      surface: surfaceOf(target),
+    };
+  }
+
   const place = createPlacement({
     footprint: deps.footprint,
     invoke,
@@ -474,6 +691,10 @@ export function createWindowDropSource(deps: WindowDropSourceDeps): WindowDropSo
     release: perch.release,
     notePickup() {
       heldAtPickup = perch.isHeld();
+      startAutoSit();
+    },
+    noteDragEnd() {
+      stopAutoSit();
     },
     async start() {
       if (unlisten) return;
@@ -482,18 +703,25 @@ export function createWindowDropSource(deps: WindowDropSourceDeps): WindowDropSo
           // The Threads window's drop moved no pet window; it settles in its own window.
           if (payload === THREADS_WINDOW_LABEL) return;
           const dragged = deps.wasDragging?.() ?? true;
+          const autoSit = takeAutoSit();
           const failed = (err: unknown): void =>
             log.warn("release_handling_failed", { degrade: true, error: String(err) });
           // A release that fails before its settle reports the floor, so nothing waits on it forever.
           let rest: DropSettle | null = "floor";
           void (async () => {
             if (dragged && deps.onDropped) await deps.onDropped();
-            const outcome = await settle();
+            const outcome = autoSit ? await commitAutoSit(autoSit) : await settle();
             // A sit a pickup cut short has no rest yet: the new drag's drop brings one.
             rest = outcome.kind === "interrupted" ? null : RESTED[outcome.kind];
+            if (outcome.kind !== "interrupted") {
+              const surface = outcome.kind === "none" ? "air" : outcome.surface;
+              // Stay-where-dropped owns the release: only a miss with it off falls (when Falling is on).
+              const willFall = outcome.kind === "none" && !isDropStayEnabled() && isFallEnabled();
+              log.info("drop_settle", { mode: willFall ? "fall" : "stay", surface });
+            }
             // Only the dragged window saves; every pet window still settles the release.
             if (dragged) await deps.onReleased?.();
-            if (outcome.kind === "none") await deps.onDragMiss?.();
+            if (outcome.kind === "none" && !isDropStayEnabled()) await deps.onDragMiss?.();
           })()
             .catch(failed)
             .then(() => {
@@ -506,6 +734,8 @@ export function createWindowDropSource(deps: WindowDropSourceDeps): WindowDropSo
       }
     },
     stop() {
+      stopAutoSit();
+      autoSitArmed = null;
       perch.disarm();
       unlisten?.();
       unlisten = undefined;

@@ -525,7 +525,7 @@ describe("window-drop-source — side peek drop", () => {
         side,
         app: "Visual Studio Code",
         window_title: "Other",
-        target_local_xpx: side === "left" ? edgeLocalXpx + 24 : edgeLocalXpx - 24,
+        target_local_xpx: side === "left" ? edgeLocalXpx + 8 : edgeLocalXpx - 8,
       },
     });
 
@@ -1602,8 +1602,8 @@ describe("window-drop-source — programmatic placement (agent-driven gestures)"
     expect(result).toEqual({ ok: true, kind: "peek" });
     const env = pushed.find((e) => e.event_name === "user.peek_drop")!;
     expect(env.payload?.side).toBe("left");
-    // edgeLocalXpx = 300 - 520/2 = 40; inset = 0.12 * 200 = 24 → 64.
-    expect(env.payload?.target_local_xpx).toBeCloseTo(64, 6);
+    // edgeLocalXpx = 300 - 520/2 = 40; inset = 0.04 * 200 = 8 → 48.
+    expect(env.payload?.target_local_xpx).toBeCloseTo(48, 6);
     pushed.length = 0;
     source.release();
     expect(pushed.map((e) => e.event_name)).toEqual(["user.peek_exit"]);

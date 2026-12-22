@@ -70,7 +70,39 @@ export function MotionPageView({ ports, preview, log, windows, revision }: Motio
               subKey="fall.sub"
               ariaKey="fall.aria"
               store={ports.fall}
+              // Stay-where-dropped owns the drag release, so Falling only applies while it is off.
+              lock={
+                ports.dropStay
+                  ? {
+                      reasonKey: "fall.locked_reason",
+                      get: () => ports.dropStay!.get().enabled,
+                      subscribe: ports.dropStay.subscribe,
+                    }
+                  : undefined
+              }
               logKey="fall_toggle"
+              log={log}
+            />
+          ) : null}
+          {ports.dropStay ? (
+            <StoreSwitchRow
+              className="yui-drop-stay-switch"
+              labelKey="drop_stay.label"
+              subKey="drop_stay.sub"
+              ariaKey="drop_stay.aria"
+              store={ports.dropStay}
+              logKey="drop_stay_toggle"
+              log={log}
+            />
+          ) : null}
+          {ports.masculine ? (
+            <StoreSwitchRow
+              className="yui-masculine-switch"
+              labelKey="masculine.label"
+              subKey="masculine.sub"
+              ariaKey="masculine.aria"
+              store={ports.masculine}
+              logKey="masculine_toggle"
               log={log}
             />
           ) : null}

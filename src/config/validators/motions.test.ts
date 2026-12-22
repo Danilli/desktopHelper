@@ -31,6 +31,46 @@ function expectIssue(raw: unknown, fragment: string): void {
   }
 }
 
+describe("validateMotions — masculine section (106 M2/M3)", () => {
+  it("attaches the pools to idle and dance without registering masculine as a motion", () => {
+    const out = validateMotions(FILE, {
+      masculine: {
+        idle_variants: ["/motions/m_idle_01.vrma", "/motions/m_idle_02.vrma"],
+        dance_variants: ["/motions/m_dance_01.vrma"],
+      },
+      idle: baseEntry(),
+      dance: baseEntry({ kind: "oneshot", loop: false, priority: 70 }),
+    });
+    expect(Object.keys(out)).toEqual(["idle", "dance"]);
+    expect(out.idle.masculine_variants).toEqual([
+      "/motions/m_idle_01.vrma",
+      "/motions/m_idle_02.vrma",
+    ]);
+    expect(out.dance.masculine_variants).toEqual(["/motions/m_dance_01.vrma"]);
+  });
+
+  it("accepts empty pools as a fallback marker", () => {
+    const out = validateMotions(FILE, {
+      masculine: { idle_variants: [], dance_variants: [] },
+      idle: baseEntry(),
+    });
+    expect(out.idle.masculine_variants).toEqual([]);
+    expect(out).not.toHaveProperty("masculine");
+  });
+
+  it("rejects an unknown masculine key and non-vrma paths", () => {
+    expectIssue(
+      { masculine: { idle_variants: ["/motions/a.vrma"], extra: [] }, idle: baseEntry() },
+      "masculine.extra is an unknown key",
+    );
+    expectIssue(
+      { masculine: { idle_variants: ["/motions/a.fbx"] }, idle: baseEntry() },
+      "masculine.idle_variants must be an array of .vrma paths",
+    );
+    expectIssue({ masculine: "nope", idle: baseEntry() }, "masculine must be an object");
+  });
+});
+
 describe("validateMotions — happy path", () => {
   it("accepts a minimal valid entry", () => {
     const out = validateMotions(FILE, { idle: baseEntry() });
