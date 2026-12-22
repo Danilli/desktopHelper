@@ -26,6 +26,16 @@ export const DEFAULT_AVATAR_SCALE_PCT = 100;
 /** user.json size cap: a hand-edited overrides file has no reason to grow past this (83 §1.1). */
 export const USER_CONFIG_MAX_BYTES = 64 * 1024;
 export const USER_CONFIG_OVERRIDE_KEYS = ["emotion", "motion", "replica"] as const;
+/** Pose change speed (83 D30 / 106 M4–M5): 0.5…2.0, step 0.1, default 1.0. */
+export const POSE_RATE_MIN = 0.5;
+export const POSE_RATE_MAX = 2.0;
+export const POSE_RATE_STEP = 0.1;
+export const DEFAULT_POSE_RATE = 1.0;
+
+export interface PoseRate {
+  idle: number;
+  sit: number;
+}
 
 export interface UserRuleOverride {
   emotion?: PickEmotion;
@@ -36,6 +46,8 @@ export interface UserRuleOverride {
 export interface UserConfig {
   version: typeof USER_CONFIG_VERSION;
   avatar_scale_pct: number;
+  /** Optional in the file (83 §1.2, ред. 22.12): missing/bad → 1.0 per axis. */
+  pose_rate?: PoseRate;
   reaction_rules: Record<string, UserRuleOverride>;
 }
 
@@ -66,7 +78,26 @@ export function normalizeAvatarScalePct(v: unknown): number {
 }
 
 export function defaultUserConfig(): UserConfig {
-  return { version: USER_CONFIG_VERSION, avatar_scale_pct: DEFAULT_AVATAR_SCALE_PCT, reaction_rules: {} };
+  return {
+    version: USER_CONFIG_VERSION,
+    avatar_scale_pct: DEFAULT_AVATAR_SCALE_PCT,
+    pose_rate: { idle: DEFAULT_POSE_RATE, sit: DEFAULT_POSE_RATE },
+    reaction_rules: {},
+  };
+}
+
+/** Clamp a pose rate to 0.5..2.0 and snap it to the 0.1 grid; a non-number is 1.0. */
+export function normalizePoseRateValue(v: unknown): number {
+  if (!isNum(v)) return DEFAULT_POSE_RATE;
+  const clamped = Math.min(POSE_RATE_MAX, Math.max(POSE_RATE_MIN, v));
+  const snapped = Math.round(clamped / POSE_RATE_STEP) * POSE_RATE_STEP;
+  return Math.min(POSE_RATE_MAX, Math.max(POSE_RATE_MIN, Math.round(snapped * 10) / 10));
+}
+
+/** A bad pose_rate object (or a missing one) falls back field-by-field to 1.0. */
+export function normalizePoseRate(v: unknown): PoseRate {
+  const src = isObject(v) ? v : {};
+  return { idle: normalizePoseRateValue(src.idle), sit: normalizePoseRateValue(src.sit) };
 }
 
 export function isValidMotionId(v: unknown): v is string {
@@ -164,7 +195,7 @@ export function parseUserConfig(raw: unknown): ParsedUserConfig {
     return typeof version === "number" ? { kind: "unsupported_version", version } : { kind: "invalid", reason: "version" };
   }
   for (const k of Object.keys(raw)) {
-    if (k !== "version" && k !== "avatar_scale_pct" && k !== "reaction_rules") {
+    if (k !== "version" && k !== "avatar_scale_pct" && k !== "pose_rate" && k !== "reaction_rules") {
       return { kind: "invalid", reason: `unknown key "${k}"` };
     }
   }
@@ -190,6 +221,7 @@ export function parseUserConfig(raw: unknown): ParsedUserConfig {
     config: {
       version: USER_CONFIG_VERSION,
       avatar_scale_pct: normalizeAvatarScalePct(raw.avatar_scale_pct),
+      pose_rate: normalizePoseRate(raw.pose_rate),
       reaction_rules: rules,
     },
     skipped,
@@ -300,6 +332,7 @@ export function serializeUserConfig(config: UserConfig): string {
   const ordered: UserConfig = {
     version: USER_CONFIG_VERSION,
     avatar_scale_pct: normalizeAvatarScalePct(config.avatar_scale_pct),
+    ...(config.pose_rate ? { pose_rate: normalizePoseRate(config.pose_rate) } : {}),
     reaction_rules: config.reaction_rules,
   };
   return `${JSON.stringify(ordered, null, 2)}\n`;

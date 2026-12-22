@@ -251,6 +251,10 @@ export function createSettingsStores(opts?: { locale?: CueLocale }) {
   const climbSettings = createFlagSettings(true, { storage: localStorageStore("yui.climb") });
   // Falling on/off. Default ON. Off leaves a character released mid-air where she was dropped.
   const fallSettings = createFlagSettings(true, { storage: localStorageStore("yui.fall") });
+  // "Stay where I put you" (105 §6/S15, ред. 22.12). Default ON: a drag release does not fall.
+  const dropStaySettings = createFlagSettings(true, { storage: localStorageStore("yui.drop-stay") });
+  // Masculine motion style (105 §6/S18, 106; ред. 22.12). Default ON: masculine idle/dance pool, head-pat off.
+  const masculineSettings = createFlagSettings(true, { storage: localStorageStore("yui.masculine") });
   // Window push-back on/off. Default ON. Off leaves a seat covered by the active window to the fall.
   const windowSugarSettings = createFlagSettings(true, {
     storage: localStorageStore("yui.window-sugar"),
@@ -337,6 +341,8 @@ export function createSettingsStores(opts?: { locale?: CueLocale }) {
     dominantHandSettings,
     climbSettings,
     fallSettings,
+    dropStaySettings,
+    masculineSettings,
     windowSugarSettings,
     entranceSettings,
     hintSettings,
@@ -409,6 +415,8 @@ export const SYNC_MODE: Record<keyof SettingsStores, SyncMode> = {
   dominantHandSettings: "broadcast",
   climbSettings: "broadcast",
   fallSettings: "broadcast",
+  dropStaySettings: "broadcast",
+  masculineSettings: "broadcast",
   windowSugarSettings: "broadcast",
   entranceSettings: "broadcast",
   hintSettings: "local",
