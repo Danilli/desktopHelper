@@ -56,6 +56,8 @@ export function PersonaPageView({
     const cover = openDrop?.();
     return () => cover?.dispose();
   }, [openDrop]);
+  // On WebSocket the card is not used: the whole Card section is hidden (83 D25/AC-122).
+  const webSocket = isWebSocketMode();
   return (
     <>
       {activeHoursSettings && (
@@ -67,19 +69,21 @@ export function PersonaPageView({
           openProactive={openProactive}
         />
       )}
-      <CardSection
-        agentSettings={agentSettings}
-        registry={registry}
-        getPersona={getPersona}
-        isWebSocketMode={isWebSocketMode}
-        io={io}
-        importBusy={importBusy}
-        vrmSelection={vrmSelection}
-        speakerSelection={speakerSelection}
-        inspectPresetVrm={inspectPresetVrm}
-        log={log}
-        refresh={refresh}
-      />
+      {!webSocket && (
+        <CardSection
+          agentSettings={agentSettings}
+          registry={registry}
+          getPersona={getPersona}
+          isWebSocketMode={isWebSocketMode}
+          io={io}
+          importBusy={importBusy}
+          vrmSelection={vrmSelection}
+          speakerSelection={speakerSelection}
+          inspectPresetVrm={inspectPresetVrm}
+          log={log}
+          refresh={refresh}
+        />
+      )}
     </>
   );
 }

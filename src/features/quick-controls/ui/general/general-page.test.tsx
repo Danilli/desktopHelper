@@ -124,7 +124,7 @@ describe("createGeneralPage", () => {
   });
 
   describe("language picker", () => {
-    it("renders a 3-way language segmented control with display names", () => {
+    it("renders a 4-way language segmented control with display names", () => {
       const { page } = build();
       const seg = page.el.querySelector<HTMLElement>(".yui-lang-seg")!;
       expect(seg).not.toBeNull();
@@ -132,7 +132,7 @@ describe("createGeneralPage", () => {
         within(seg)
           .getAllByRole("radio")
           .map((radio) => radio.textContent),
-      ).toEqual(["日本語", "English", "한국어"]);
+      ).toEqual(["日本語", "English", "한국어", "Русский"]);
     });
 
     it("reflects the current locale as the checked segment on render", () => {

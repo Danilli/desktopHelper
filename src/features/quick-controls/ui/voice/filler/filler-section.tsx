@@ -19,6 +19,7 @@ const LANG_OPTIONS = [
   { value: "ja", label: "日本語" },
   { value: "en", label: "English" },
   { value: "ko", label: "한국어" },
+  { value: "ru", label: "Русский" },
 ] as const satisfies readonly { value: FillerLang; label: string }[];
 
 /** The fourteen textareas in the store's pool order: the first two sit in the group, the rest fold. */

@@ -234,17 +234,25 @@ describe("RelationsEditSection", () => {
     expect(preview).not.toHaveBeenCalled();
   });
 
-  it("hides the rows while the switch is off and shows them again", () => {
+  it("hides the rows and the context note while the switch is off and shows them again", () => {
     const { el, relationsSwitch } = build();
     const shown = () =>
-      [".yui-relations__rows", ".yui-relations__note", ".yui-relations__off"].map(
-        (s) => !el.querySelector<HTMLElement>(s)!.hidden,
-      );
+      [
+        ".yui-relations__rows",
+        ".yui-relations__note",
+        ".yui-relations__context-note",
+        ".yui-relations__off",
+      ].map((s) => !el.querySelector<HTMLElement>(s)!.hidden);
+
+    expect(el.querySelector<HTMLElement>(".yui-relations__context-note")!.textContent).toBe(
+      "→ sent to the agent's context; the agent can change it itself (rate_relation)",
+    );
+    expect(shown()).toEqual([true, true, true, false]);
 
     act(() => relationsSwitch.setEnabled(false));
-    expect(shown()).toEqual([false, false, true]);
+    expect(shown()).toEqual([false, false, false, true]);
 
     act(() => relationsSwitch.setEnabled(true));
-    expect(shown()).toEqual([true, true, false]);
+    expect(shown()).toEqual([true, true, true, false]);
   });
 });

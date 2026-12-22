@@ -48,8 +48,8 @@ export const CARD_TEXT_FIELDS: readonly (keyof Card)[] = [
 
 export const CARD_FIELD_MAX_LEN = 8000;
 
-/** The UI languages a default card ships in. */
-export type Locale = "en" | "ja" | "ko";
+/** The UI languages a default card ships in. Russian falls back to the English card until translated. */
+export type Locale = "en" | "ja" | "ko" | "ru";
 
 /** configs/persona.json — the default cards, the framing, and the `{{user}}` fallback word, per UI language. */
 export interface PersonaConfig {

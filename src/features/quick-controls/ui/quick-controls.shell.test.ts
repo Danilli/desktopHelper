@@ -382,7 +382,7 @@ describe("createQuickControls — construction and disposal", () => {
       expect(log).toHaveLength(10);
     });
 
-    it("releases the plugin host subscription on dispose", () => {
+    it("does not subscribe to the plugin host while the Plugins page is hidden (83 AC-120)", () => {
       const { host, manage } = fakePlugins();
       const subs = countSubscriptions(host);
       const qc = createQuickControls({
@@ -390,7 +390,7 @@ describe("createQuickControls — construction and disposal", () => {
         plugins: { host, manage },
       });
 
-      expect(subs.taken).toBeGreaterThan(0);
+      expect(subs.taken).toBe(0);
 
       qc.dispose();
 

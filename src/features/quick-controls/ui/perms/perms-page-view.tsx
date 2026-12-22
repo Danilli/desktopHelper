@@ -68,6 +68,7 @@ export function PermsPageView({
               log.info("screenshot_request_toggle", { allowed: on });
             }}
           />
+          <p className="yui-sec__note yui-perms__agent-note">{t("screenshot.agent_note")}</p>
         </div>
       </div>
       {localAccessSection?.()}

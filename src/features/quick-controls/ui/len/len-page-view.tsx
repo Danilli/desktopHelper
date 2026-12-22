@@ -1,12 +1,17 @@
 /**
  * The «Лен» tab view (82 §2): three segments over one draft — Фразы (local replica lines),
- * Реакции (13 action cards) and Аватар (60–120 % slider with a live preview note). All state and
- * validation live in len-page.ts / len-model.ts; this file only draws them.
+ * Реакции (13 action cards) and Аватар (60–120 % slider, pose-change speeds and a live preview
+ * note). All state and validation live in len-page.ts / len-model.ts; this file only draws them.
  */
 import { createElement, useSyncExternalStore } from "react";
+import {
+  POSE_RATE_MAX,
+  POSE_RATE_MIN,
+  POSE_RATE_STEP,
+} from "../../../../config/user-config";
 import type { PageView } from "../page-view";
 import { createLenPageCore, type LenPage, type LenSegment } from "./len-page";
-import type { LenCardDef, LenIssue } from "./len-model";
+import type { LenCardDef, LenIssue, PoseRateAxis } from "./len-model";
 import { EMOTION_LABEL, EMOTION_OPTIONS, phraseGroups } from "./len-model";
 import { Select } from "../../../../ui/controls/select";
 import { Segment } from "../../../../ui/controls/segment";
@@ -17,6 +22,11 @@ const SEGMENTS: ReadonlyArray<{ value: LenSegment; label: string }> = [
   { value: "phrases", label: "Фразы" },
   { value: "reactions", label: "Реакции" },
   { value: "avatar", label: "Аватар" },
+];
+
+const POSE_RATE_ROWS: ReadonlyArray<{ axis: PoseRateAxis; label: string }> = [
+  { axis: "idle", label: "Стоя (idle)" },
+  { axis: "sit", label: "Сидя (на окне)" },
 ];
 
 const plural = (n: number, one: string, few: string, many: string): string => {
@@ -355,6 +365,42 @@ function AvatarSegment({
           <p className="len-settings__muted">Предпросмотр · {pct}% (не сохранено)</p>
         ) : null}
       </div>
+      <div className="len-settings__card len-settings__pose">
+        <b>Смена поз</b>
+        <p className="len-settings__muted">
+          Как часто Лен меняет позу: меньше 1.0 — реже, больше 1.0 — чаще.
+        </p>
+        {POSE_RATE_ROWS.map(({ axis, label }) => {
+          const value = state.draft.poseRate[axis];
+          const savedValue = state.savedDraft.poseRate[axis];
+          const shownValue = `×${value.toFixed(1)}`;
+          return (
+            <div className="len-settings__pose-row" key={axis}>
+              <div className="len-settings__pose-head">
+                <span className="len-settings__pose-label">{label}</span>
+                <span className="len-settings__pose-value">{shownValue}</span>
+              </div>
+              <Slider
+                value={value}
+                min={POSE_RATE_MIN}
+                max={POSE_RATE_MAX}
+                step={POSE_RATE_STEP}
+                label={`Смена поз — ${label}`}
+                valueText={shownValue}
+                onValueChange={(next) => page.setPoseRate(axis, next)}
+              />
+              <span className="len-settings__muted">
+                {value === savedValue
+                  ? `сейчас ×${savedValue.toFixed(1)}`
+                  : `сейчас ×${savedValue.toFixed(1)} → ${shownValue} (не сохранено)`}
+              </span>
+            </div>
+          );
+        })}
+        <p className="len-settings__muted">
+          Шаг 0.1 · 0.5–2.0 · по умолчанию 1.0. Клавиатура: ←/→ — на шаг, Home/End — края.
+        </p>
+      </div>
       <div className="len-settings__card">
         <b>Что изменится</b>
         <ul className="len-settings__what">
@@ -390,7 +436,10 @@ function LenPageView({ page }: { page: LenPage }) {
       return JSON.stringify(a?.replica ?? []) !== JSON.stringify(b?.replica ?? []);
     });
   const reactionsChanged = state.cards.some((c) => hasDraftChanges(c, state));
-  const avatarChanged = state.draft.avatarScalePct !== state.savedDraft.avatarScalePct;
+  const avatarChanged =
+    state.draft.avatarScalePct !== state.savedDraft.avatarScalePct ||
+    state.draft.poseRate.idle !== state.savedDraft.poseRate.idle ||
+    state.draft.poseRate.sit !== state.savedDraft.poseRate.sit;
 
   if (state.fatal) {
     return (
@@ -447,30 +496,6 @@ function LenPageView({ page }: { page: LenPage }) {
       ) : (
         <AvatarSegment page={page} state={state} />
       )}
-
-      <div className="len-settings__footer-links">
-        <button
-          type="button"
-          className="yui-link-btn"
-          disabled={blocked}
-          onClick={() => page.armReset()}
-        >
-          Сбросить всё к умолчанию…
-        </button>
-      </div>
-      {state.resetArmed ? (
-        <div className="len-settings__confirm" role="alertdialog" aria-label="Сброс к умолчанию">
-          <span>Сбросить фразы, реакции и размер аватара?</span>
-          <span className="len-settings__confirm-actions">
-            <button type="button" className="yui-link-btn" onClick={() => page.disarmReset()}>
-              Отмена
-            </button>
-            <button type="button" className="yui-link-btn is-danger" onClick={() => page.confirmReset()}>
-              Сбросить
-            </button>
-          </span>
-        </div>
-      ) : null}
 
       {state.toast ? (
         <div className="len-settings__toast" role="status">

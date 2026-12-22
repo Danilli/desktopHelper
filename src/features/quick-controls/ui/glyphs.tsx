@@ -28,7 +28,8 @@ export const DONE_GLYPH = (
 );
 
 // Rail icons — the line-icon vocabulary of the icon buttons (1.5 stroke, 24x24 viewBox); Listening reuses the voice input row's path.
-export const TAB_ICONS: Record<SettingsPage, React.JSX.Element> = {
+/** Settings pages plus the hidden Plugins page, whose icon stays for a later return (83 AC-120). */
+export const TAB_ICONS: Record<SettingsPage | "plugins", React.JSX.Element> = {
   conn: (
     <svg viewBox="0 0 24 24" fill="none" aria-hidden="true">
       <path

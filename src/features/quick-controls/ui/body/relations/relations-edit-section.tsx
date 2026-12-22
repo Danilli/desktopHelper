@@ -73,6 +73,10 @@ export function RelationsEditSection({
           />
         ))}
       </div>
+      {/* Read-only fact (83 D26/AC-123): relations reach the agent's context and the agent may change them. */}
+      <p className="yui-sec__note yui-relations__context-note" hidden={!on}>
+        {t("relations.context_note")}
+      </p>
     </div>
   );
 }

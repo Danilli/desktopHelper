@@ -6,9 +6,13 @@ export function readBoundPresetId(search = globalThis.location?.search ?? ""): s
   return new URLSearchParams(search).get("preset") || null;
 }
 
+/** Hidden pages whose old route still has to land somewhere visible (83 AC-120). */
+const PAGE_FALLBACKS: Record<string, SettingsPage> = { plugins: "general" };
+
 /** The page query names the settings page a window opens on, when it is one. */
 export function readSettingsPage(search = globalThis.location?.search ?? ""): SettingsPage | null {
   const page = new URLSearchParams(search).get("page");
+  if (page && page in PAGE_FALLBACKS) return PAGE_FALLBACKS[page]!;
   return isSettingsPage(page) ? page : null;
 }
 

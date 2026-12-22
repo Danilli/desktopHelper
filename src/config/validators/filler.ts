@@ -2,7 +2,7 @@
 import { assertValid, ConfigError, isObject } from "./shared";
 
 /** TTFT filler language — closed union, never crosses the backend wire. */
-export const FILLER_LANGS = ["ja", "en", "ko"] as const;
+export const FILLER_LANGS = ["ja", "en", "ko", "ru"] as const;
 export type FillerLang = (typeof FILLER_LANGS)[number];
 
 /** Per-language filler phrase pool, one list per waiting tier. */
@@ -144,11 +144,11 @@ export function validateFiller(file: string, raw: unknown): FillerConfig {
   if (!isObject(rawPools)) {
     issues.push(`pools must be an object (got: ${JSON.stringify(rawPools)})`);
   } else if (Object.keys(rawPools).length === 0) {
-    issues.push("pools must contain at least one language (ja | en | ko)");
+    issues.push("pools must contain at least one language (ja | en | ko | ru)");
   } else {
     for (const key of Object.keys(rawPools)) {
       if (!(FILLER_LANGS as readonly string[]).includes(key)) {
-        issues.push(`pools.${key} is an unknown key (allowed: ja | en | ko)`);
+        issues.push(`pools.${key} is an unknown key (allowed: ja | en | ko | ru)`);
         continue;
       }
       const lang = key as FillerLang;

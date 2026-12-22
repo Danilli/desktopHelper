@@ -112,6 +112,18 @@ describe("createPermsPage", () => {
     expect(document.querySelector(".yui-screenshot-switch")).toBeNull();
   });
 
+  it("renders one permissions note under both switches and keeps it readable when they are off", async () => {
+    const { page, settings } = build();
+    const note = page.el.querySelector<HTMLElement>(".yui-perms__agent-note")!;
+    const expected =
+      "Permissions let the agent see your screen when a task needs it; you choose in each request card (L2). Example: \"look at this window and point out the error\".";
+    expect(note.textContent).toBe(expected);
+    expect(page.el.querySelectorAll(".yui-perms__agent-note")).toHaveLength(1);
+
+    await act(async () => settings.setEnabled(true));
+    expect(note.textContent).toBe(expected);
+  });
+
   it("renders the injected localAccessSection directly below the Screen capture section", () => {
     const { page } = build({
       localAccessSection: () => (

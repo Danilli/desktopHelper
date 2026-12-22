@@ -192,7 +192,7 @@ describe("validateFiller — pools", () => {
   });
 
   it("rejects an empty pools object", () => {
-    expectIssue(baseRaw({ pools: {} }), "pools must contain at least one language (ja | en | ko)");
+    expectIssue(baseRaw({ pools: {} }), "pools must contain at least one language (ja | en | ko | ru)");
   });
 
   it("rejects an unknown language key", () => {

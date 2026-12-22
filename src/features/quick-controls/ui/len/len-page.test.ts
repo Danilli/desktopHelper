@@ -60,6 +60,7 @@ describe("len-page controller", () => {
     expect(raw).toEqual({
       version: 1,
       avatar_scale_pct: 100,
+      pose_rate: { idle: 1, sit: 1 },
       reaction_rules: { "action.praise": { replica: { text: "Спасибо, родной!" } } },
     });
     expect(page.changes()).toBe(0);
@@ -92,7 +93,7 @@ describe("len-page controller", () => {
     expect(page.changes()).toBe(0);
   });
 
-  it("a paired pat card writes both ids; cancel and reset only touch the draft", async () => {
+  it("a paired pat card writes both ids; cancel only touches the draft (reset buttons are gone)", async () => {
     const { page, stored } = harness({ raw: null });
     await page.refresh();
     page.setEmotion("pat.default", "happy");
@@ -106,12 +107,29 @@ describe("len-page controller", () => {
     page.confirmCancel();
     expect(page.getState().draft.cards["pat.default"]!.emotion).toBe("happy");
     expect(page.changes()).toBe(0);
+  });
 
-    page.setScale(60);
-    page.armReset();
-    page.confirmReset();
-    expect(page.getState().draft.avatarScalePct).toBe(100);
-    expect(page.changes()).toBe(0); // the factory draft equals the saved one here
+  it("pose rate sliders mark changes, save pose_rate, and keep every other saved field", async () => {
+    const raw =
+      '{"version":1,"avatar_scale_pct":80,"pose_rate":{"idle":0.8,"sit":1.2},' +
+      '"reaction_rules":{"tap.head":{"replica":{"text":"Привет"}}}}';
+    const { page, stored } = harness({ raw });
+    await page.refresh();
+    expect(page.getState().draft.poseRate).toEqual({ idle: 0.8, sit: 1.2 });
+
+    page.setPoseRate("idle", 1.5);
+    expect(page.getState().draft.poseRate).toEqual({ idle: 1.5, sit: 1.2 });
+    expect(page.changes()).toBe(1);
+
+    await page.save();
+    const saved = JSON.parse(stored()!);
+    expect(saved).toEqual({
+      version: 1,
+      avatar_scale_pct: 80,
+      pose_rate: { idle: 1.5, sit: 1.2 },
+      reaction_rules: { "tap.head": { replica: { text: "Привет" } } },
+    });
+    expect(page.changes()).toBe(0);
   });
 
   it("an unsupported user.json version blocks saving", async () => {

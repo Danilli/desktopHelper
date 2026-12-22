@@ -430,6 +430,8 @@ const ja: Record<string, string> = {
   "relations.aria": "関係のオン/オフ",
   "relations.note":
     "ドラッグして{name}の気持ちを相手ごとに決めます。変更はあなたが決めたものとして記録され、1日の上限はかかりません。",
+  "relations.context_note":
+    "→ エージェントのコンテキストへ送信されます。エージェントも自分で変更できます (rate_relation)",
   "relations.off_note":
     "すべてのキャラクターの関係がオフです。誰も評価せず、バックエンドにも関係を伝えません。保存された値はそのまま残ります。",
   "relations.not_rated": "まだ評価していません",
@@ -726,6 +728,8 @@ const ja: Record<string, string> = {
   "screenshot.request_foot_on": "オンの間は、ユイが見たいときに画面を見られます。",
   "screenshot.request_foot_off":
     "初期設定はオフです。オンにすると、ユイのリクエストに応じて画面を見せます。",
+  "screenshot.agent_note":
+    "権限があると、タスクに必要なときにエージェントが画面を見られます。許可するかは各リクエストカード (L2) で選びます。例: 「このウィンドウを見て、エラーがどこか教えて」。",
 
   // voice input
   "voice_input.label": "音声入力",
@@ -1442,6 +1446,8 @@ const ja: Record<string, string> = {
     "どのフォルダでもあなたの権限ですべてのコマンドを実行 · ファイルツールは引き続き確認しますが、コマンドはあらゆるファイルにアクセスできます",
   "local_access.perms.empty":
     "許可されたフォルダやコマンドはまだありません。求められたときに許可するか、キャラクターウィンドウにファイルをドロップしてください。",
+  "local_access.perms.example":
+    "例: フォルダ D:\\Reports ならエージェントはその中のファイルを読めます。コマンド python --version は許可された 1 つのコマンドです。許可は YUI を終了するまで有効です。",
   "local_access.perms.err_take_back": "アクセスを取り消せませんでした。もう一度お試しください。",
   "local_access.perms.err_take_back_allow_all":
     "アクセスを取り消せませんでした。{preset}の全コマンド許可はまだオンです。もう一度試すか、YUIを終了して解除してください。",

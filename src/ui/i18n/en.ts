@@ -423,6 +423,7 @@ const en: Record<string, string> = {
   "relations.aria": "Relations on or off",
   "relations.note":
     "Drag to set how {name} feels toward each one. The change is logged as set by you; the daily cap does not apply.",
+  "relations.context_note": "→ sent to the agent's context; the agent can change it itself (rate_relation)",
   "relations.off_note":
     "Relations are off for every character: no one is rated, and the backend is told no relation. Stored values are kept.",
   "relations.not_rated": "Not rated yet",
@@ -719,6 +720,8 @@ const en: Record<string, string> = {
   "screenshot.request_foot_on": "While on, she can look at your screen when she asks to.",
   "screenshot.request_foot_off":
     "Off by default. Turn on to let her look at your screen on request.",
+  "screenshot.agent_note":
+    "Permissions let the agent see your screen when a task needs it; you choose in each request card (L2). Example: \"look at this window and point out the error\".",
 
   // voice input
   "voice_input.label": "Voice input",
@@ -1431,6 +1434,8 @@ const en: Record<string, string> = {
     "Any command in any folder, with your account's permissions · file tools still ask, but commands can reach any file",
   "local_access.perms.empty":
     "No folders or commands allowed yet. Allow one when she asks, or drop a file onto her window.",
+  "local_access.perms.example":
+    "Example: a folder D:\\Reports lets the agent read its files; a command python --version is one allowed command. Permissions last only until you quit YUI.",
   "local_access.perms.err_take_back": "Could not take back access. Try again.",
   "local_access.perms.err_take_back_allow_all":
     "Could not take back access. All commands is still on for {preset}. Try again, or quit YUI to clear it.",

@@ -1,11 +1,11 @@
 // Page identity — the suffix of each rail button's `yui-tab-*` element id.
-// "hist" renders only when a transcript is injected, "plugins" only with the MCP host; the rest are always present.
+// "hist" renders only when a transcript is injected. The Plugins page is hidden (83 D23/AC-120):
+// its route falls back to a visible page, and its i18n keys stay for a later return.
 export const CHARACTER_PAGES = ["conn", "voice", "persona", "body", "hist"] as const;
 export const APP_PAGES = [
   "together",
   "listening",
   "perms",
-  "plugins",
   "react",
   "motion",
   "len",

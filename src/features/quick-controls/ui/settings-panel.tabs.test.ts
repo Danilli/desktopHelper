@@ -10,7 +10,7 @@ import type { SettingsPage } from "../../../settings/panels/settings-pages";
 import { createVadSettings } from "../../../settings/voice/vad-settings";
 import { setLocale } from "../../../ui/i18n";
 import { createQuickControls } from "./quick-controls";
-import { defaultQcArgs, fakePlugins, keyboardFocus, shownTip } from "./test-helpers";
+import { defaultQcArgs, keyboardFocus, shownTip } from "./test-helpers";
 
 (globalThis as { IS_REACT_ACT_ENVIRONMENT?: boolean }).IS_REACT_ACT_ENVIRONMENT = true;
 
@@ -270,16 +270,13 @@ describe("createQuickControls — tab rail", () => {
       "together",
       "listening",
       "perms",
-      "plugins",
       "react",
       "motion",
       "general",
     ];
-    // A transcript renders the history tab and the MCP host the plugins tab: the full rail.
-    const { host, manage } = fakePlugins();
+    // A transcript renders the history tab (the Plugins page is hidden: 83 AC-120).
     const qc = buildQc({
       transcript: createChatHistoryStore(),
-      plugins: { host, manage },
       openOnConnection: true,
     });
     expect(tabs(qc).map((tab) => tab.id)).toEqual(names.map((name) => `yui-tab-${name}`));
@@ -294,14 +291,9 @@ describe("createQuickControls — tab rail", () => {
     qc.dispose();
   });
 
-  it.each<{ tab: "plugins" | "listening" }>([
-    { tab: "plugins" },
-    { tab: "listening" },
-  ])("entering the $tab page runs its entry hook", async ({ tab }) => {
-    const { host, manage } = fakePlugins();
+  it("entering the listening page runs its entry hook", async () => {
     const checkSttServer = vi.fn(async () => ({ kind: "ok" as const }));
     const qc = buildQc({
-      plugins: { host, manage },
       getEndpoints: () =>
         ({
           chat_base_url: "",
@@ -311,31 +303,21 @@ describe("createQuickControls — tab rail", () => {
       checkSttServer,
     });
     qc.open();
-    const probe = tab === "plugins" ? manage.catalog : checkSttServer;
-    expect(probe).not.toHaveBeenCalled();
+    expect(checkSttServer).not.toHaveBeenCalled();
 
     await act(async () => {
       tabs(qc)
-        .find((t) => t.id === `yui-tab-${tab}`)!
+        .find((t) => t.id === "yui-tab-listening")!
         .click();
       await new Promise<void>((r) => setTimeout(r, 0));
     });
 
-    expect(probe).toHaveBeenCalledTimes(1);
-    if (tab === "plugins") {
-      expect(
-        Array.from(
-          qc.el.querySelectorAll("#yui-panel-plugins .yui-sec__title"),
-          (h) => h.textContent,
-        ),
-      ).toEqual(["설치된 플러그인", "설치할 수 있는 플러그인"]);
-    } else {
-      const line = qc.el.querySelector<HTMLElement>(
-        '#yui-panel-listening [data-svc="stt"] .yui-chat-status',
-      );
-      expect(line?.hidden).toBe(false);
-      expect(line?.textContent).toContain("연결됨 · stt.test");
-    }
+    expect(checkSttServer).toHaveBeenCalledTimes(1);
+    const line = qc.el.querySelector<HTMLElement>(
+      '#yui-panel-listening [data-svc="stt"] .yui-chat-status',
+    );
+    expect(line?.hidden).toBe(false);
+    expect(line?.textContent).toContain("연결됨 · stt.test");
 
     qc.dispose();
   });

@@ -265,12 +265,12 @@ describe("createQuickControls — settings layout", () => {
     qc.dispose();
   });
 
-  it("sizes a segment by its options — three buttons, no sliding indicator", () => {
+  it("sizes a segment by its options — four buttons, no sliding indicator", () => {
     const qc = buildFullQc();
     qc.open();
 
     const seg = qc.el.querySelector<HTMLElement>(".yui-lang-seg")!;
-    expect(seg.querySelectorAll(".yui-seg__btn")).toHaveLength(3);
+    expect(seg.querySelectorAll(".yui-seg__btn")).toHaveLength(4);
     expect(qc.el.querySelector(".yui-seg__ind")).toBeNull();
 
     qc.dispose();

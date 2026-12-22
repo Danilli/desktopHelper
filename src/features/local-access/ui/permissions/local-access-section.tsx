@@ -184,7 +184,10 @@ export function LocalAccessSection({ client, presetName }: LocalAccessSectionPro
       )}
       <div className="yui-group">
         {rows.length === 0 ? (
-          <p className="yui-local-empty">{t("local_access.perms.empty")}</p>
+          <>
+            <p className="yui-local-empty">{t("local_access.perms.empty")}</p>
+            <p className="yui-local-example yui-sec__note">{t("local_access.perms.example")}</p>
+          </>
         ) : (
           rows.map((item) => {
             const preset = presetName(item.row.preset_id);

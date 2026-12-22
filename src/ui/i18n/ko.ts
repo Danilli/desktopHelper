@@ -426,6 +426,8 @@ const ko: Record<string, string> = {
   "relations.aria": "관계 켜기/끄기",
   "relations.note":
     "끌어서 {name}의 마음을 상대마다 정해요. 바꾼 값은 직접 정한 것으로 기록되고, 하루 변경 한도는 적용되지 않아요.",
+  "relations.context_note":
+    "→ 에이전트 컨텍스트로 전달돼요. 에이전트도 스스로 바꿀 수 있어요 (rate_relation)",
   "relations.off_note":
     "모든 캐릭터의 관계가 꺼져 있어요. 아무도 평가하지 않고, 백엔드에도 관계를 알리지 않아요. 저장된 값은 그대로 남아요.",
   "relations.not_rated": "아직 평가하지 않음",
@@ -719,6 +721,8 @@ const ko: Record<string, string> = {
   "screenshot.request_label": "화면 요청 허용",
   "screenshot.request_foot_on": "켜져 있는 동안 유이가 원할 때 화면을 볼 수 있어요.",
   "screenshot.request_foot_off": "기본은 꺼져 있어요. 켜면 유이가 요청할 때 화면을 보여줘요.",
+  "screenshot.agent_note":
+    "권한이 있으면 작업에 필요할 때 에이전트가 화면을 볼 수 있어요; 허용 여부는 각 요청 카드 (L2)에서 정해요. 예: \"이 창을 보고 어디가 오류인지 알려줘\".",
 
   // voice input
   "voice_input.label": "음성 입력",
@@ -1420,6 +1424,8 @@ const ko: Record<string, string> = {
     "어느 폴더에서나 내 계정 권한으로 모든 명령 실행 · 파일 도구는 계속 묻지만, 명령은 모든 파일에 접근할 수 있어요",
   "local_access.perms.empty":
     "아직 허용된 폴더나 명령이 없어요. 요청할 때 허용하거나 캐릭터 창에 파일을 놓아 주세요.",
+  "local_access.perms.example":
+    "예: D:\\Reports 폴더는 에이전트가 그 안의 파일을 읽을 수 있게 하고, python --version 명령은 허용된 명령 하나예요. 권한은 YUI를 종료할 때까지만 유효해요.",
   "local_access.perms.err_take_back": "접근을 거두지 못했어요. 다시 시도해 주세요.",
   "local_access.perms.err_take_back_allow_all":
     "접근을 거두지 못했어요. {preset}의 모든 명령 허용이 아직 켜져 있어요. 다시 시도하거나 YUI를 종료해 해제하세요.",

@@ -9,16 +9,16 @@ import {
   blockingIssues,
   countChanges,
   createDraft,
-  factoryDraft,
   type CardDraft,
   type LenCardDef,
   type LenDraft,
   type LenIssue,
   setAvatarScale,
+  setPoseRate as setDraftPoseRate,
   updateCard,
   validateDraft,
 } from "./len-model";
-import type { UserConfig } from "../../../../config/user-config";
+import { DEFAULT_POSE_RATE, type UserConfig } from "../../../../config/user-config";
 import type { ReactionsConfig } from "../../../../config/validators/reactions/types";
 import type { PageView } from "../page-view";
 
@@ -55,7 +55,6 @@ export interface LenPageState {
   toast: boolean;
   error: string | null;
   cancelArmed: boolean;
-  resetArmed: boolean;
 }
 
 export interface LenPage extends PageView {
@@ -74,17 +73,19 @@ export interface LenPage extends PageView {
   setCardReplica(cardKey: string, text: string): void;
   clearCardReplica(cardKey: string): void;
   setScale(pct: number): void;
+  setPoseRate(axis: "idle" | "sit", value: number): void;
   revertCard(cardKey: string): void;
   armCancel(): void;
   disarmCancel(): void;
   confirmCancel(): void;
-  armReset(): void;
-  disarmReset(): void;
-  confirmReset(): void;
   save(): Promise<void>;
 }
 
-const EMPTY_DRAFT: LenDraft = { avatarScalePct: 100, cards: {} };
+const EMPTY_DRAFT: LenDraft = {
+  avatarScalePct: 100,
+  poseRate: { idle: DEFAULT_POSE_RATE, sit: DEFAULT_POSE_RATE },
+  cards: {},
+};
 const EMPTY_USER: UserConfig = { version: 1, avatar_scale_pct: 100, reaction_rules: {} };
 
 export type LenPageCore = Omit<LenPage, "view">;
@@ -106,7 +107,6 @@ export function createLenPageCore(port: LenSettingsPort): LenPageCore {
     toast: false,
     error: null,
     cancelArmed: false,
-    resetArmed: false,
   };
   const subs = new Set<() => void>();
   let toastTimer: ReturnType<typeof setTimeout> | null = null;
@@ -173,7 +173,7 @@ export function createLenPageCore(port: LenSettingsPort): LenPageCore {
     }
   }
 
-  const withDraft = (draft: LenDraft): void => set({ draft, cancelArmed: false, resetArmed: false });
+  const withDraft = (draft: LenDraft): void => set({ draft, cancelArmed: false });
 
   return {
     getState: () => state,
@@ -245,6 +245,9 @@ export function createLenPageCore(port: LenSettingsPort): LenPageCore {
       withDraft(setAvatarScale(state.draft, next));
       port.previewScale(next === state.savedDraft.avatarScalePct ? null : next);
     },
+    setPoseRate(axis, value) {
+      withDraft(setDraftPoseRate(state.draft, axis, value));
+    },
     revertCard(cardKey) {
       const saved = state.savedDraft.cards[cardKey];
       const current = state.draft.cards[cardKey];
@@ -253,7 +256,7 @@ export function createLenPageCore(port: LenSettingsPort): LenPageCore {
       withDraft({ ...state.draft, cards: { ...state.draft.cards, [cardKey]: card } });
     },
     armCancel() {
-      set({ cancelArmed: true, resetArmed: false });
+      set({ cancelArmed: true });
     },
     disarmCancel() {
       set({ cancelArmed: false });
@@ -263,20 +266,8 @@ export function createLenPageCore(port: LenSettingsPort): LenPageCore {
       set({
         draft: state.savedDraft,
         cancelArmed: false,
-        resetArmed: false,
         error: null,
       });
-    },
-    armReset() {
-      set({ resetArmed: true, cancelArmed: false });
-    },
-    disarmReset() {
-      set({ resetArmed: false });
-    },
-    confirmReset() {
-      const draft = factoryDraft(state.cards);
-      port.previewScale(100 === state.savedDraft.avatarScalePct ? null : 100);
-      set({ draft, resetArmed: false, error: null });
     },
     async save() {
       if (state.saving || state.savedStatus === "unsupported_version") return;

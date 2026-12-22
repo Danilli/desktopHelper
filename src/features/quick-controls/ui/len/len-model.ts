@@ -5,11 +5,16 @@
  */
 import type { EmotionId } from "../../../../contract";
 import {
-  defaultUserConfig,
   dominantEmotion,
   dominantMotion,
+  normalizePoseRate,
+  normalizePoseRateValue,
+  POSE_RATE_MAX,
+  POSE_RATE_MIN,
+  POSE_RATE_STEP,
   replicaFromTexts,
   replicaTexts,
+  type PoseRate,
   type UserConfig,
   type UserRuleOverride,
 } from "../../../../config/user-config";
@@ -29,6 +34,10 @@ export const AVATAR_SCALE_MAX = 120;
 export const AVATAR_SCALE_STEP = 5;
 export const REPLICA_MAX_LEN = 80;
 export const REPLICA_MAX_COUNT = 10;
+
+/** The two pose-change speed sliders (83 D30 / AC-128): standing idle and sitting on the window. */
+export const POSE_RATE_AXES = ["idle", "sit"] as const;
+export type PoseRateAxis = (typeof POSE_RATE_AXES)[number];
 
 /** Russian labels of the 10 emotions in slider/select order (82 §2.2). */
 export const EMOTION_OPTIONS: ReadonlyArray<{ id: EmotionId; label: string }> = [
@@ -209,6 +218,8 @@ export interface CardDraft {
 
 export interface LenDraft {
   avatarScalePct: number;
+  /** user.json pose_rate: how often poses swap (0.5…2.0, default 1.0). */
+  poseRate: PoseRate;
   cards: Record<string, CardDraft>;
 }
 
@@ -223,7 +234,11 @@ export function createDraft(cards: readonly LenCardDef[], user: UserConfig): Len
       dirty: { emotion: false, motion: false, replica: false },
     };
   }
-  return { avatarScalePct: user.avatar_scale_pct, cards: cardDrafts };
+  return {
+    avatarScalePct: user.avatar_scale_pct,
+    poseRate: normalizePoseRate(user.pose_rate),
+    cards: cardDrafts,
+  };
 }
 
 export function craftDraft(buildCardsResult: readonly LenCardDef[], user: UserConfig): LenDraft {
@@ -233,11 +248,6 @@ export function craftDraft(buildCardsResult: readonly LenCardDef[], user: UserCo
 /** Saved effective values per card (what the draft is compared against for the change counter). */
 export function savedDraft(cards: readonly LenCardDef[], user: UserConfig): LenDraft {
   return createDraft(cards, user);
-}
-
-/** The shipped/factory draft (avatar 100 %, no overrides). */
-export function factoryDraft(cards: readonly LenCardDef[]): LenDraft {
-  return createDraft(cards, defaultUserConfig());
 }
 
 export function updateCard(
@@ -265,9 +275,17 @@ export function setAvatarScale(draft: LenDraft, pct: number): LenDraft {
   return { ...draft, avatarScalePct: pct };
 }
 
+/** Clamp a pose speed to 0.5…2.0 on the 0.1 grid; a non-number leaves the draft alone. */
+export function setPoseRate(draft: LenDraft, axis: PoseRateAxis, value: number): LenDraft {
+  if (!Number.isFinite(value)) return draft;
+  const next = normalizePoseRateValue(value);
+  if (next === draft.poseRate[axis]) return draft;
+  return { ...draft, poseRate: { ...draft.poseRate, [axis]: next } };
+}
+
 export interface LenIssue {
   cardKey?: string;
-  field?: "emotion" | "motion" | "replica" | "scale";
+  field?: "emotion" | "motion" | "replica" | "scale" | "pose";
   index?: number;
   kind: "empty" | "long" | "motion" | "emotion" | "duplicate" | "count";
   message: string;
@@ -290,6 +308,22 @@ export function validateDraft(
       message: `Размер аватара: ${AVATAR_SCALE_MIN}–${AVATAR_SCALE_MAX} %, шаг ${AVATAR_SCALE_STEP} %`,
       blocking: true,
     });
+  }
+  for (const axis of POSE_RATE_AXES) {
+    const v = draft.poseRate[axis];
+    if (
+      !Number.isFinite(v) ||
+      v < POSE_RATE_MIN ||
+      v > POSE_RATE_MAX ||
+      Math.abs(v * 10 - Math.round(v * 10)) > 1e-6
+    ) {
+      issues.push({
+        field: "pose",
+        kind: "count",
+        message: `Скорость смены поз: ${POSE_RATE_MIN}–${POSE_RATE_MAX}, шаг ${POSE_RATE_STEP}`,
+        blocking: true,
+      });
+    }
   }
   for (const card of cards) {
     const c = draft.cards[card.key];
@@ -366,13 +400,15 @@ export function validateDraft(
 export const blockingIssues = (issues: readonly LenIssue[]): LenIssue[] =>
   issues.filter((i) => i.blocking);
 
-/** Number of changed fields across the 13 cards plus the avatar scale ("N изменений"). */
+/** Number of changed fields across the 13 cards, the avatar scale and both pose speeds ("N изменений"). */
 export function countChanges(
   cards: readonly LenCardDef[],
   draft: LenDraft,
   saved: LenDraft,
 ): number {
   let n = draft.avatarScalePct !== saved.avatarScalePct ? 1 : 0;
+  if (draft.poseRate.idle !== saved.poseRate.idle) n += 1;
+  if (draft.poseRate.sit !== saved.poseRate.sit) n += 1;
   for (const card of cards) {
     const a = draft.cards[card.key];
     const b = saved.cards[card.key];
@@ -423,6 +459,7 @@ export function buildUserConfig(
   return {
     version: 1,
     avatar_scale_pct: draft.avatarScalePct,
+    pose_rate: normalizePoseRate(draft.poseRate),
     reaction_rules: rules,
   };
 }

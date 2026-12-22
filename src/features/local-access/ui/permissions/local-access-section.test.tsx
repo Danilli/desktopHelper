@@ -116,6 +116,9 @@ describe("createLocalAccessSection", () => {
     expect(empty?.textContent).toBe(
       "No folders or commands allowed yet. Allow one when she asks, or drop a file onto her window.",
     );
+    expect(host.querySelector(".yui-local-example")?.textContent).toBe(
+      "Example: a folder D:\\Reports lets the agent read its files; a command python --version is one allowed command. Permissions last only until you quit YUI.",
+    );
     expect(host.querySelector(".yui-local-empty__title")).toBeNull();
     expect(host.querySelector(".yui-local-empty__sub")).toBeNull();
   });
@@ -144,6 +147,7 @@ describe("createLocalAccessSection", () => {
     const rendered = [...host.querySelectorAll<HTMLElement>("[data-access-id]")];
     expect(rendered).toHaveLength(2);
     expect(host.querySelector(".yui-local-empty")).toBeNull();
+    expect(host.querySelector(".yui-local-example")).toBeNull();
     expect(host.querySelector<HTMLButtonElement>("button.yui-reset")?.hidden).toBe(false);
 
     const summary = rendered.map((row) => ({

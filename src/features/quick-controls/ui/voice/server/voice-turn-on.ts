@@ -32,7 +32,9 @@ export function turnOnVoice(
   });
   deps.ttsKeySettings.setApiKey(key);
   deps.ttsSettings.setEnabled(true);
-  const voice = voices[getLocale()];
+  // Russian has no bundled default voice yet; fall back to English (configs/endpoints.json untouched).
+  const locale = getLocale();
+  const voice = voices[locale === "ru" ? "en" : locale];
   if (!deps.speakerSelection.list().some((o) => o.id === voice.id)) {
     deps.speakerSelection.addUserOption({
       id: voice.id,

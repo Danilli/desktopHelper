@@ -4,19 +4,27 @@ import { readCard } from "./read-card";
 import { type Card, EMPTY_CARD, type Locale, type PersonaConfig } from "./types";
 
 const LOCALES: readonly Locale[] = ["en", "ja", "ko"];
+/** Required locales; `ru` is optional in the config and falls back to `en` until provided. */
+const REQUIRED_LOCALES: readonly Locale[] = ["en", "ja", "ko"];
 const REQUIRED_TEXT: readonly (keyof Card)[] = ["name", "description", "first_mes"];
 
+function localeText(issues: string[], v: unknown, path: string, loc: Locale): string {
+  const s = isObject(v) ? v[loc] : undefined;
+  if (typeof s === "string" && s.trim()) return s;
+  if (loc === "ru") return "";
+  issues.push(`${path}.${loc} must be a non-empty string (got: ${JSON.stringify(s)})`);
+  return "";
+}
+
 function localeStrings(issues: string[], v: unknown, path: string): Record<Locale, string> {
-  const out = { en: "", ja: "", ko: "" };
+  const out: Record<Locale, string> = { en: "", ja: "", ko: "", ru: "" };
   if (!isObject(v)) {
     issues.push(`${path} must be an object (got: ${JSON.stringify(v)})`);
     return out;
   }
-  for (const loc of LOCALES) {
-    const s = v[loc];
-    if (typeof s === "string" && s.trim()) out[loc] = s;
-    else issues.push(`${path}.${loc} must be a non-empty string (got: ${JSON.stringify(s)})`);
-  }
+  for (const loc of REQUIRED_LOCALES) out[loc] = localeText(issues, v, path, loc);
+  const ru = localeText(issues, v, path, "ru");
+  out.ru = ru.trim() ? ru : out.en;
   return out;
 }
 
@@ -58,6 +66,17 @@ export function validatePersona(file: string, raw: unknown): PersonaConfig {
       else checkCardData(issues, env.data, `${path}.data`);
       cards[loc] = readCard(env).card;
     }
+    // Russian card is optional: fall back to English until the translation ships.
+    const ruEnv = (raw.cards as Record<string, unknown>).ru;
+    if (isObject(ruEnv)) {
+      const before = issues.length;
+      if (ruEnv.spec !== "chara_card_v2") {
+        issues.push(`cards.ru.spec must be "chara_card_v2" (got: ${JSON.stringify(ruEnv.spec)})`);
+      } else if (!isObject(ruEnv.data)) issues.push("cards.ru.data must be an object");
+      else checkCardData(issues, ruEnv.data, "cards.ru.data");
+      if (issues.length === before) cards.ru = readCard(ruEnv).card;
+    }
+    if (!cards.ru) cards.ru = cards.en;
   }
   assertValid(file, issues);
   return { framing, user_fallback, cards };

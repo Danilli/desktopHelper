@@ -27,9 +27,14 @@ import { defaultQcArgs, inMemoryAgentStorage } from "../../test-helpers";
 
 const card = (description: string): Card => ({ ...EMPTY_CARD, name: "Yui", description });
 const persona: PersonaConfig = {
-  framing: { en: "f", ja: "f", ko: "f" },
-  user_fallback: { en: "User", ja: "ユーザー", ko: "사용자" },
-  cards: { en: card("English text"), ja: card("日本語のテキスト"), ko: card("한국어 텍스트") },
+  framing: { en: "f", ja: "f", ko: "f", ru: "f" },
+  user_fallback: { en: "User", ja: "ユーザー", ko: "사용자", ru: "Пользователь" },
+  cards: {
+    en: card("English text"),
+    ja: card("日本語のテキスト"),
+    ko: card("한국어 텍스트"),
+    ru: card("Русский текст"),
+  },
 };
 
 describe("createQuickControls — card section", () => {
@@ -168,67 +173,36 @@ describe("createQuickControls — card section", () => {
     return s;
   };
 
-  it("on WebSocket shows the body, disables the switch with its reason and every card field, keeps the name and the file buttons", () => {
+  it("on WebSocket hides the whole Card section and keeps the Persona page (83 AC-122)", () => {
     agentSettings.updateCard({ alternate_greetings: ["hey"] }, persona.cards.en);
     agentSettings.setSendCard(false);
     build({ getDefaultChatApi: () => "websocket" });
-    expect(visible(".yui-card-body")).toBe(true);
-    expect(visible(".yui-group--switch")).toBe(true);
-    expect(enabled(".yui-card-switch")).toBe(false);
-    expect(visible(".yui-card .yui-websocket-reason")).toBe(true);
-    expect(sec().querySelector(".yui-websocket-reason")!.textContent).toContain(
-      "On WebSocket the backend uses its own persona; this card, greetings included, is not used.",
-    );
-    expect(
-      [
-        "description",
-        "personality",
-        "scenario",
-        "first_mes",
-        "mes_example",
-        "system_prompt",
-        "post_history_instructions",
-      ].map((f) => enabled(`[data-card-field="${f}"]`)),
-    ).toEqual([false, false, false, false, false, false, false]);
-    expect(
-      ["[data-greeting-index]", ".yui-card-greeting__remove", ".yui-card-add"].map(enabled),
-    ).toEqual([false, false, false]);
-    expect(
-      ['[data-card-field="name"]', ".yui-card-import", ".yui-card-export-preset"].map(enabled),
-    ).toEqual([true, true, true]);
+    expect(qc.el.querySelector(".yui-card")).toBeNull();
+    expect(qc.el.querySelector("#yui-panel-persona")).not.toBeNull();
   });
 
-  it("keeps Reset to default on WebSocket with an own card", () => {
+  it("hides the Card section on WebSocket even with an own card (83 AC-122)", () => {
     agentSettings.updateCard({ description: "mine" }, persona.cards.en);
     build({ getDefaultChatApi: () => "websocket" });
-    expect(visible(".yui-reset")).toBe(true);
+    expect(qc.el.querySelector(".yui-card")).toBeNull();
   });
 
   it("follows a live transport change without reopening", () => {
     const endpointsSettings = createEndpointsSettings();
     act(() => endpointsSettings.set({ chat_api: "chat_completions" }));
     build({ endpointsSettings });
-    expect([
-      visible(".yui-card .yui-websocket-reason"),
-      enabled('[data-card-field="description"]'),
-    ]).toEqual([false, true]);
+    expect(qc.el.querySelector(".yui-card")).not.toBeNull();
     act(() => endpointsSettings.set({ chat_api: "websocket" }));
-    expect([
-      visible(".yui-card .yui-websocket-reason"),
-      enabled('[data-card-field="description"]'),
-    ]).toEqual([true, false]);
+    expect(qc.el.querySelector(".yui-card")).toBeNull();
     act(() => endpointsSettings.set({ chat_api: "chat_completions" }));
-    expect([
-      visible(".yui-card .yui-websocket-reason"),
-      enabled('[data-card-field="description"]'),
-    ]).toEqual([false, true]);
+    expect(qc.el.querySelector(".yui-card")).not.toBeNull();
   });
 
   it("shows the default card of the UI language and the state hint", () => {
     build();
     expect(field("description").value).toBe("English text");
     expect(sec().querySelector<HTMLElement>(".yui-sec__state")!.hidden).toBe(false);
-    expect(sec().querySelector<HTMLElement>(".yui-reset")!.hidden).toBe(true);
+    expect(sec().querySelector(".yui-reset")).toBeNull();
   });
 
   it("shows no face beside the name while the character has no picture", () => {
@@ -242,7 +216,7 @@ describe("createQuickControls — card section", () => {
     expect(agentSettings.get().send_card).toBe(false);
     expect(sec().querySelector<HTMLElement>(".yui-card-body")!.hidden).toBe(true);
     expect(sec().querySelector<HTMLElement>(".yui-sec__state")!.hidden).toBe(true);
-    expect(sec().querySelector<HTMLElement>(".yui-reset")!.hidden).toBe(true);
+    expect(sec().querySelector(".yui-reset")).toBeNull();
   });
 
   it("writes an edit with the resolved default card as base", () => {
@@ -252,15 +226,13 @@ describe("createQuickControls — card section", () => {
     expect(updateCard).toHaveBeenCalledWith({ description: "mine" }, persona.cards.en);
   });
 
-  it("Reset to default clears an own card", () => {
+  it("keeps an own card and renders no Reset to default button (83 AC-126)", () => {
     agentSettings.setCard(card("own"));
     const resetCard = vi.spyOn(agentSettings, "resetCard");
     build();
-    const reset = sec().querySelector<HTMLButtonElement>(".yui-reset")!;
-    expect(reset.hidden).toBe(false);
-    fireEvent.click(reset);
-    expect(resetCard).toHaveBeenCalled();
-    expect(field("description").value).toBe("English text");
+    expect(sec().querySelector(".yui-reset")).toBeNull();
+    expect(field("description").value).toBe("own");
+    expect(resetCard).not.toHaveBeenCalled();
   });
 
   it("renames a non-built-in character through the registry and syncs card.name", () => {

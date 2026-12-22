@@ -8,8 +8,8 @@ import {
   buildUserConfig,
   countChanges,
   createDraft,
-  factoryDraft,
   phraseGroups,
+  setPoseRate,
   updateCard,
   validateDraft,
 } from "./len-model";
@@ -115,12 +115,14 @@ describe("len-model: draft, validation and diff serialization", () => {
     expect(dupIssue?.blocking).toBe(false);
   });
 
-  it("factory reset returns the shipped values (100 %, no overrides)", () => {
-    const draft = factoryDraft(cards);
+  it("default user config keeps the shipped values (100 %, pose rate 1.0, no overrides)", () => {
+    const draft = createDraft(cards, defaultUserConfig());
     expect(draft.avatarScalePct).toBe(100);
+    expect(draft.poseRate).toEqual({ idle: 1, sit: 1 });
     expect(buildUserConfig(cards, draft, defaultUserConfig()).reaction_rules).toEqual({});
     const changed = updateCard(draft, cards, "tap.head", { emotion: "surprised" });
     const out = buildUserConfig(cards, changed, defaultUserConfig());
+    expect(out.pose_rate).toEqual({ idle: 1, sit: 1 });
     const parsed = parseUserConfig(out);
     expect(parsed.kind).toBe("ok");
     const merged = validateReactions("reactions.json", {
@@ -132,5 +134,39 @@ describe("len-model: draft, validation and diff serialization", () => {
       ),
     });
     expect(merged.rules.find((r) => r.id === "tap.head")!.do.emotion).toEqual({ id: "surprised" });
+  });
+
+  it("pose rate: reads saved values, clamps and snaps to 0.1, and counts each axis as a change", () => {
+    const saved = user({ pose_rate: { idle: 1.4, sit: 0.7 } });
+    const savedDraft = createDraft(cards, saved);
+    expect(savedDraft.poseRate).toEqual({ idle: 1.4, sit: 0.7 });
+
+    let draft = setPoseRate(savedDraft, "idle", 2.55);
+    expect(draft.poseRate).toEqual({ idle: 2, sit: 0.7 });
+    draft = setPoseRate(draft, "sit", 0.12);
+    expect(draft.poseRate).toEqual({ idle: 2, sit: 0.5 });
+    expect(setPoseRate(draft, "idle", Number.NaN)).toBe(draft);
+    expect(countChanges(cards, draft, savedDraft)).toBe(2);
+
+    const out = buildUserConfig(cards, draft, saved);
+    expect(out.pose_rate).toEqual({ idle: 2, sit: 0.5 });
+    // Other saved fields survive the pose edit.
+    expect(out.avatar_scale_pct).toBe(saved.avatar_scale_pct);
+    expect(out.reaction_rules).toEqual(saved.reaction_rules);
+    const parsed = parseUserConfig(out);
+    expect(parsed.kind).toBe("ok");
+    if (parsed.kind === "ok") expect(parsed.config.pose_rate).toEqual({ idle: 2, sit: 0.5 });
+  });
+
+  it("pose rate: a corrupted draft value blocks save", () => {
+    const draft = createDraft(cards, user());
+    const bad = { ...draft, poseRate: { idle: 3, sit: 1 } };
+    expect(validateDraft(cards, bad, MOTION_IDS).some((i) => i.field === "pose" && i.blocking)).toBe(
+      true,
+    );
+    const offGrid = { ...draft, poseRate: { idle: 1.23, sit: 1 } };
+    expect(
+      validateDraft(cards, offGrid, MOTION_IDS).some((i) => i.field === "pose" && i.blocking),
+    ).toBe(true);
   });
 });

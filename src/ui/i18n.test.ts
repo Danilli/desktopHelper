@@ -205,9 +205,9 @@ describe("LOCALES and display names", () => {
     vi.resetModules();
   });
 
-  it("LOCALES contains exactly en, ja, ko", async () => {
+  it("LOCALES contains exactly en, ja, ko, ru", async () => {
     const { LOCALES } = await import("./i18n");
-    expect([...LOCALES].sort()).toEqual(["en", "ja", "ko"]);
+    expect([...LOCALES].sort()).toEqual(["en", "ja", "ko", "ru"]);
   });
 
   it("LOCALE_DISPLAY_NAMES has a display name for each locale", async () => {

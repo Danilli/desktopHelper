@@ -109,7 +109,6 @@ import { createPanelShell } from "./panel-shell";
 import { createPermsPage } from "./perms/perms-page";
 import type { CardIoPorts } from "./persona/card/card-io";
 import { createPersonaPage } from "./persona/persona-page";
-import { createPluginsPage } from "./plugins/plugins-page";
 import { createEditedPreset } from "./preset/edited-preset";
 import type { PresetHeaderHandle } from "./preset/preset-header";
 import { createProactivePage } from "./proactive/proactive-page";
@@ -318,7 +317,7 @@ interface QuickControlsOptions {
   screenKnobSettings?: ScreenKnobSettingsStore;
   /** Bundled config thresholds shown when a knob carries no override (undefined if not loaded). */
   getScreenDefaults?: () => ScreenOverrides | undefined;
-  /** The MCP host and its managing commands. If absent, the Plugins page won't render. */
+  /** The MCP host and its managing commands. Kept for the window wiring; the Plugins page is hidden (83 AC-120). */
   plugins?: { host: McpHost; manage: McpHostManage };
   /** Card file steps, wired by the app layer. */
   importPreset: CardIoPorts["importPreset"];
@@ -470,7 +469,6 @@ export function createQuickControls({
   screenSettings,
   screenKnobSettings,
   getScreenDefaults,
-  plugins,
   importPreset,
   importDroppedPreset,
   importBusy,
@@ -742,9 +740,6 @@ export function createQuickControls({
   // ── Permissions page (attach switch · monitor list · screen requests · folder access) ──
   const permsPage = createPermsPage({ settings, sourceProvider, log, localAccessSection });
 
-  // ── Plugins page (installed plugins · catalog · consent) ──
-  const pluginsPage = plugins ? createPluginsPage({ ...plugins, log }) : undefined;
-
   // ── Len page (Фразы · Реакции · Аватар): user.json overrides and avatar scale (83/82) ──
   const lenPage = lenSettings ? createLenPage(lenSettings) : undefined;
 
@@ -765,7 +760,6 @@ export function createQuickControls({
     together: hideSettings ? undefined : togetherPage,
     listening: listeningPage,
     perms: permsPage,
-    plugins: pluginsPage,
     react: proactivePage,
     motion: motionPage,
     len: lenPage,

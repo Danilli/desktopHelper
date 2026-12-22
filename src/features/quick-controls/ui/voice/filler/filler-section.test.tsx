@@ -136,13 +136,23 @@ describe("the thinking-filler section", () => {
     const fs = seededFiller({ customPools: { ja: { first: ["うーん"] }, en: EN_POOL } });
     const { el: root } = buildRoot(fs);
     const btns = langButtons(root);
-    expect(btns.map((b) => b.getAttribute("aria-checked"))).toEqual(["true", "false", "false"]);
+    expect(btns.map((b) => b.getAttribute("aria-checked"))).toEqual([
+      "true",
+      "false",
+      "false",
+      "false",
+    ]);
 
     act(() => btns[1].click());
 
     expect(fs.get().language).toBe("en");
-    expect(btns.map((b) => b.getAttribute("aria-checked"))).toEqual(["false", "true", "false"]);
-    expect(btns.map((b) => b.tabIndex)).toEqual([-1, 0, -1]);
+    expect(btns.map((b) => b.getAttribute("aria-checked"))).toEqual([
+      "false",
+      "true",
+      "false",
+      "false",
+    ]);
+    expect(btns.map((b) => b.tabIndex)).toEqual([-1, 0, -1, -1]);
     expect(values(root)).toEqual(EN_VALUES);
   });
 
@@ -156,8 +166,13 @@ describe("the thinking-filler section", () => {
     });
 
     expect(fs.get().language).toBe("en");
-    expect(btns.map((b) => b.getAttribute("aria-checked"))).toEqual(["false", "true", "false"]);
-    expect(btns.map((b) => b.tabIndex)).toEqual([-1, 0, -1]);
+    expect(btns.map((b) => b.getAttribute("aria-checked"))).toEqual([
+      "false",
+      "true",
+      "false",
+      "false",
+    ]);
+    expect(btns.map((b) => b.tabIndex)).toEqual([-1, 0, -1, -1]);
     expect(values(root)).toEqual(EN_VALUES);
     expect(document.activeElement).toBe(btns[1]);
   });
@@ -259,8 +274,9 @@ describe("the thinking-filler section", () => {
       "false",
       "true",
       "false",
+      "false",
     ]);
-    expect(langButtons(root).map((b) => b.tabIndex)).toEqual([-1, 0, -1]);
+    expect(langButtons(root).map((b) => b.tabIndex)).toEqual([-1, 0, -1, -1]);
     expect(values(root)).toEqual(EN_VALUES);
   });
 });

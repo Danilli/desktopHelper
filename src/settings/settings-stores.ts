@@ -1,4 +1,5 @@
 /** Constructs and synchronises the persisted user-setting stores. */
+import { FILLER_LANGS, type FillerLang } from "../config/validators/filler";
 import {
   createActiveHoursSettings,
   localStorageActiveHoursStorage,
@@ -57,7 +58,7 @@ import {
   createScreenshotSettings,
   localStorageScreenshotStorage,
 } from "./capture/screenshot-settings";
-import type { CueLocale } from "./cues/cue-list-settings";
+import { toCueLocale, type CueLocale } from "./cues/cue-list-settings";
 import { createProactiveSettings, localStorageProactiveStorage } from "./cues/proactive-settings";
 import { createScheduleSettings, localStorageScheduleStorage } from "./cues/schedule-settings";
 import { createUserNameSettings, localStorageUserNameStorage } from "./identity/user-name-settings";
@@ -118,7 +119,12 @@ export const createProactiveGapStore = (
 
 // localStorage-backed settings/state stores. Pure instantiation — no wiring, no renderer,
 // no dispatcher. bootstrap() destructures the bag and owns the wiring (renderer, storage-sync).
-export function createSettingsStores(opts?: { locale?: CueLocale }) {
+export function createSettingsStores(opts?: { locale?: string }) {
+  const cueLocale: CueLocale | undefined = opts?.locale ? toCueLocale(opts.locale) : undefined;
+  const fillerLocale: FillerLang | undefined =
+    opts?.locale && (FILLER_LANGS as readonly string[]).includes(opts.locale)
+      ? (opts.locale as FillerLang)
+      : undefined;
   const screenshotSettings = createScreenshotSettings({
     storage: localStorageScreenshotStorage(),
   });
@@ -141,12 +147,12 @@ export function createSettingsStores(opts?: { locale?: CueLocale }) {
   // Proactive-reaction (no interaction for N min → proactive.<id>) settings. Gates only source firing — subscriptions aren't stopped.
   const proactiveSettings = createProactiveSettings({
     storage: localStorageProactiveStorage(),
-    locale: opts?.locale,
+    locale: cueLocale,
   });
   // Time-of-day greeting (HH:MM → schedule.<id>) settings.
   const scheduleSettings = createScheduleSettings({
     storage: localStorageScheduleStorage(),
-    locale: opts?.locale,
+    locale: cueLocale,
   });
   const workflowSettings = createWorkflowSettings({
     storage: localStorageWorkflowStorage(),
@@ -195,7 +201,7 @@ export function createSettingsStores(opts?: { locale?: CueLocale }) {
   // TTFT filler (thinking motion + filler utterance) settings. Both windows sync via wireStorageSync.
   const fillerSettings = createFillerSettings({
     storage: localStorageFillerStorage(),
-    locale: opts?.locale,
+    locale: fillerLocale,
   });
   // Per-character TTS parameters (Voice tuning). Each provider keeps its own; both windows sync via wireStorageSync.
   const ttsParamsSettings = createTtsParamsSettings({

@@ -10,6 +10,11 @@ import { createPersistedStore, type PersistedStorage } from "../persisted-store"
 /** Locale for seeding default cue text. Structurally compatible with ui's Locale — not imported to keep io free of ui. */
 export type CueLocale = "en" | "ja" | "ko";
 
+/** Maps a UI locale to a seeded cue locale; Russian falls back to English until its cue seeds ship. */
+export function toCueLocale(locale: string): CueLocale {
+  return locale === "ja" || locale === "ko" ? locale : "en";
+}
+
 /** The fields every cue carries. A store's cue type adds the field it fires on. */
 export interface Cue {
   id: string;

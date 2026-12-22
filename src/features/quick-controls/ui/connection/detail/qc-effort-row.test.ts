@@ -200,28 +200,18 @@ describe("createQuickControls — reasoning-effort row", () => {
   });
 
   describe("transport-dependent controls", () => {
-    function agentControls(qc: ReturnType<typeof buildQc>) {
-      const effortSec = qc.el.querySelector(".yui-effort-seg")!.closest<HTMLElement>(".yui-sec")!;
-      const localeRow = qc.el.querySelector(".yui-lang-seg")!.closest<HTMLElement>(".yui-row")!;
-      const reason = effortSec.querySelector<HTMLElement>(".yui-websocket-reason")!;
-      const disabled = () =>
-        [...effortSec.querySelectorAll<HTMLButtonElement>(".yui-seg__btn")].every(
-          (b) => b.disabled,
-        );
-      return { effortSec, localeRow, reason, disabled };
-    }
+    const effortSeg = (qc: ReturnType<typeof buildQc>) =>
+      qc.el.querySelector<HTMLElement>(".yui-effort-seg");
+    const localeRow = (qc: ReturnType<typeof buildQc>) =>
+      qc.el.querySelector(".yui-lang-seg")!.closest<HTMLElement>(".yui-row")!;
 
-    it("disables the effort segment on the WebSocket transport with its reason, keeps the locale picker", () => {
+    it("hides the effort row on WebSocket and keeps the locale picker", () => {
       endpointsSettings.set({ chat_api: "websocket" });
       const qc = buildQc();
       qc.open();
 
-      const { effortSec, localeRow, reason, disabled } = agentControls(qc);
-      expect(effortSec.hidden).toBe(false);
-      expect(disabled()).toBe(true);
-      expect(reason.hidden).toBe(false);
-      expect(reason.textContent).toContain("WebSocket에서는 얼마나 생각할지 백엔드가 정해요.");
-      expect(localeRow.hidden).toBe(false);
+      expect(effortSeg(qc)).toBeNull();
+      expect(localeRow(qc).hidden).toBe(false);
 
       act(() => qc.dispose());
     });
@@ -230,33 +220,41 @@ describe("createQuickControls — reasoning-effort row", () => {
       endpointsSettings.set({ chat_api: "chat_completions" });
       const qc = buildQc();
       qc.open();
-      const { reason, disabled } = agentControls(qc);
+      expect(effortSeg(qc)).not.toBeNull();
 
       act(() => endpointsSettings.set({ chat_api: "websocket" }));
-      expect([disabled(), reason.hidden]).toEqual([true, false]);
+      expect(effortSeg(qc)).toBeNull();
 
       act(() => endpointsSettings.set({ chat_api: "chat_completions" }));
-      expect([disabled(), reason.hidden]).toEqual([false, true]);
+      expect(effortSeg(qc)).not.toBeNull();
 
       act(() => qc.dispose());
     });
 
-    it("disables the segment when the bundled default transport is WebSocket", () => {
+    it("hides the row when the bundled default transport is WebSocket", () => {
       const qc = buildQc({ getDefaultChatApi: () => "websocket" });
       qc.open();
 
-      expect(agentControls(qc).disabled()).toBe(true);
+      expect(effortSeg(qc)).toBeNull();
 
       act(() => qc.dispose());
     });
 
-    it("keeps the stored effort while the control is disabled", () => {
+    it("keeps the stored effort while the row is hidden and shows it again on HTTP", () => {
       agentSettings.setReasoningEffort("medium");
       endpointsSettings.set({ chat_api: "websocket" });
       const qc = buildQc();
       qc.open();
 
       expect(agentSettings.get().reasoning_effort).toBe("medium");
+      expect(effortSeg(qc)).toBeNull();
+
+      act(() => endpointsSettings.set({ chat_api: "chat_completions" }));
+      const btns = Array.from(
+        effortSeg(qc)!.querySelectorAll<HTMLButtonElement>(".yui-seg__btn"),
+      );
+      // order: default · none · minimal · low · medium
+      expect(btns[4].getAttribute("aria-checked")).toBe("true");
 
       act(() => qc.dispose());
     });

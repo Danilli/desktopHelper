@@ -21,6 +21,7 @@ it.each([
 it.each([
   ["?page=conn", "conn"],
   ["?preset=a&page=general", "general"],
+  ["?page=plugins", "general"],
   ["?page=nope", null],
   ["?page=", null],
   ["", null],

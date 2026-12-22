@@ -1,4 +1,4 @@
-/** The card's fields, send switch, reset, greeting list and file actions. */
+/** The card's fields, send switch, greeting list and file actions. */
 
 import {
   type FormEvent,
@@ -185,13 +185,6 @@ export function CardSection({
     );
   }
 
-  function resetCard(): void {
-    nameInvalidRef.current = false;
-    setNameInvalid(undefined);
-    agentSettings.resetCard();
-    log.info("card_reset");
-  }
-
   return (
     // biome-ignore lint/a11y/noStaticElementInteractions: the fields and greetings share one input handler
     <div className="yui-sec yui-card" onInput={onInput} onBlur={refresh}>
@@ -216,9 +209,6 @@ export function CardSection({
         <span className="yui-sec__state" hidden={!open || own}>
           {t("card.default_state", { language: LOCALE_DISPLAY_NAMES[getLocale()] })}
         </span>
-        <button className="yui-reset" type="button" hidden={!open || !own} onClick={resetCard}>
-          {t("card.reset")}
-        </button>
       </SectionHead>
       <div className="yui-group yui-group--switch">
         <StoreSwitchRow

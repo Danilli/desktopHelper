@@ -61,17 +61,17 @@
 .len-settings__empty { display: flex; flex-direction: column; gap: 4px; align-items: flex-start; padding: 12px; color: var(--yui-text-mute); font-size: 12px; }
 .len-settings__scale-head { align-items: center; }
 .len-settings__scale-value { font-size: 26px; font-weight: 700; font-variant-numeric: tabular-nums; line-height: 1.1; }
+.len-settings__pose { gap: 10px; }
+.len-settings__pose-row { display: flex; flex-direction: column; gap: 4px; }
+.len-settings__pose-head { display: flex; align-items: baseline; justify-content: space-between; gap: 8px; }
+.len-settings__pose-label { font-size: 12px; color: var(--yui-text-dim); }
+.len-settings__pose-value { font-size: 13px; font-weight: 600; font-variant-numeric: tabular-nums; }
 .len-settings__marks { display: grid; grid-template-columns: repeat(4, 1fr); font-size: 11px; color: var(--yui-text-mute); }
 .len-settings__marks span { text-align: center; }
 .len-settings__marks span:first-child { text-align: left; }
 .len-settings__marks span:last-child { text-align: right; }
 .len-settings__marks span.is-current { color: var(--yui-text); font-weight: 600; }
 .len-settings__what { margin: 4px 0 0; padding-left: 18px; display: flex; flex-direction: column; gap: 4px; font-size: 12px; line-height: 1.4; color: var(--yui-text-dim); }
-.len-settings__footer-links { display: flex; justify-content: flex-start; padding-top: 4px; }
-.len-settings__confirm {
-  display: flex; align-items: center; justify-content: space-between; gap: 8px; flex-wrap: wrap;
-  padding: 8px 12px; border-radius: 10px; background: var(--yui-accent-faint); font-size: 12px;
-}
 .len-settings__confirm-actions { display: inline-flex; align-items: center; gap: 10px; }
 .len-settings__savebar {
   position: sticky; bottom: 0; display: flex; align-items: center; justify-content: space-between; gap: 8px; flex-wrap: wrap;

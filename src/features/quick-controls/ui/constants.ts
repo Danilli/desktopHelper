@@ -20,8 +20,8 @@ export const DEFAULT_PAGE: SettingsPage = "persona";
 export const initialPageOf = (openOnConnection: boolean): SettingsPage =>
   openOnConnection ? "conn" : DEFAULT_PAGE;
 
-// Language picker display order (Japanese / English / Korean). Fixed independently of LOCALES.
-export const LANG_PICKER_ORDER: readonly Locale[] = ["ja", "en", "ko"];
+// Language picker display order (Japanese / English / Korean / Russian). Fixed independently of LOCALES.
+export const LANG_PICKER_ORDER: readonly Locale[] = ["ja", "en", "ko", "ru"];
 
 // reasoning effort → i18n key for its segment label.
 export const SEG_LABEL_KEYS: Record<ReasoningEffort, string> = {
