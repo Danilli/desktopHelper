@@ -186,10 +186,12 @@ describe("createQuickControls — WebSocket mode", () => {
   it("the reason's link opens Set it by hand on Connection and focuses the chat type, keeping WebSocket", () => {
     endpointsSettings.set({ chat_api: "websocket" });
     const qc = buildQc();
-    qc.open({ page: "persona" });
+    // 83 AC-122: on WebSocket the Persona card (and its reason) is hidden, so the link a user can
+    // press is the model row's reason on Connection.
+    qc.open({ page: "conn" });
 
     fireEvent.click(
-      qc.el.querySelector<HTMLButtonElement>(".yui-card .yui-websocket-reason button")!,
+      qc.el.querySelector<HTMLButtonElement>(".yui-websocket-reason__link")!,
     );
 
     expect(qc.selectedTab()).toBe("conn");
