@@ -1,17 +1,26 @@
 import { readFileSync } from "node:fs";
 import { resolve } from "node:path";
 import { describe, expect, it, vi } from "vitest";
-import { defaultUserConfig, parseUserConfigText, serializeUserConfig, type UserConfig } from "../../../../config/user-config";
+import {
+  defaultUserConfig,
+  parseUserConfigText,
+  serializeUserConfig,
+  type UserConfig,
+} from "../../../../config/user-config";
 import { validateReactions } from "../../../../config/validators/reactions/reactions";
 import { createLenPageCore, type LenSettingsPort } from "./len-page";
 
-const shipped = (): any => JSON.parse(readFileSync(resolve(process.cwd(), "configs/reactions.json"), "utf-8"));
+const shipped = (): any =>
+  JSON.parse(readFileSync(resolve(process.cwd(), "configs/reactions.json"), "utf-8"));
 const motions = (): string[] =>
   Object.entries(JSON.parse(readFileSync(resolve(process.cwd(), "configs/motions.json"), "utf-8")))
     .filter(([, entry]: any) => entry.kind === "oneshot")
     .map(([id]) => id);
 
-function harness(initial: { raw: string | null; status?: "ok" | "missing" | "invalid" | "unsupported_version" }) {
+function harness(initial: {
+  raw: string | null;
+  status?: "ok" | "missing" | "invalid" | "unsupported_version";
+}) {
   const base = validateReactions("reactions.json", shipped());
   let stored = initial.raw;
   const previews: Array<number | null> = [];
@@ -96,13 +105,13 @@ describe("len-page controller", () => {
   it("a paired pat card writes both ids; cancel only touches the draft (reset buttons are gone)", async () => {
     const { page, stored } = harness({ raw: null });
     await page.refresh();
-    page.setEmotion("pat.default", "happy");
+    page.setCardEmotion("pat.default", "happy");
     await page.save();
     const raw = JSON.parse(stored()!);
     expect(raw.reaction_rules["pat.default"]).toEqual({ emotion: { id: "happy" } });
     expect(raw.reaction_rules["action.pat.default"]).toEqual({ emotion: { id: "happy" } });
     // arm cancel: draft reverts to saved without writing
-    page.setEmotion("pat.default", "angry");
+    page.setCardEmotion("pat.default", "angry");
     page.armCancel();
     page.confirmCancel();
     expect(page.getState().draft.cards["pat.default"]!.emotion).toBe("happy");

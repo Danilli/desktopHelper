@@ -346,7 +346,9 @@ pub fn move_window_horiz(window_number: u32, dx: f64) -> Result<WindowAtPoint, &
     if let Err(e) = moved {
         // HRESULT_FROM_WIN32(ERROR_ACCESS_DENIED = 5): a window of an elevated process.
         let denied = (e.code().0 as u32) & 0xFFFF == 5;
-        log::warn!("move_window_horiz_failed windowNumber={window_number} denied={denied} error={e}");
+        log::warn!(
+            "move_window_horiz_failed windowNumber={window_number} denied={denied} error={e}"
+        );
         return Err(if denied { "denied" } else { "failed" });
     }
     window_bounds(window_number).ok_or("gone")

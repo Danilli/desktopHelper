@@ -25,5 +25,6 @@ export {
 } from "./dispatcher/queue";
 export { buildEntries, pathStem, scanDances, stemToName } from "./io/dance-scanner";
 export { QueuePanel } from "./ui/queue-panel";
+export { createLeavePerch } from "./wire/leave-perch";
 export { DANCES_WINDOW_LABEL, openDancesWindow } from "./wire/open-dances-window";
 export { type DancesWiring, type DancesWiringDeps, wireDances } from "./wire/wire-dances";

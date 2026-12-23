@@ -3,15 +3,14 @@ import "../styles.css";
 import "./dances-main.css";
 import { getCurrentWindow } from "@tauri-apps/api/window";
 import { createElement } from "react";
-import { createRoot } from "react-dom/client";
-import { createDanceStore } from "../features/dances/dispatcher/dance-store";
 import {
   createAudioDurationLoader,
+  createDanceStore,
+  DancePlayer,
+  listenDancesHide,
+  scanDances,
   withAudioDurations,
-} from "../features/dances/io/audio-duration";
-import { scanDances } from "../features/dances/io/dance-scanner";
-import { DancePlayer } from "../features/dances/ui/dance-player";
-import { listenDancesHide } from "../features/dances/wire/dances-hide";
+} from "../features/dances/dances-window";
 import { preventCurrentWindowClose } from "../io/window/current-window";
 import { createLogger, initLogger } from "../logger";
 import {
@@ -20,6 +19,7 @@ import {
 } from "../settings/appearance/theme-settings";
 import { isTauri } from "../tauri-env";
 import { reloadFromStorage as reloadLocale } from "../ui/i18n";
+import { mountReactRoot } from "../ui/react-root/mount-react-root";
 import { applyTheme } from "../ui/theme/apply-theme";
 
 const log = createLogger("dances-main");
@@ -48,7 +48,7 @@ async function bootstrap(): Promise<void> {
         repeat?: "off" | "all" | "one";
         shuffle?: boolean;
         favorites?: string[];
-        queue?: import("../features/dances/dispatcher/queue").QueueItem[];
+        queue?: import("../features/dances/dances-window").QueueItem[];
       };
       if (typeof settings.volume === "number") store.setVolume(settings.volume);
       if (typeof settings.speed === "number") store.setSpeed(settings.speed);
@@ -106,12 +106,12 @@ async function bootstrap(): Promise<void> {
     }
   }
 
-  const root = createRoot(app);
   const hideWindow = async (): Promise<void> => {
     const { getCurrentWindow } = await import("@tauri-apps/api/window");
     await getCurrentWindow().hide();
   };
-  root.render(
+  mountReactRoot(
+    app,
     createElement(DancePlayer, {
       store,
       pet,
@@ -120,6 +120,7 @@ async function bootstrap(): Promise<void> {
       onHide: () => void hideWindow(),
       log,
     }),
+    { name: "dances-player" },
   );
 
   // Also accept dances:hide events (e.g. emitted from another place) → hide window.

@@ -33,7 +33,11 @@ pub struct LenExecReply {
 
 impl LenExecReply {
     fn err(status: u16, error: &'static str) -> Self {
-        Self { ok: false, status, error: Some(error) }
+        Self {
+            ok: false,
+            status,
+            error: Some(error),
+        }
     }
 }
 
@@ -41,7 +45,9 @@ impl LenExecReply {
 pub fn valid_action_id(id: &str) -> bool {
     !id.is_empty()
         && id.len() <= 128
-        && id.chars().all(|c| c.is_ascii_alphanumeric() || c == '_' || c == '-')
+        && id
+            .chars()
+            .all(|c| c.is_ascii_alphanumeric() || c == '_' || c == '-')
 }
 
 /// The fixed decision enum the L2 card can send.
@@ -67,7 +73,10 @@ fn parse_keys(blob: &[u8]) -> Option<Keys> {
         }
     }
     if blob.len() % 2 == 0 {
-        let units: Vec<u16> = blob.chunks_exact(2).map(|b| u16::from_le_bytes([b[0], b[1]])).collect();
+        let units: Vec<u16> = blob
+            .chunks_exact(2)
+            .map(|b| u16::from_le_bytes([b[0], b[1]]))
+            .collect();
         if let Ok(text) = String::from_utf16(&units) {
             return serde_json::from_str::<Keys>(text.trim_matches('\u{0}')).ok();
         }
@@ -78,9 +87,14 @@ fn parse_keys(blob: &[u8]) -> Option<Keys> {
 #[cfg(windows)]
 fn read_keys() -> Option<Keys> {
     use windows::core::PCWSTR;
-    use windows::Win32::Security::Credentials::{CredFree, CredReadW, CREDENTIALW, CRED_TYPE_GENERIC};
+    use windows::Win32::Security::Credentials::{
+        CredFree, CredReadW, CREDENTIALW, CRED_TYPE_GENERIC,
+    };
 
-    let target: Vec<u16> = CREDENTIAL_TARGET.encode_utf16().chain(std::iter::once(0)).collect();
+    let target: Vec<u16> = CREDENTIAL_TARGET
+        .encode_utf16()
+        .chain(std::iter::once(0))
+        .collect();
     let mut cred: *mut CREDENTIALW = std::ptr::null_mut();
     // SAFETY: `target` is NUL-terminated and outlives the call; on success `cred` points to a
     // credential the API allocated, copied out below and released with CredFree.
@@ -117,7 +131,9 @@ async fn post(path: &str, body: serde_json::Value, owner: bool) -> LenExecReply 
         Ok(c) => c,
         Err(_) => return LenExecReply::err(0, "unreachable"),
     };
-    let mut req = client.post(format!("{LENEXEC_BASE}{path}")).header(TOKEN_HEADER, keys.token);
+    let mut req = client
+        .post(format!("{LENEXEC_BASE}{path}"))
+        .header(TOKEN_HEADER, keys.token);
     if owner {
         req = req.header(OWNER_HEADER, keys.owner);
     }
@@ -132,7 +148,11 @@ async fn post(path: &str, body: serde_json::Value, owner: bool) -> LenExecReply 
                 .and_then(|v| v.get("ok").and_then(|o| o.as_bool()))
                 .unwrap_or(true);
             match status_error(status) {
-                None if ok_field => LenExecReply { ok: true, status, error: None },
+                None if ok_field => LenExecReply {
+                    ok: true,
+                    status,
+                    error: None,
+                },
                 None => LenExecReply::err(status, "rejected"),
                 Some(e) => LenExecReply::err(status, e),
             }

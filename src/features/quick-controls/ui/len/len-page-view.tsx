@@ -4,18 +4,14 @@
  * note). All state and validation live in len-page.ts / len-model.ts; this file only draws them.
  */
 import { createElement, useSyncExternalStore } from "react";
-import {
-  POSE_RATE_MAX,
-  POSE_RATE_MIN,
-  POSE_RATE_STEP,
-} from "../../../../config/user-config";
+import { POSE_RATE_MAX, POSE_RATE_MIN, POSE_RATE_STEP } from "../../../../config/user-config";
+import { Segment } from "../../../../ui/controls/segment";
+import { Select } from "../../../../ui/controls/select";
+import { Slider } from "../../../../ui/controls/slider";
 import type { PageView } from "../page-view";
-import { createLenPageCore, type LenPage, type LenSegment } from "./len-page";
 import type { LenCardDef, LenIssue, PoseRateAxis } from "./len-model";
 import { EMOTION_LABEL, EMOTION_OPTIONS, phraseGroups } from "./len-model";
-import { Select } from "../../../../ui/controls/select";
-import { Segment } from "../../../../ui/controls/segment";
-import { Slider } from "../../../../ui/controls/slider";
+import { createLenPageCore, type LenPage, type LenSegment } from "./len-page";
 import "./len-page.css";
 
 const SEGMENTS: ReadonlyArray<{ value: LenSegment; label: string }> = [
@@ -94,7 +90,9 @@ function PhrasesSegment({
           value={state.search}
           onChange={(e) => page.setSearch(e.target.value)}
         />
-        <span className="len-settings__count">{q ? `${groups.length} из ${totalGroups}` : `${totalGroups} групп`}</span>
+        <span className="len-settings__count">
+          {q ? `${groups.length} из ${totalGroups}` : `${totalGroups} групп`}
+        </span>
       </div>
       {groups.length === 0 ? (
         <div className="len-settings__empty">
@@ -114,18 +112,19 @@ function PhrasesSegment({
             <div className="len-settings__group-head">
               <div className="len-settings__group-title">
                 <b>{card.title}</b>
-                {card.condition ? <span className="len-settings__chip">{card.condition}</span> : null}
+                {card.condition ? (
+                  <span className="len-settings__chip">{card.condition}</span>
+                ) : null}
               </div>
               <span className="len-settings__muted">
                 {plural(draft.replica.length, "фраза", "фразы", "фраз")}
               </span>
             </div>
             {draft.replica.length === 0 ? (
-              <p className="len-settings__muted">
-                Без реплики. Правило просто молчит.
-              </p>
+              <p className="len-settings__muted">Без реплики. Правило просто молчит.</p>
             ) : null}
             {draft.replica.map((text, index) => (
+              // biome-ignore lint/suspicious/noArrayIndexKey: phrases may repeat and edit in place, so the row position is its identity.
               <div className="len-settings__phrase" key={index}>
                 <div className="len-settings__phrase-row">
                   <input
@@ -150,6 +149,7 @@ function PhrasesSegment({
                 {own
                   .filter((i) => i.index === index)
                   .map((i, k) => (
+                    // biome-ignore lint/suspicious/noArrayIndexKey: issues have no stable id and are rebuilt on every draft change.
                     <IssueLine key={k} issue={i} />
                   ))}
               </div>
@@ -221,17 +221,17 @@ function ReactionsSegment({
           </button>
         </div>
         <div className="len-settings__grid2">
-          <label className="len-settings__field">
+          <div className="len-settings__field">
             <span>Эмоция</span>
             <Select
               value={draft.emotion}
               items={EMOTION_OPTIONS.map((o) => ({ value: o.id as string, label: o.label }))}
               aria-label={`Эмоция — ${card.title}`}
               valueLabel={(v) => EMOTION_LABEL[v] ?? v}
-              onValueChange={(v) => page.setEmotion(card.key, v)}
+              onValueChange={(v) => page.setCardEmotion(card.key, v)}
             />
-          </label>
-          <label className="len-settings__field">
+          </div>
+          <div className="len-settings__field">
             <span>Движение</span>
             <Select
               value={draft.motion}
@@ -239,13 +239,11 @@ function ReactionsSegment({
               aria-label={`Движение — ${card.title}`}
               onValueChange={(v) => page.setMotion(card.key, v)}
             />
-          </label>
+          </div>
         </div>
         {motionIssue ? <IssueLine issue={motionIssue} /> : null}
         <label className="len-settings__field">
-          <span>
-            {many ? `Реплика · ${draft.replica.length} фразы, случайно` : "Реплика"}
-          </span>
+          <span>{many ? `Реплика · ${draft.replica.length} фразы, случайно` : "Реплика"}</span>
           <div className="len-settings__phrase-row">
             <input
               className={`len-settings__input${own.some((i) => i.field === "replica" && i.blocking) ? " is-invalid" : ""}`}
@@ -281,12 +279,14 @@ function ReactionsSegment({
               все фразы →
             </button>
             <br />
-            Правка текста заменит {Math.max(1, draft.replica.length)} фразы на одну (после сохранения).
+            Правка текста заменит {Math.max(1, draft.replica.length)} фразы на одну (после
+            сохранения).
           </p>
         ) : null}
         {own
           .filter((i) => i.field === "replica")
           .map((i, k) => (
+            // biome-ignore lint/suspicious/noArrayIndexKey: issues have no stable id and are rebuilt on every draft change.
             <IssueLine key={k} issue={i} />
           ))}
       </div>
@@ -295,24 +295,14 @@ function ReactionsSegment({
   return (
     <div className="len-settings__pane">
       <h2 className="len-settings__h2">КЛИК ПО ТЕЛУ</h2>
-      {state.cards
-        .filter((c) => c.section === "tap")
-        .map(renderCard)}
+      {state.cards.filter((c) => c.section === "tap").map(renderCard)}
       <h2 className="len-settings__h2">ДЕЙСТВИЯ</h2>
-      {state.cards
-        .filter((c) => c.section === "action")
-        .map(renderCard)}
+      {state.cards.filter((c) => c.section === "action").map(renderCard)}
     </div>
   );
 }
 
-function AvatarSegment({
-  page,
-  state,
-}: {
-  page: LenPage;
-  state: ReturnType<LenPage["getState"]>;
-}) {
+function AvatarSegment({ page, state }: { page: LenPage; state: ReturnType<LenPage["getState"]> }) {
   const pct = state.draft.avatarScalePct;
   const saved = state.savedDraft.avatarScalePct;
   const s = pct / 100;
@@ -407,14 +397,14 @@ function AvatarSegment({
           <li>
             Аватар — рост 388 → {height} CSS px ({pct}%), та же линия пола.
           </li>
+          <li>Зоны клика сжимаются с телом; ширина силуэта ≈ {width} px.</li>
           <li>
-            Зоны клика сжимаются с телом; ширина силуэта ≈ {width} px.
+            Пузырь статуса и облачко — опустятся на {headDrop} px за головой; текст прежнего
+            размера.
           </li>
           <li>
-            Пузырь статуса и облачко — опустятся на {headDrop} px за головой; текст прежнего размера.
-          </li>
-          <li>
-            Панель действий и рейка — грудь на {chestDrop} px ниже; панель 176×281 не масштабируется.
+            Панель действий и рейка — грудь на {chestDrop} px ниже; панель 176×281 не
+            масштабируется.
           </li>
           <li>Карточка L2, СТОП и окно 476×712 CSS не масштабируются.</li>
         </ul>
@@ -429,12 +419,11 @@ function LenPageView({ page }: { page: LenPage }) {
   const blocking = page.blocking();
   const changes = page.changes();
   const blocked = state.savedStatus === "unsupported_version";
-  const phrasesChanged =
-    state.cards.some((c) => {
-      const a = state.draft.cards[c.key];
-      const b = state.savedDraft.cards[c.key];
-      return JSON.stringify(a?.replica ?? []) !== JSON.stringify(b?.replica ?? []);
-    });
+  const phrasesChanged = state.cards.some((c) => {
+    const a = state.draft.cards[c.key];
+    const b = state.savedDraft.cards[c.key];
+    return JSON.stringify(a?.replica ?? []) !== JSON.stringify(b?.replica ?? []);
+  });
   const reactionsChanged = state.cards.some((c) => hasDraftChanges(c, state));
   const avatarChanged =
     state.draft.avatarScalePct !== state.savedDraft.avatarScalePct ||
@@ -456,7 +445,9 @@ function LenPageView({ page }: { page: LenPage }) {
 
   return (
     <div className="len-settings">
-      <p className="len-settings__sub">Ответы на прикосновения и кнопки, базовые фразы и размер Лена.</p>
+      <p className="len-settings__sub">
+        Ответы на прикосновения и кнопки, базовые фразы и размер Лена.
+      </p>
       <Segment
         className="len-settings__seg"
         label="Разделы настроек Лена"
@@ -484,8 +475,8 @@ function LenPageView({ page }: { page: LenPage }) {
       ) : null}
       {state.savedStatus === "invalid" ? (
         <p className="len-settings__warn" role="status">
-          Файл настроек повреждён — работает заводское поведение. При сохранении старая копия уйдёт в
-          user.json.bak.
+          Файл настроек повреждён — работает заводское поведение. При сохранении старая копия уйдёт
+          в user.json.bak.
         </p>
       ) : null}
 
@@ -507,19 +498,28 @@ function LenPageView({ page }: { page: LenPage }) {
         <div className="len-settings__savebar">
           {state.cancelArmed ? (
             <>
-              <span>Отменить {plural(changes, "изменение", "изменения", "изменений")} без сохранения?</span>
+              <span>
+                Отменить {plural(changes, "изменение", "изменения", "изменений")} без сохранения?
+              </span>
               <span className="len-settings__confirm-actions">
                 <button type="button" className="yui-link-btn" onClick={() => page.disarmCancel()}>
                   Оставить
                 </button>
-                <button type="button" className="yui-link-btn is-danger" onClick={() => page.confirmCancel()}>
+                <button
+                  type="button"
+                  className="yui-link-btn is-danger"
+                  onClick={() => page.confirmCancel()}
+                >
                   Отменить изменения
                 </button>
               </span>
             </>
           ) : (
             <>
-              <span className={blocking.length ? "len-settings__err" : "len-settings__dirty"} role="status">
+              <span
+                className={blocking.length ? "len-settings__err" : "len-settings__dirty"}
+                role="status"
+              >
                 {blocking.length
                   ? `● Исправьте ${plural(blocking.length, "ошибку", "ошибки", "ошибок")} перед сохранением`
                   : `● Не сохранено: ${plural(changes, "изменение", "изменения", "изменений")}`}

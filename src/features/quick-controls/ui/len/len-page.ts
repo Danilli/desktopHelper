@@ -70,7 +70,7 @@ export interface LenPage extends PageView {
   editPhrase(cardKey: string, index: number, text: string): void;
   addPhrase(cardKey: string): void;
   removePhrase(cardKey: string, index: number): void;
-  setEmotion(cardKey: string, id: string): void;
+  setCardEmotion(cardKey: string, id: string): void;
   setMotion(cardKey: string, id: string): void;
   setCardReplica(cardKey: string, text: string): void;
   clearCardReplica(cardKey: string): void;
@@ -232,7 +232,7 @@ export function createLenPageCore(port: LenSettingsPort): LenPageCore {
         }),
       );
     },
-    setEmotion(cardKey, id) {
+    setCardEmotion(cardKey, id) {
       withDraft(updateCard(state.draft, state.cards, cardKey, { emotion: id }));
     },
     setMotion(cardKey, id) {

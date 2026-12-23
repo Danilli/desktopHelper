@@ -111,6 +111,8 @@ export function createCharacterMenuPorts(deps: {
   notice?: Pick<TurnNoticeStore, "show" | "clear">;
   /** Opens Len UX's MMB actions panel (the menu item «Действия Лена…» — trackpad entry). */
   lenActions?: () => void;
+  /** Opens the Dances window (wired by the pet window's app layer). */
+  openDances?: () => void;
 }): { read(sessionId?: string): MenuState; actions: MenuActions } {
   const { host, stores, surfaces, vrm, speaker } = deps;
   const isWebSocket = () =>
@@ -159,11 +161,7 @@ export function createCharacterMenuPorts(deps: {
         if (host.threadsWindow) host.threadsWindow.open(undefined, tab);
         else host.emitThreadsOpenRequest(tab);
       },
-      dances: () => {
-        import("../../dances/wire/open-dances-window").then(({ openDancesWindow }) =>
-          openDancesWindow(),
-        ).catch((err) => log.warn("dances_open_failed", { error: String(err) }));
-      },
+      dances: () => deps.openDances?.(),
       unified: (on) => flip(stores.unifiedChatSwitch, "unified_chat_toggle", on),
       reset: () =>
         resetConversation({

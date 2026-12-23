@@ -19,9 +19,9 @@ import {
 import {
   createQuickControls,
   createSettingsStage,
+  type LenSettingsPort,
   listOpenApps,
 } from "../../features/quick-controls";
-import type { LenSettingsPort } from "../../features/quick-controls/ui/len/len-page";
 import { createStepAsideClient } from "../../features/step-aside";
 import { createSettingsMotionsSection } from "../../features/user-motions/settings-window";
 import { importVrmFromFile, removeUserVrm } from "../../io/assets/vrm-import";
@@ -262,7 +262,11 @@ export async function wireSettingsWindow(deps: {
         return { status: raw === null ? "missing" : "ok", config: parsed.config };
       }
       if (parsed.kind === "unsupported_version") {
-        return { status: "unsupported_version", config: defaultUserConfig(), reason: `version ${parsed.version}` };
+        return {
+          status: "unsupported_version",
+          config: defaultUserConfig(),
+          reason: `version ${parsed.version}`,
+        };
       }
       return { status: "invalid", config: defaultUserConfig(), reason: parsed.reason };
     },

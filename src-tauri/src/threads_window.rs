@@ -1,10 +1,10 @@
 //! The Threads window at the native level: its window number, and an order-front that takes no focus.
 
-use tauri::{AppHandle, Runtime};
 #[cfg(any(target_os = "macos", target_os = "windows"))]
 use tauri::Manager;
 #[cfg(target_os = "macos")]
 use tauri::WebviewWindow;
+use tauri::{AppHandle, Runtime};
 
 pub(crate) const LABEL: &str = "threads";
 

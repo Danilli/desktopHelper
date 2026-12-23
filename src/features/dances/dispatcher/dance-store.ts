@@ -1,15 +1,9 @@
 /** Pure dance-player state and derived library helpers. */
+
+import type { DanceEntry } from "../io/dance-entry";
 import type { PlaySource, QueueItem, RepeatMode } from "./queue";
-export interface DanceEntry {
-  id: string;
-  source?: "builtin" | "user";
-  stem?: string;
-  name: string;
-  vrmaPath: string;
-  audioPath: string | null;
-  clipDurationS?: number | null;
-  durationS: number | null;
-}
+
+export type { DanceEntry } from "../io/dance-entry";
 export type PlayMode = "once" | "repeat_one" | "shuffle";
 export interface DanceState {
   entries: DanceEntry[];

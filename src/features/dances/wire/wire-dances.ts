@@ -9,7 +9,6 @@
 import type { Logger } from "../../../logger";
 import type { Renderer } from "../../../renderer";
 import { isTauri } from "../../../tauri-env";
-import type { LenStore } from "../../len-ux";
 
 export interface DancesWiring {
   dispose(): void;
@@ -21,7 +20,10 @@ export interface DancesWiringDeps {
     setMotionPaused?: (paused: boolean) => void;
     setMotionSpeed?: (speed: number) => void;
   };
-  lenStore: Pick<LenStore, "subscribe" | "get">;
+  /** What the wiring reads of the Len store: the panic switch from each snapshot. */
+  lenStore: {
+    subscribe(fn: (s: { status: { panic: boolean } | null }) => void): () => void;
+  };
   log: Logger;
   pet?: string;
   /** Takes her off a window she sits or peeks on, so the dance does not start on a seat. */
@@ -38,6 +40,13 @@ export function wireDances(deps: DancesWiringDeps): DancesWiring {
 
   let disposed = false;
   let dancing = false;
+  /** The claim of the clip the dance started; releasing it returns to the idle baseline. */
+  let danceClaim: ReturnType<Renderer["playMotion"]> = null;
+  const releaseDance = (): void => {
+    danceClaim?.release();
+    danceClaim = null;
+    dancing = false;
+  };
   const unlisteners: Array<() => void> = [];
 
   async function setup(): Promise<void> {
@@ -62,7 +71,7 @@ export function wireDances(deps: DancesWiringDeps): DancesWiring {
         }
         if (disposed) return;
         const url = convertFileSrc(vrmaPath);
-        deps.renderer.playMotion({
+        danceClaim = deps.renderer.playMotion({
           id: DANCE_MOTION_ID,
           clip: url,
           speed: speed ?? 1,
@@ -81,8 +90,7 @@ export function wireDances(deps: DancesWiringDeps): DancesWiring {
     const unStop = await listen<{ pet?: string }>("dances:stop", (event) => {
       if (disposed) return;
       if (deps.pet && event.payload?.pet && deps.pet !== event.payload.pet) return;
-      deps.renderer.playMotion(null);
-      dancing = false;
+      releaseDance();
     });
 
     const unPause = await listen<{ pet?: string }>("dances:pause", (event) => {
@@ -118,8 +126,7 @@ export function wireDances(deps: DancesWiringDeps): DancesWiring {
     const unStore = deps.lenStore.subscribe((snap) => {
       if (disposed) return;
       if (snap.status?.panic) {
-        dancing = false;
-        deps.renderer.playMotion(null);
+        releaseDance();
         void emitTo(danceLabel, "dances:panic", {}).catch(() => {});
       }
     });

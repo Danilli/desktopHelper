@@ -437,10 +437,7 @@ mod tests {
     #[test]
     fn the_resume_accelerator_is_read_only_when_it_is_a_string() {
         assert_eq!(parse_resume_accelerator(None), "");
-        assert_eq!(
-            parse_resume_accelerator(Some(&serde_json::json!({}))),
-            ""
-        );
+        assert_eq!(parse_resume_accelerator(Some(&serde_json::json!({}))), "");
         assert_eq!(
             parse_resume_accelerator(Some(
                 &serde_json::json!({ "len_step_aside_resume": "Ctrl+Alt+Shift+R" })
