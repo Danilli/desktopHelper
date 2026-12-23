@@ -1,6 +1,6 @@
 /** Scanner adapter for the Rust dance catalog. */
 import { invoke } from "@tauri-apps/api/core";
-import type { DanceEntry } from "../dispatcher/dance-store";
+import type { DanceEntry } from "./dance-entry";
 
 interface DanceScanResult {
   folder: string;

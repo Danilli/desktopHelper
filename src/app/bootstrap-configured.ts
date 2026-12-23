@@ -28,7 +28,7 @@ import {
   quitApp,
   wireCharacterMenu,
 } from "../features/character-menu";
-import { createLeavePerch } from "../features/dances/wire/leave-perch";
+import { createLeavePerch } from "../features/dances";
 import type { Entrance } from "../features/entrance";
 import {
   createDropCue,
@@ -855,9 +855,7 @@ const realFactories: ConfiguredBootstrapFactories = {
       dancesWindow: {
         accelerator: cfg.hotkeys.dances_window ?? "",
         onPress: () =>
-          void import("../features/dances/wire/open-dances-window").then(({ openDancesWindow }) =>
-            openDancesWindow(),
-          ),
+          void import("../features/dances").then(({ openDancesWindow }) => openDancesWindow()),
         onRegisterFailed: (accelerator) => {
           surfaces.beginSpeech();
           surfaces.pushSpeech(t("hotkey.register_failed", { accelerator }));
@@ -1022,6 +1020,10 @@ const realFactories: ConfiguredBootstrapFactories = {
           voiceInputStatus: phase1.voiceInputStatus,
           openSettings: phase1.openSettings,
           lenActions: () => lenUx.openActions(),
+          openDances: () =>
+            void import("../features/dances")
+              .then(({ openDancesWindow }) => openDancesWindow())
+              .catch((err) => log.warn("dances_open_failed", { error: String(err) })),
           vrm: phase1.vrm,
           speaker: phase1.speaker,
           conversation: phase1.conversation,

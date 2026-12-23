@@ -10,7 +10,7 @@
  */
 import { invoke } from "@tauri-apps/api/core";
 import { emit, listen } from "@tauri-apps/api/event";
-import { cursorPosition, getCurrentWindow } from "@tauri-apps/api/window";
+import { getCurrentWindow } from "@tauri-apps/api/window";
 import "./len-overlay.css";
 import {
   createLenModal,
@@ -19,10 +19,11 @@ import {
   type LenSnapshot,
   overlayNeedsOrderFront,
 } from "../features/len-ux";
+import { screenCursor, screenWindow } from "../io/window/geometry/tauri-frame-window";
 import { lenexecConfirm, lenexecErrorText, lenexecPanic } from "../io/window/lenexec";
 import { createLogger, initLogger } from "../logger";
 
-const log = createLogger("len-overlay");
+const log = createLogger("len-overlay-main");
 
 interface OverlayState {
   snapshot: LenSnapshot;
@@ -64,11 +65,13 @@ async function bootstrap(): Promise<void> {
   let lastRectKey = "";
   /** Rect key of the state the overlay is currently shown for (for order-front change detection). */
   let shownRectKey = "";
-  // Window origin + scale for the plank hit test: they only change when the overlay itself moves,
-  // resizes or changes scale — no need to ask Tauri for them every 100 ms tick.
-  let frameCache: { origin: { x: number; y: number }; scale: number } | null = null;
+  // Window origin for the plank hit test: it only changes when the overlay itself moves, resizes
+  // or changes scale — no need to ask Tauri for it every 100 ms tick.
+  let frameOrigin: { x: number; y: number } | null = null;
+  let cursorReader = screenCursor();
   const invalidateFrame = (): void => {
-    frameCache = null;
+    frameOrigin = null;
+    cursorReader = screenCursor();
   };
   void win.onMoved(invalidateFrame).catch(() => {});
   void win.onResized(invalidateFrame).catch(() => {});
@@ -108,16 +111,18 @@ async function bootstrap(): Promise<void> {
   async function syncPlankHit(): Promise<void> {
     if (mode !== "plank") return;
     try {
-      if (frameCache === null) {
-        const [origin, scale] = await Promise.all([win.outerPosition(), win.scaleFactor()]);
-        frameCache = { origin: { x: origin.x, y: origin.y }, scale };
+      let frameFresh = false;
+      if (frameOrigin === null) {
+        const frame = await screenWindow().frame();
+        frameOrigin = { x: frame.x, y: frame.y };
+        frameFresh = true;
       }
-      const cursor = await cursorPosition();
+      const cursor = await cursorReader.point(frameFresh);
       // Stationary cursor: the over/not-over verdict cannot change without a rect change, and a
       // rect/mode change resets the gate in apply(). Skip the rect query and IPC entirely.
       if (!plankGate.cursorMoved(cursor)) return;
-      const x = (cursor.x - frameCache.origin.x) / frameCache.scale;
-      const y = (cursor.y - frameCache.origin.y) / frameCache.scale;
+      const x = cursor.x - frameOrigin.x;
+      const y = cursor.y - frameOrigin.y;
       const r = modal.el.querySelector<HTMLElement>(".len-plank")?.getBoundingClientRect();
       const over = r ? x >= r.left && x <= r.right && y >= r.top && y <= r.bottom : false;
       if (!plankGate.overChanged(over)) return;
@@ -162,9 +167,10 @@ async function bootstrap(): Promise<void> {
       const r = state.rect;
       // Only move/resize when the work area actually changed; the overlay is reused between cards.
       if (rectKey !== lastRectKey) {
-        await invoke("set_frame_logical", { x: r.x, y: r.y, width: r.width, height: r.height });
+        await screenWindow().setFrame(r);
         lastRectKey = rectKey;
-        frameCache = null;
+        frameOrigin = null;
+        cursorReader = screenCursor();
       }
     }
     // A new card/plank/rect must re-evaluate the hit test even with a stationary cursor.

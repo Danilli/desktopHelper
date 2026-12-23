@@ -7,6 +7,7 @@ import type { AppConfig } from "../../config/load";
 import type { ConfigStore } from "../../config/store";
 import type { ReactionActionId } from "../../config/validators/reactions/types";
 import type { TapReactions } from "../../dispatcher/sources/gesture/tap-source";
+import { wireDances } from "../../features/dances";
 import {
   createLenLayers,
   createLenStore,
@@ -18,25 +19,25 @@ import {
   type RailActionId,
 } from "../../features/len-ux";
 import {
-  createLenOverlayWindow,
-  LEN_OVERLAY_WINDOW_LABEL,
-  petMonitorWorkArea,
-} from "../../io/window/openers/len-overlay-window";
-import { isTauri } from "../../tauri-env";
-import {
   createLocalSpeech,
   createReactionEngine,
   createReactionPlayer,
   type ReactionEngine,
   type WorldState,
 } from "../../features/reactions";
+import type { WebSocketClient } from "../../io/chat/websocket/websocket-client";
+import { screenWindow } from "../../io/window/geometry/tauri-frame-window";
 import { lenexecConfirm, lenexecErrorText, lenexecPanic } from "../../io/window/lenexec";
+import {
+  createLenOverlayWindow,
+  LEN_OVERLAY_WINDOW_LABEL,
+  petMonitorWorkArea,
+} from "../../io/window/openers/len-overlay-window";
 import type { HitTestController } from "../../io/window/pet/hit-test";
 import type { Logger } from "../../logger";
 import type { Renderer } from "../../renderer";
 import { classifyZone, orderZones } from "../../renderer/geometry/hit/zone-hit";
-import type { WebSocketClient } from "../../io/chat/websocket/websocket-client";
-import { wireDances } from "../../features/dances/wire/wire-dances";
+import { isTauri } from "../../tauri-env";
 
 export interface LenUxWiring {
   /** Handed to the tap source: zone classification and event dispatch. */
@@ -157,7 +158,12 @@ export function wireLenUx(deps: {
 
   const reactions: TapReactions = {
     zoneAt: (pos) => {
-      const zone = classifyZone(pos, ordered, deps.renderer.getZoneAnchors(), deps.renderer.getSilhouetteBounds());
+      const zone = classifyZone(
+        pos,
+        ordered,
+        deps.renderer.getZoneAnchors(),
+        deps.renderer.getSilhouetteBounds(),
+      );
       deps.log.debug("zone_hit", { zone, x: Math.round(pos.x), y: Math.round(pos.y) });
       return zone;
     },
@@ -211,7 +217,7 @@ export function wireLenUx(deps: {
       onRailAction(id: RailActionId) {
         if (world().panic) return;
         if (id === "dances") {
-          void import("../../features/dances/wire/open-dances-window").then(({ openDancesWindow }) => openDancesWindow());
+          void import("../../features/dances").then(({ openDancesWindow }) => openDancesWindow());
           return;
         }
         if (id === "stop_turn") return deps.host.stopTurn();
@@ -247,24 +253,18 @@ export function wireLenUx(deps: {
   });
   const refreshWorkArea = async (): Promise<void> => {
     try {
-      const [{ getCurrentWindow }, wa] = await Promise.all([
-        import("@tauri-apps/api/window"),
-        petMonitorWorkArea(),
-      ]);
+      const wa = await petMonitorWorkArea();
       if (disposed) return;
       if (!wa) {
         workClient = null;
       } else {
-        const win = getCurrentWindow();
-        const [pos, scale] = await Promise.all([win.outerPosition(), win.scaleFactor()]);
+        const frame = await screenWindow().frame();
         if (disposed) return;
-        const x = pos.x / scale;
-        const y = pos.y / scale;
         workClient = {
-          left: wa.x - x,
-          top: wa.y - y,
-          right: wa.x + wa.width - x,
-          bottom: wa.y + wa.height - y,
+          left: wa.x - frame.x,
+          top: wa.y - frame.y,
+          right: wa.x + wa.width - frame.x,
+          bottom: wa.y + wa.height - frame.y,
         };
       }
     } catch (error) {

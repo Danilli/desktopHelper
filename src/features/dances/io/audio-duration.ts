@@ -1,5 +1,5 @@
 /** Preloads song metadata so the library shows the audio duration, not the clip duration. */
-import type { DanceEntry } from "../dispatcher/dance-store";
+import type { DanceEntry } from "./dance-entry";
 
 type DurationLoader = (audioPath: string) => Promise<number | null>;
 

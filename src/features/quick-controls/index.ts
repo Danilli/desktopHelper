@@ -1,3 +1,4 @@
+export type { LenSettingsPort } from "./ui/len/len-page";
 export { listOpenApps } from "./ui/motion/playful/open-apps";
 export type { CardIoPorts } from "./ui/persona/card/card-io";
 export { CARD_IMPORT_NOTICE_KEY } from "./ui/persona/card/card-io";

@@ -353,8 +353,13 @@ pub fn setup(app: &AppHandle) -> tauri::Result<()> {
     let settings = MenuItem::with_id(app, "settings", "Settings…", true, None::<&str>)?;
     let terminal = MenuItem::with_id(app, "terminal", "Terminal", true, None::<&str>)?;
     // Len UX: fixed Russian label (spec 2.6), not part of the localized TrayLabels set.
-    let len_stop =
-        MenuItem::with_id(app, "len-stop", "Лен: СТОП — отключить руки", true, None::<&str>)?;
+    let len_stop = MenuItem::with_id(
+        app,
+        "len-stop",
+        "Лен: СТОП — отключить руки",
+        true,
+        None::<&str>,
+    )?;
     let quit = MenuItem::with_id(app, "quit", "Quit YUI", true, None::<&str>)?;
     let menu = Menu::with_items(
         app,

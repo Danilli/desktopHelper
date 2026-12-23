@@ -29,7 +29,10 @@ pub fn window_order_front<R: Runtime>(app: AppHandle<R>, label: String) -> Resul
 /// Orders the window to the front without activating it. `topmost` keeps it in the always-on-top
 /// band (the overlay); `false` puts it above normal windows only (the Threads window).
 #[cfg(any(target_os = "macos", target_os = "windows"))]
-pub(crate) fn order_front<R: Runtime>(window: &WebviewWindow<R>, topmost: bool) -> Result<(), String> {
+pub(crate) fn order_front<R: Runtime>(
+    window: &WebviewWindow<R>,
+    topmost: bool,
+) -> Result<(), String> {
     #[cfg(target_os = "macos")]
     {
         let _ = topmost;
@@ -43,7 +46,7 @@ pub(crate) fn order_front<R: Runtime>(window: &WebviewWindow<R>, topmost: bool) 
         use windows::Win32::{
             Foundation::HWND,
             UI::WindowsAndMessaging::{
-                SetWindowPos, ShowWindow, HWND_TOPMOST, HWND_TOP, SWP_NOACTIVATE, SWP_NOMOVE,
+                SetWindowPos, ShowWindow, HWND_TOP, HWND_TOPMOST, SWP_NOACTIVATE, SWP_NOMOVE,
                 SWP_NOSIZE, SW_SHOWNOACTIVATE,
             },
         };
