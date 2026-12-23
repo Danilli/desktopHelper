@@ -221,9 +221,11 @@ jobs:
         with:
           components: rustfmt
       - uses: Swatinem/rust-cache@v2
-      - run: cargo fmt --manifest-path src-tauri/Cargo.toml --check
       - run: cargo check --manifest-path src-tauri/Cargo.toml --locked
       - run: cargo test --manifest-path src-tauri/Cargo.toml --locked
+      # fmt идёт последним: унаследованный неформатированный код не должен скрывать
+      # результат компиляции и тестов.
+      - run: cargo fmt --manifest-path src-tauri/Cargo.toml --check
 
   # Python-часть (upstream-проекты с pyproject.toml): sync -> pytest -> ruff.
   python:
