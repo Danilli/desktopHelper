@@ -379,6 +379,11 @@ export function wireLenUx(deps: {
         return;
       }
       store.apply(frame);
+      if (frame.type === "len.pending") {
+        // The first snapshot after a reconnect says what it reconciled (GR-P0-7 R4 / AC-ARCH-72).
+        const rec = store.takeReconcile();
+        if (rec) deps.log.info("pending_reconciled", { removed: rec.removed, added: rec.added });
+      }
     }),
     deps.socket?.onTurnEnd(() => thoughts.turnEnded(now())),
     deps.socket?.onState((s) => {

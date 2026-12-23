@@ -1,15 +1,26 @@
 import { describe, expect, it } from "vitest";
-import type { LenPendingFrame, LenStatusFrame, LenThoughtFrame } from "../../../contract/len-events";
+import type {
+  LenPendingFrame,
+  LenResultFrame,
+  LenStatusFrame,
+  LenThoughtFrame,
+} from "../../../contract/len-events";
 import { lenFrameFault } from "../../../io/chat/websocket/websocket-frames";
-import { EXPIRED_NOTICE_MS, createLenStore, viewOf } from "./store";
+import { bubbleLines, counterSeconds, STALLED_AFTER_MS, tone } from "./status-text";
 import {
+  createLenStore,
+  EXPIRED_NOTICE_MS,
+  SEEN_RESULT_LIMIT,
+  SEEN_RESULT_TTL_MS,
+  viewOf,
+} from "./store";
+import {
+  createThoughtQueue,
   LIFE_MS,
   MAX_QUEUE,
   MIN_SHOW_MS,
   TURN_END_FADE_MS,
-  createThoughtQueue,
 } from "./thought-queue";
-import { bubbleLines, counterSeconds, STALLED_AFTER_MS, tone } from "./status-text";
 
 const status = (over: Partial<LenStatusFrame> = {}): LenStatusFrame => ({
   type: "len.status",
@@ -33,7 +44,12 @@ const thought = (id: string, text = id): LenThoughtFrame => ({
 });
 const pending = (...ids: Array<[string, number]>): LenPendingFrame => ({
   type: "len.pending",
-  items: ids.map(([id, expires_at]) => ({ action_id: id, what: "Записать файл", risk: "L2", expires_at })),
+  items: ids.map(([id, expires_at]) => ({
+    action_id: id,
+    what: "Записать файл",
+    risk: "L2",
+    expires_at,
+  })),
 });
 
 describe("len store", () => {
@@ -54,14 +70,26 @@ describe("len store", () => {
   it("panic and pending hide the rail and the cloud; offline disables the rail", () => {
     const s = createLenStore(() => 0);
     s.apply(status({ seq: 1 }));
-    expect(viewOf(s.get())).toMatchObject({ railVisible: true, cloudVisible: true, railEnabled: true });
+    expect(viewOf(s.get())).toMatchObject({
+      railVisible: true,
+      cloudVisible: true,
+      railEnabled: true,
+    });
     s.apply(pending(["a", 100]));
-    expect(viewOf(s.get())).toMatchObject({ railVisible: false, cloudVisible: false, pendingCount: 1 });
+    expect(viewOf(s.get())).toMatchObject({
+      railVisible: false,
+      cloudVisible: false,
+      pendingCount: 1,
+    });
     s.apply(pending());
     s.apply(status({ seq: 2, panic: true, state: "stopped" }));
     expect(viewOf(s.get())).toMatchObject({ railVisible: false, cloudVisible: false, panic: true });
     s.apply(status({ seq: 3, state: "offline", offline_reason: "hub", hub: false }));
-    expect(viewOf(s.get())).toMatchObject({ railVisible: true, railEnabled: false, cloudVisible: false });
+    expect(viewOf(s.get())).toMatchObject({
+      railVisible: true,
+      railEnabled: false,
+      cloudVisible: false,
+    });
   });
 
   it("keeps the gateway order of pending", () => {
@@ -121,6 +149,83 @@ describe("len store", () => {
     expect(s.apply(status({ seq: 1, state: "reading" }))).toBe(false);
     expect(s.apply(status({ seq: 2, state: "idle" }))).toBe(true);
   });
+
+  const result = (over: Partial<LenResultFrame> = {}): LenResultFrame => ({
+    type: "len.result",
+    req_id: "r1",
+    ok: true,
+    ...over,
+  });
+
+  it("drops a repeated len.result by result_id and counts it (AC-ARCH-77)", () => {
+    const s = createLenStore(() => 0);
+    expect(s.apply(result({ result_id: "r-1", action_id: "a", status: "confirmed" }))).toBe(true);
+    expect(s.apply(result({ result_id: "r-1", action_id: "a", status: "confirmed" }))).toBe(false);
+    expect(s.duplicateDrops()).toBe(1);
+    expect(s.get().lastResult).toMatchObject({ req_id: "r1" });
+    // an old gateway sends no result_id: every result still applies
+    expect(s.apply(result({ req_id: "r2" }))).toBe(true);
+    expect(s.apply(result({ req_id: "r2" }))).toBe(true);
+  });
+
+  it("forgets a result_id after the 5-minute window and keeps at most 64 (R3)", () => {
+    let t = 0;
+    const s = createLenStore(() => t);
+    s.apply(result({ result_id: "r-old" }));
+    t = SEEN_RESULT_TTL_MS;
+    expect(s.apply(result({ result_id: "r-old" }))).toBe(true);
+
+    for (let i = 0; i < SEEN_RESULT_LIMIT + 2; i++) s.apply(result({ result_id: `r-${i}` }));
+    const seen = s.resumeState().seen_results;
+    expect(seen).toHaveLength(SEEN_RESULT_LIMIT);
+    expect(seen[0]).toBe("r-2");
+    expect(seen.at(-1)).toBe(`r-${SEEN_RESULT_LIMIT + 1}`);
+  });
+
+  it("resumeState carries the last status seq and the applied result ids (R3)", () => {
+    const s = createLenStore(() => 0);
+    s.apply(status({ seq: 42 }));
+    s.apply(result({ result_id: "r-1" }));
+    s.apply(result({ result_id: "r-2" }));
+    expect(s.resumeState()).toEqual({ len_seq: 42, seen_results: ["r-1", "r-2"] });
+  });
+
+  it("reconciles pending with the first snapshot after reconnect (R4 / AC-ARCH-72)", () => {
+    const t = 1000;
+    const s = createLenStore(() => t);
+    s.apply(pending(["a", 9000], ["b", 9000]));
+    s.reconnected();
+    expect(s.takeReconcile()).toBeNull();
+    s.apply(pending(["b", 9000], ["c", 9000]));
+    expect(s.get().pending.map((p) => p.action_id)).toEqual(["b", "c"]);
+    expect(s.takeReconcile()).toEqual({ removed: 1, added: 1 });
+    expect(s.takeReconcile()).toBeNull();
+    // the next heartbeat is not a reconcile
+    s.apply(pending(["b", 9000], ["c", 9000]));
+    expect(s.takeReconcile()).toBeNull();
+  });
+
+  it("keeps a locally decided item across a snapshot until its result arrives (R4)", () => {
+    let t = 1000;
+    const s = createLenStore(() => t);
+    s.apply(pending(["a", 9000]));
+    s.decided("a");
+    s.reconnected();
+    s.apply(pending());
+    // in flight: not gone, and not counted as removed in the reconcile
+    expect(s.get().pending.map((p) => p.action_id)).toEqual(["a"]);
+    expect(s.takeReconcile()).toEqual({ removed: 0, added: 0 });
+    expect(s.apply(result({ result_id: "r-a", action_id: "a", status: "confirmed" }))).toBe(true);
+    expect(s.get().pending).toEqual([]);
+
+    // without a result it is dropped once the deadline passes
+    s.apply(pending(["b", 5000]));
+    s.decided("b");
+    s.apply(pending(["b", 5000]));
+    t = 6000;
+    s.apply(pending());
+    expect(s.get().pending).toEqual([]);
+  });
 });
 
 describe("thought queue", () => {
@@ -144,7 +249,9 @@ describe("thought queue", () => {
     }
     expect(seen.map((s) => s[0])).toEqual(["t0", "t1", "t2", "t3", "t4"]);
     for (let i = 1; i < seen.length; i++) {
-      expect((seen[i] as [string, number])[1] - (seen[i - 1] as [string, number])[1]).toBeGreaterThanOrEqual(MIN_SHOW_MS);
+      expect(
+        (seen[i] as [string, number])[1] - (seen[i - 1] as [string, number])[1],
+      ).toBeGreaterThanOrEqual(MIN_SHOW_MS);
     }
   });
 
@@ -191,7 +298,10 @@ describe("bubble text and timers", () => {
     expect(b.line2 && [...b.line2].length).toBeLessThanOrEqual(60);
     expect(b.line2?.endsWith("итог.xlsx")).toBe(true);
     expect(b.title).toBe(long);
-    expect(bubbleLines(status({ state: "idle" }), 0)).toMatchObject({ line1: "Свободен", line2: null });
+    expect(bubbleLines(status({ state: "idle" }), 0)).toMatchObject({
+      line1: "Свободен",
+      line2: null,
+    });
     expect(bubbleLines(status({ state: "success" }), 0).line1).toBe("Готово ✓");
     expect(bubbleLines(status({ state: "stopped" }), 0).line1).toBe("СТОП: руки отключены");
     expect(bubbleLines(status({ state: "offline" }), 0).line1).toBe("Лен недоступен");
@@ -221,7 +331,10 @@ describe("bubble text and timers", () => {
     expect(bubbleLines(st, STALLED_AFTER_MS).line2).toBe("Ещё работаю…");
     expect(counterSeconds(st, STALLED_AFTER_MS + 10_000)).toBe(130);
     const err = status({ state: "error", context: "Нет событий 10 минут" });
-    expect(bubbleLines(err, 0)).toMatchObject({ line1: "Не получилось", line2: "Нет событий 10 минут" });
+    expect(bubbleLines(err, 0)).toMatchObject({
+      line1: "Не получилось",
+      line2: "Нет событий 10 минут",
+    });
   });
 });
 
@@ -237,7 +350,10 @@ describe("lenFrameFault", () => {
     [{ ...status(), state: 3 }, "state"],
     [{ ...status(), panic: "no" }, "panic"],
     [{ type: "len.pending", items: "x" }, "items"],
-    [{ type: "len.pending", items: [{ action_id: "", what: "w", expires_at: 1 }] }, "items.action_id"],
+    [
+      { type: "len.pending", items: [{ action_id: "", what: "w", expires_at: 1 }] },
+      "items.action_id",
+    ],
     [{ type: "len.pending", items: [{ action_id: "a", what: "w" }] }, "items.expires_at"],
     [{ type: "len.thought", id: "a", text: "", kind: "tool" }, "text"],
     [{ type: "len.thought", id: "a", text: "x", kind: "dream" }, "kind"],

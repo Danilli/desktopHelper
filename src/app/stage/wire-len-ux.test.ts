@@ -98,6 +98,36 @@ describe("wireLenUx — BUG-LUX-09 gateway restart", () => {
   });
 });
 
+describe("wireLenUx — pending reconcile log (GR-P0-7 R4 / AC-ARCH-72)", () => {
+  let wiring: LenUxWiring | null = null;
+  afterEach(() => {
+    wiring?.dispose();
+    wiring = null;
+  });
+
+  const item = (id: string) => ({
+    action_id: id,
+    what: "Записать",
+    risk: "L2" as const,
+    expires_at: 10_000,
+  });
+
+  it("logs pending_reconciled with removed/added on the first snapshot after reconnect", () => {
+    const h = harness();
+    wiring = h.wiring;
+    h.state({ kind: "ready", chat_id: "yui-test", base_url: "ws://gw" });
+    h.len({ type: "len.pending", items: [item("a")] });
+    h.state({ kind: "reconnecting", delay_ms: 1_000 });
+    log.info.mockClear();
+    h.state({ kind: "ready", chat_id: "yui-test", base_url: "ws://gw" });
+
+    h.len({ type: "len.pending", items: [item("b")] });
+
+    expect(log.info).toHaveBeenCalledWith("pending_reconciled", { removed: 1, added: 1 });
+    expect(h.wiring.store.get().pending.map((p) => p.action_id)).toEqual(["b"]);
+  });
+});
+
 describe("wireLenUx — overlayStateKey", () => {
   const snapshot = (st: LenStatusFrame, pending: LenSnapshot["pending"] = [], expired = false) =>
     ({
