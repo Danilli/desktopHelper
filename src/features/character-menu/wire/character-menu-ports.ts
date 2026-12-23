@@ -109,8 +109,8 @@ export function createCharacterMenuPorts(deps: {
   };
   /** The pet window's failure notice store. */
   notice?: Pick<TurnNoticeStore, "show" | "clear">;
-  /** Opens Len UX's MMB actions panel (the menu item «Действия Лена…» — trackpad entry). */
-  lenActions?: () => void;
+  /** Opens Helper UX's MMB actions panel (the character menu's actions item — trackpad entry). */
+  helperActions?: () => void;
   /** Opens the Dances window (wired by the pet window's app layer). */
   openDances?: () => void;
 }): { read(sessionId?: string): MenuState; actions: MenuActions } {
@@ -152,7 +152,7 @@ export function createCharacterMenuPorts(deps: {
       clickThrough: (on) => flip(deps.clickThrough, "click_through_toggle", on),
       listen: (on) => deps.voiceInputStatus.set(on ? "listening" : "idle"),
       settings: (page) => deps.openSettings(page),
-      lenActions: () => deps.lenActions?.(),
+      helperActions: () => deps.helperActions?.(),
       body: (id) => select(vrm.vrmSelection, vrm.swapVrm, id),
       voice: (id) => select(speaker.speakerSelection, speaker.swapSpeaker, id),
       pace: (pace) => stores.basePaceSettings.setPace(pace),

@@ -1,37 +1,37 @@
 /**
- * Len UX state store: merges len.* frames into one snapshot the UI layers read.
- * Pure (clock injected): stale len.status frames (seq <= last within one gateway epoch) are dropped,
- * pending keeps the gateway order, and the local "expired" notice is derived here, not guessed by
- * the views.
+ * Helper UX state store: merges helper.* frames (and their legacy len.* alias) into one snapshot
+ * the UI layers read. Pure (clock injected): stale helper.status frames (seq <= last within one
+ * gateway epoch) are dropped, pending keeps the gateway order, and the local "expired" notice is
+ * derived here, not guessed by the views.
  */
 import type {
-  LenPendingItem,
-  LenResultFrame,
-  LenServerFrame,
-  LenState,
-  LenStatusFrame,
-} from "../../../contract/len-events";
+  HelperPendingItem,
+  HelperResultFrame,
+  HelperServerFrame,
+  HelperState,
+  HelperStatusFrame,
+} from "../../../contract/helper-events";
 
 export interface ExpiredNotice {
   action_id: string;
   until: number;
 }
 
-export interface LenSnapshot {
-  /** false until the first len.status arrives: the UI shows nothing instead of a wrong state. */
+export interface HelperSnapshot {
+  /** false until the first helper.status arrives: the UI shows nothing instead of a wrong state. */
   known: boolean;
-  status: LenStatusFrame | null;
-  pending: LenPendingItem[];
+  status: HelperStatusFrame | null;
+  pending: HelperPendingItem[];
   expired: ExpiredNotice | null;
-  lastResult: LenResultFrame | null;
+  lastResult: HelperResultFrame | null;
 }
 
 export const EXPIRED_NOTICE_MS = 4000;
 
-export interface LenStore {
-  get(): LenSnapshot;
+export interface HelperStore {
+  get(): HelperSnapshot;
   /** Feeds a frame from the socket. Returns true when the snapshot changed. */
-  apply(frame: LenServerFrame): boolean;
+  apply(frame: HelperServerFrame): boolean;
   /** Marks an action as decided locally (a card button was accepted): no "expired" notice for it. */
   decided(actionId: string): void;
   /** Time-driven part: drops a finished expired notice. Returns true when changed. */
@@ -40,20 +40,26 @@ export interface LenStore {
   disconnected(): void;
   /**
    * The socket (re)connected: the gateway may have restarted since the last frame and its `seq`
-   * counter starts over, so the next len.status must be accepted whatever its seq is.
+   * counter starts over, so the next helper.status must be accepted whatever its seq is.
    */
   reconnected(): void;
-  subscribe(fn: (s: LenSnapshot) => void): () => void;
+  subscribe(fn: (s: HelperSnapshot) => void): () => void;
 }
 
-export function createLenStore(now: () => number = Date.now): LenStore {
-  let snap: LenSnapshot = { known: false, status: null, pending: [], expired: null, lastResult: null };
+export function createHelperStore(now: () => number = Date.now): HelperStore {
+  let snap: HelperSnapshot = {
+    known: false,
+    status: null,
+    pending: [],
+    expired: null,
+    lastResult: null,
+  };
   const decidedIds = new Set<string>();
-  const subs = new Set<(s: LenSnapshot) => void>();
+  const subs = new Set<(s: HelperSnapshot) => void>();
   // A new socket connection is a new gateway epoch: the first snapshot after it sets the seq base.
   let newEpoch = false;
 
-  const set = (next: LenSnapshot): boolean => {
+  const set = (next: HelperSnapshot): boolean => {
     snap = next;
     for (const fn of subs) fn(snap);
     return true;
@@ -63,15 +69,17 @@ export function createLenStore(now: () => number = Date.now): LenStore {
     get: () => snap,
     apply(frame) {
       switch (frame.type) {
-        case "len.status": {
+        case "helper.status": {
           // Stale seq (<= last) is dropped inside one gateway epoch only: after a reconnect the
-          // Gateway may have restarted and count seq from 1 again.
+          // gateway may have restarted and count seq from 1 again.
           if (snap.status && !newEpoch && frame.seq <= snap.status.seq) return false; // stale
           newEpoch = false;
           return set({ ...snap, known: true, status: frame });
         }
-        case "len.pending": {
-          const gone = snap.pending.filter((p) => !frame.items.some((n) => n.action_id === p.action_id));
+        case "helper.pending": {
+          const gone = snap.pending.filter(
+            (p) => !frame.items.some((n) => n.action_id === p.action_id),
+          );
           // An item that vanished with no local decision and a passed deadline timed out (AC-23).
           const timedOut = gone.find((p) => !decidedIds.has(p.action_id) && now() >= p.expires_at);
           for (const p of gone) decidedIds.delete(p.action_id);
@@ -83,10 +91,10 @@ export function createLenStore(now: () => number = Date.now): LenStore {
               : snap.expired,
           });
         }
-        case "len.result":
+        case "helper.result":
           return set({ ...snap, lastResult: frame });
         default:
-          return false; // len.thought goes to the thought queue
+          return false; // helper.thought goes to the thought queue
       }
     },
     decided(actionId) {
@@ -99,8 +107,8 @@ export function createLenStore(now: () => number = Date.now): LenStore {
     disconnected() {
       if (!snap.known) return;
       const since = now();
-      const status: LenStatusFrame = {
-        type: "len.status",
+      const status: HelperStatusFrame = {
+        type: "helper.status",
         seq: snap.status?.seq ?? 0,
         state: "offline",
         context: "нет связи со шлюзом",
@@ -125,8 +133,8 @@ export function createLenStore(now: () => number = Date.now): LenStore {
 }
 
 /** What the layers show. `panic` and `pending` beat everything; the rail is hidden under both. */
-export interface LenView {
-  state: LenState;
+export interface HelperView {
+  state: HelperState;
   context: string | null;
   since: number;
   panic: boolean;
@@ -138,7 +146,7 @@ export interface LenView {
   cloudVisible: boolean;
 }
 
-export function viewOf(s: LenSnapshot): LenView | null {
+export function viewOf(s: HelperSnapshot): HelperView | null {
   const st = s.status;
   if (!s.known || !st) return null;
   const panic = st.panic;

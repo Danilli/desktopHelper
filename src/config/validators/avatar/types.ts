@@ -318,8 +318,8 @@ export interface WindowSitConfig {
   seat_lift_px: number;
 }
 
-/** Len UX timing knobs (`configs/avatar.json` → `len_ux`). */
-export interface LenUxConfig {
+/** Helper UX timing knobs (`configs/avatar.json` → `helper_ux`). */
+export interface HelperUxConfig {
   /** How long a tap on the avatar shows the idle status bubble (ms, 1000…10000). */
   status_peek_ms: number;
   /** How long the manual Step aside hint stays before the windows hide (ms, 0…5000; 0 = off). */
@@ -466,6 +466,6 @@ export interface AvatarConfig {
   attention: AttentionKnobs;
   /** Peek and push-back of a foreground window that covers her seat. */
   window_sugar: WindowSugarConfig;
-  /** Len UX timings: status bubble peek and the manual Step aside hint. */
-  len_ux: LenUxConfig;
+  /** Helper UX timings: status bubble peek and the manual Step aside hint. */
+  helper_ux: HelperUxConfig;
 }

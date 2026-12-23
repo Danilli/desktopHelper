@@ -145,29 +145,41 @@ export function wireGlobalShortcuts(deps: {
   /** The summon accelerator failed to register after every retry (OS/another app holds it). */
   onSummonRegisterFailed?: (accelerator: string) => void;
   pushToTalk?: Omit<PushToTalkWireDeps, "registry">;
-  /** Len UX emergency STOP: an OS-wide accelerator that works under Click-through and with the window hidden. */
-  lenStop?: { accelerator: string; onPress(): void; onRegisterFailed?(accelerator: string): void };
-  dancesWindow?: { accelerator: string; onPress(): void; onRegisterFailed?(accelerator: string): void };
-  /** Len UX: brings the character windows back from Step aside; no-op while she is shown. */
-  stepAsideResume?: { accelerator: string; onPress(): void; onRegisterFailed?(accelerator: string): void };
+  /** Helper UX emergency STOP: an OS-wide accelerator that works under Click-through and with the window hidden. */
+  helperStop?: {
+    accelerator: string;
+    onPress(): void;
+    onRegisterFailed?(accelerator: string): void;
+  };
+  dancesWindow?: {
+    accelerator: string;
+    onPress(): void;
+    onRegisterFailed?(accelerator: string): void;
+  };
+  /** Helper UX: brings the character windows back from Step aside; no-op while she is shown. */
+  stepAsideResume?: {
+    accelerator: string;
+    onPress(): void;
+    onRegisterFailed?(accelerator: string): void;
+  };
   log: Logger;
 }): {
   summonHotkey: SummonHotkey;
   pushToTalk: ShortcutBinding;
-  lenStop: ShortcutBinding;
+  helperStop: ShortcutBinding;
   dancesWindow: ShortcutBinding;
   stepAsideResume: ShortcutBinding;
 } {
   const summon = createDeferredShortcut(deps.summonAccelerator);
   const pushToTalk = createDeferredShortcut("");
-  const lenStop = createDeferredShortcut(deps.lenStop?.accelerator ?? "");
+  const helperStop = createDeferredShortcut(deps.helperStop?.accelerator ?? "");
   const dancesWindow = createDeferredShortcut(deps.dancesWindow?.accelerator ?? "");
   const stepAsideResume = createDeferredShortcut(deps.stepAsideResume?.accelerator ?? "");
   if (deps.bound || !isTauri()) {
     return {
       summonHotkey: summon.handle,
       pushToTalk: pushToTalk.handle,
-      lenStop: lenStop.handle,
+      helperStop: helperStop.handle,
       dancesWindow: dancesWindow.handle,
       stepAsideResume: stepAsideResume.handle,
     };
@@ -197,39 +209,35 @@ export function wireGlobalShortcuts(deps: {
     if (deps.pushToTalk) {
       pushToTalk.attach(wirePushToTalk({ registry, ...deps.pushToTalk }));
     }
-    if (deps.lenStop) {
-      const stop = deps.lenStop;
-      lenStop.attach(
-        registry.bind(
-          (event) => {
-            if (event.state === "Pressed") stop.onPress();
-          },
-          stop.onRegisterFailed,
-        ),
+    if (deps.helperStop) {
+      const stop = deps.helperStop;
+      helperStop.attach(
+        registry.bind((event) => {
+          if (event.state === "Pressed") stop.onPress();
+        }, stop.onRegisterFailed),
       );
     }
     if (deps.dancesWindow) {
       const dance = deps.dancesWindow;
-      dancesWindow.attach(registry.bind((event) => {
-        if (event.state === "Pressed") dance.onPress();
-      }, dance.onRegisterFailed));
+      dancesWindow.attach(
+        registry.bind((event) => {
+          if (event.state === "Pressed") dance.onPress();
+        }, dance.onRegisterFailed),
+      );
     }
     if (deps.stepAsideResume) {
       const resume = deps.stepAsideResume;
       stepAsideResume.attach(
-        registry.bind(
-          (event) => {
-            if (event.state === "Pressed") resume.onPress();
-          },
-          resume.onRegisterFailed,
-        ),
+        registry.bind((event) => {
+          if (event.state === "Pressed") resume.onPress();
+        }, resume.onRegisterFailed),
       );
     }
   })().catch((err) => deps.log.warn("global_shortcut_wire_failed", { error: String(err) }));
   return {
     summonHotkey: summon.handle,
     pushToTalk: pushToTalk.handle,
-    lenStop: lenStop.handle,
+    helperStop: helperStop.handle,
     dancesWindow: dancesWindow.handle,
     stepAsideResume: stepAsideResume.handle,
   };

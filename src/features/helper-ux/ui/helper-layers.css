@@ -1,0 +1,674 @@
+/* Helper UX layers (variant B «Рейка»): status bubble, thought cloud, rail, MMB actions panel, L2 card, STOP plank.
+   The pet window is bigger than the 400×600 avatar stage by the chrome (left gutter for the rail,
+   top band for the bubble/cloud); `--yui-pet-chrome-*` is set in styles.css. The overlay window
+   (L2 card + plank) has no chrome: the variables fall back to 0 and the layer fills the work area. */
+.helper-layer {
+  position: absolute;
+  inset: 0;
+  pointer-events: none;
+  z-index: 40;
+  font-family: inherit;
+}
+.helper-layer[hidden],
+.helper-layer [hidden] {
+  display: none !important;
+}
+.helper-layer {
+  /* whole pet window: the layer escapes the stage-inset .yui-ui box back to the window origin */
+  --ox: var(--yui-pet-chrome-left, 0px);
+  --oy: var(--yui-pet-chrome-top, 0px);
+  right: auto;
+  bottom: auto;
+  left: calc(-1 * var(--ox));
+  top: calc(-1 * var(--oy));
+  width: calc(100% + var(--ox));
+  height: calc(100% + var(--oy));
+}
+
+/* status bubble — top band, centered over the avatar stage */
+.helper-sb {
+  position: absolute;
+  left: calc(var(--ox) + (100% - var(--ox)) / 2);
+  top: 14px;
+  transform: translateX(-50%);
+  min-width: 150px;
+  max-width: 360px;
+  padding: 7px 14px 7px 12px;
+  border-radius: 20px;
+  background: rgba(24, 26, 32, 0.88);
+  color: #f2f4f8;
+  display: grid;
+  grid-template-columns: auto 1fr auto;
+  column-gap: 9px;
+  align-items: center;
+  font-size: 13px;
+  opacity: 0;
+  transition: opacity 0.25s ease;
+  pointer-events: none;
+}
+.helper-sb.is-visible {
+  opacity: 1;
+}
+.helper-sb__dot {
+  width: 9px;
+  height: 9px;
+  border-radius: 50%;
+  grid-row: 1;
+  background: #3ec9b0;
+}
+.helper-sb[data-tone="work"] .helper-sb__dot {
+  background: #f5c451;
+}
+.helper-sb[data-tone="attention"] .helper-sb__dot {
+  background: #ff9a3c;
+}
+.helper-sb[data-tone="alarm"] .helper-sb__dot {
+  background: #ff5a5a;
+}
+.helper-sb[data-tone="offline"] .helper-sb__dot {
+  background: #8b8f98;
+}
+.helper-sb__l1 {
+  font-weight: 600;
+}
+.helper-sb__side {
+  display: flex;
+  gap: 6px;
+  align-items: center;
+  font-variant-numeric: tabular-nums;
+  opacity: 0.8;
+}
+.helper-sb__l2 {
+  grid-column: 2 / 4;
+  opacity: 0.72;
+  font-size: 12px;
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+/* Pointer diamond towards the head, shown only while the bubble is anchored over the avatar (DG-02). */
+.helper-sb__tail {
+  display: none;
+  position: absolute;
+  width: 14px;
+  height: 14px;
+  bottom: -7px;
+  background: rgba(24, 26, 32, 0.88);
+  transform: rotate(45deg);
+}
+.helper-sb--anchored .helper-sb__tail {
+  display: block;
+}
+.helper-sb--tail-top .helper-sb__tail {
+  bottom: auto;
+  top: -7px;
+}
+.helper-sb__dots::after {
+  content: "…";
+  animation: helper-dots 1.2s steps(4) infinite;
+}
+@keyframes helper-dots {
+  0% {
+    opacity: 0.2;
+  }
+  50% {
+    opacity: 1;
+  }
+  100% {
+    opacity: 0.2;
+  }
+}
+
+/* thought cloud — stage-relative (above-left of the head) */
+.helper-cloud {
+  position: absolute;
+  left: calc(var(--ox) + (100% - var(--ox)) * 0.22);
+  top: calc(var(--oy) + 70px);
+  max-width: 430px;
+  padding: 8px 14px;
+  border-radius: 22px;
+  background: rgba(255, 255, 255, 0.94);
+  color: #20242c;
+  font-size: 13px;
+  pointer-events: none;
+  transition: opacity 0.3s;
+}
+.helper-cloud__more {
+  margin-left: 8px;
+  padding: 1px 7px;
+  border-radius: 10px;
+  background: #e3e6ee;
+  font-size: 11px;
+}
+.helper-cloud::after {
+  content: "";
+  position: absolute;
+  left: 18px;
+  bottom: -10px;
+  width: 9px;
+  height: 9px;
+  border-radius: 50%;
+  background: inherit;
+  box-shadow: -8px 7px 0 -2px rgba(255, 255, 255, 0.94);
+}
+
+/* rail — CSS fallback in the left gutter; helper-layers.ts re-anchors it to the silhouette (DG-01).
+   Hidden by default in the Helper build (F-05); opt-in restores it. No backdrop-filter: blur over the
+   redrawn WebGL canvas is expensive in WebView2. */
+.helper-rail {
+  position: absolute;
+  left: 4px;
+  top: calc(var(--oy) + (100% - var(--oy)) / 2);
+  transform: translateY(-50%);
+  width: 66px;
+  padding: 8px 0;
+  border-radius: 24px;
+  background: rgba(24, 26, 32, 0.96);
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  gap: 6px;
+  pointer-events: auto;
+}
+.helper-rail__btn {
+  position: relative;
+  width: 44px;
+  height: 44px;
+  border: 0;
+  border-radius: 14px;
+  background: transparent;
+  color: #e8ebf2;
+  font-size: 20px;
+  cursor: pointer;
+}
+.helper-rail__btn:hover:not(:disabled) {
+  background: rgba(255, 255, 255, 0.12);
+}
+.helper-rail__btn:disabled {
+  opacity: 0.35;
+  cursor: default;
+}
+.helper-rail__btn::after {
+  content: attr(data-tip);
+  position: absolute;
+  left: 54px;
+  top: 50%;
+  transform: translateY(-50%);
+  white-space: nowrap;
+  padding: 4px 9px;
+  border-radius: 8px;
+  background: #20242c;
+  color: #fff;
+  font-size: 12px;
+  opacity: 0;
+  pointer-events: none;
+  transition: opacity 0.1s;
+}
+.helper-rail__btn:hover::after {
+  opacity: 1;
+  transition-delay: 0.3s;
+}
+.helper-rail__sep {
+  width: 28px;
+  height: 1px;
+  background: rgba(255, 255, 255, 0.18);
+}
+.helper-rail__stop {
+  width: 50px;
+  height: 50px;
+  border-radius: 16px;
+  background: #d8344a;
+  color: #fff;
+  overflow: hidden;
+}
+.helper-rail__stop:hover:not(:disabled) {
+  background: #e0475b;
+}
+.helper-rail__fill,
+.helper-hold__fill {
+  position: absolute;
+  left: 0;
+  right: 0;
+  bottom: 0;
+  height: 0;
+  background: rgba(255, 255, 255, 0.35);
+}
+.helper-rail__stop small {
+  position: absolute;
+  left: 0;
+  right: 0;
+  bottom: 2px;
+  font-size: 8px;
+  line-height: 1;
+}
+
+/* MMB actions panel (80 §2): 176×281 plate positioned by helper-layers.ts via translate3d; the inner
+   plate carries the open/close animation so the anchor transform stays free (F-08). */
+.helper-actions {
+  position: absolute;
+  left: 0;
+  top: 0;
+  width: 176px;
+  height: 281px;
+  box-sizing: border-box;
+  pointer-events: auto;
+  will-change: transform;
+  opacity: 1;
+  transition: opacity 200ms cubic-bezier(0.22, 1, 0.36, 1);
+}
+.helper-actions.is-dim {
+  opacity: 0.25;
+  transition: opacity 150ms ease-out;
+}
+/* P1 hover exception: while pointing at the dimmed panel it comes back to full contrast. */
+.helper-actions.is-dim:hover {
+  opacity: 1;
+  transition-duration: 100ms;
+}
+.helper-actions__plate {
+  position: relative;
+  box-sizing: border-box;
+  width: 176px;
+  height: 281px;
+  padding: 10px;
+  border-radius: 18px;
+  border: 1px solid rgba(255, 255, 255, 0.1);
+  background: rgba(24, 26, 32, 0.96);
+  box-shadow: 0 12px 32px rgba(0, 0, 0, 0.45);
+  color: #f2f4f8;
+  display: flex;
+  flex-direction: column;
+}
+.helper-actions:not([hidden]) .helper-actions__plate {
+  animation: helper-actions-in 140ms cubic-bezier(0.22, 1, 0.36, 1) both;
+}
+.helper-actions.is-closing .helper-actions__plate {
+  animation: helper-actions-out 100ms ease-in both;
+}
+@keyframes helper-actions-in {
+  from {
+    opacity: 0;
+    transform: translateX(6px) scale(0.94);
+  }
+  to {
+    opacity: 1;
+    transform: translateX(0) scale(1);
+  }
+}
+@keyframes helper-actions-out {
+  from {
+    opacity: 1;
+    transform: translateX(0) scale(1);
+  }
+  to {
+    opacity: 0;
+    transform: translateX(6px) scale(0.94);
+  }
+}
+.helper-actions__head {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  height: 18px;
+  margin-bottom: 6px;
+}
+.helper-actions__title {
+  font-size: 10.5px;
+  font-weight: 700;
+  letter-spacing: 0.08em;
+  color: #9aa3b5;
+  padding-left: 2px;
+}
+.helper-actions__close {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  width: 24px;
+  height: 24px;
+  margin: -6px -4px -6px 0;
+  border: 0;
+  border-radius: 8px;
+  background: transparent;
+  color: #9aa3b5;
+  cursor: pointer;
+}
+.helper-actions__close:hover {
+  background: rgba(255, 255, 255, 0.1);
+  color: #f2f4f8;
+}
+.helper-actions__grid {
+  display: grid;
+  grid-template-columns: repeat(2, 75px);
+  grid-auto-rows: 54px;
+  gap: 6px;
+}
+.helper-actions__tile {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  justify-content: center;
+  gap: 3px;
+  box-sizing: border-box;
+  width: 75px;
+  height: 54px;
+  padding: 4px 3px;
+  border-radius: 12px;
+  border: 1px solid rgba(255, 255, 255, 0.07);
+  background: rgba(255, 255, 255, 0.05);
+  color: #e8ebf2;
+  font: inherit;
+  cursor: pointer;
+  transition:
+    background 140ms ease,
+    transform 90ms ease;
+}
+.helper-actions__tile:hover:not(:disabled) {
+  background: rgba(255, 255, 255, 0.12);
+}
+.helper-actions__tile:active:not(:disabled) {
+  transform: scale(0.97);
+}
+.helper-actions__tile:disabled {
+  opacity: 0.35;
+  cursor: default;
+}
+.helper-actions__icon {
+  display: inline-flex;
+  line-height: 0;
+}
+.helper-actions__label {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  font-size: 11px;
+  font-weight: 600;
+  line-height: 1.2;
+  text-align: center;
+}
+/* 6 tiles in 3 rows: 24 (head) + 174 (grid) + 15 (separator) + 46 (STOP) = 259, the content
+   height of the 281 px plate inside 10 px padding and 1 px border. */
+.helper-actions__sep {
+  height: 1px;
+  margin: 7px 0;
+  background: rgba(255, 255, 255, 0.12);
+}
+.helper-actions__stop {
+  position: relative;
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  box-sizing: border-box;
+  width: 156px;
+  height: 46px;
+  padding: 0 14px;
+  border-radius: 12px;
+  overflow: hidden;
+  border: 1px solid rgba(255, 94, 108, 0.65);
+  background: rgba(216, 52, 74, 0.18);
+  color: #ffb6bd;
+  font: inherit;
+  cursor: pointer;
+  text-align: left;
+}
+.helper-actions__stop:hover:not(:disabled) {
+  background: rgba(216, 52, 74, 0.28);
+}
+.helper-actions__stop:disabled {
+  opacity: 0.35;
+  cursor: default;
+}
+.helper-actions__stop-text {
+  display: flex;
+  flex-direction: column;
+  line-height: 1.15;
+}
+.helper-actions__stop-text b {
+  font-size: 12px;
+  font-weight: 800;
+  letter-spacing: 0.04em;
+}
+.helper-actions__stop-text small {
+  font-size: 10px;
+  font-weight: 500;
+  color: #ecc4ca;
+}
+.helper-actions__fill {
+  position: absolute;
+  left: 0;
+  right: 0;
+  bottom: 0;
+  height: 0;
+  background: rgba(255, 94, 108, 0.45);
+  pointer-events: none;
+}
+.helper-actions__tile:focus-visible,
+.helper-actions__close:focus-visible,
+.helper-actions__stop:focus-visible {
+  outline: none;
+  box-shadow: 0 0 0 2px #ffb54f;
+}
+
+/* L2 card (overlay window: full work area) */
+.helper-dim {
+  position: absolute;
+  inset: 0;
+  background: radial-gradient(circle, rgba(0, 0, 0, 0.3), rgba(0, 0, 0, 0.84));
+  pointer-events: auto;
+}
+.helper-l2 {
+  position: absolute;
+  left: 50%;
+  top: 50%;
+  transform: translate(-50%, -50%);
+  width: 720px;
+  max-width: calc(100% - 24px);
+  padding: 22px 24px 18px;
+  border-radius: 24px;
+  background: #1c1f26;
+  color: #f2f4f8;
+  pointer-events: auto;
+  border: 2px solid rgba(255, 154, 60, 0.5);
+  animation: helper-pulse 7s ease-in-out infinite;
+  box-sizing: border-box;
+}
+@keyframes helper-pulse {
+  0%,
+  85%,
+  100% {
+    border-color: rgba(255, 154, 60, 0.45);
+  }
+  92% {
+    border-color: rgba(255, 154, 60, 1);
+  }
+}
+.helper-l2__head {
+  display: flex;
+  align-items: center;
+  gap: 12px;
+}
+.helper-l2__kicker {
+  flex: 1;
+  font-size: 13px;
+  letter-spacing: 0.04em;
+  opacity: 0.8;
+}
+.helper-l2__badge {
+  padding: 2px 10px;
+  border-radius: 12px;
+  background: #2d323d;
+  font-size: 12px;
+}
+.helper-l2__timer {
+  font-variant-numeric: tabular-nums;
+  font-size: 14px;
+  padding: 4px 8px;
+  border-radius: 16px;
+  border: 2px solid #ff9a3c;
+}
+.helper-l2__what {
+  margin: 14px 0 8px;
+  font-size: 25px;
+  font-weight: 600;
+  word-break: break-word;
+}
+.helper-l2__row {
+  display: flex;
+  gap: 10px;
+  margin: 4px 0;
+  font-size: 14px;
+}
+.helper-l2__row b {
+  min-width: 52px;
+  opacity: 0.6;
+  font-weight: 500;
+}
+.helper-l2__where {
+  font-family: ui-monospace, Consolas, monospace;
+  white-space: pre-line;
+  word-break: break-all;
+}
+.helper-l2__risk {
+  padding: 1px 10px;
+  border-radius: 10px;
+  background: rgba(255, 90, 90, 0.22);
+}
+.helper-l2__note {
+  margin: 10px 0 14px;
+  opacity: 0.78;
+  font-size: 14px;
+}
+.helper-l2__btns {
+  display: flex;
+  gap: 10px;
+}
+.helper-l2__btn {
+  flex: 1;
+  padding: 12px 10px;
+  border-radius: 14px;
+  border: 1px solid #3a404d;
+  background: #2a2f39;
+  color: inherit;
+  font-size: 15px;
+  cursor: pointer;
+}
+.helper-l2__btn small {
+  display: block;
+  font-size: 11px;
+  opacity: 0.65;
+  margin-top: 2px;
+}
+.helper-l2__btn--primary {
+  background: #3d7bf0;
+  border-color: #3d7bf0;
+  font-weight: 600;
+}
+.helper-l2__btn--ghost {
+  background: transparent;
+}
+.helper-l2__btn:disabled {
+  opacity: 0.5;
+  cursor: default;
+}
+.helper-l2__err {
+  margin-top: 8px;
+  color: #ff8a8a;
+  font-size: 13px;
+  min-height: 0;
+}
+.helper-l2__foot {
+  display: flex;
+  justify-content: space-between;
+  margin-top: 12px;
+  font-size: 12px;
+  opacity: 0.7;
+}
+.helper-l2__live::before {
+  content: "";
+  display: inline-block;
+  width: 8px;
+  height: 8px;
+  border-radius: 50%;
+  background: #3ec96b;
+  margin-right: 6px;
+}
+
+/* STOP plank (overlay window: 460 px, centered on the work area, no dim behind it) */
+.helper-plank {
+  position: absolute;
+  left: 50%;
+  top: 50%;
+  transform: translate(-50%, -50%);
+  width: 460px;
+  max-width: calc(100% - 24px);
+  padding: 22px 24px;
+  border-radius: 22px;
+  background: #2a1519;
+  color: #fbeaec;
+  border: 2px solid #d8344a;
+  pointer-events: auto;
+  box-sizing: border-box;
+}
+.helper-plank h2 {
+  margin: 0 0 8px;
+  font-size: 22px;
+}
+.helper-plank p {
+  margin: 0 0 14px;
+  font-size: 14px;
+  line-height: 1.45;
+  opacity: 0.85;
+}
+.helper-hold {
+  position: relative;
+  overflow: hidden;
+  width: 100%;
+  padding: 12px;
+  border-radius: 14px;
+  border: 0;
+  background: #d8344a;
+  color: #fff;
+  font-size: 15px;
+  font-weight: 600;
+  cursor: pointer;
+}
+.helper-hold small {
+  display: block;
+  font-size: 11px;
+  font-weight: 400;
+  opacity: 0.8;
+}
+.helper-hold:disabled {
+  opacity: 0.5;
+}
+.helper-plank__err {
+  color: #ff9a9a;
+  font-size: 13px;
+  margin-top: 8px;
+}
+.helper-plank__foot {
+  margin-top: 12px;
+  font-size: 12px;
+  opacity: 0.65;
+}
+
+/* Less animation when the OS asks for it: the dots, the card pulse and the panel transitions stop. */
+@media (prefers-reduced-motion: reduce) {
+  .helper-sb__dots::after,
+  .helper-l2 {
+    animation: none;
+  }
+  .helper-sb {
+    transition: none;
+  }
+  .helper-actions,
+  .helper-actions.is-dim {
+    transition: none;
+  }
+  .helper-actions:not([hidden]) .helper-actions__plate,
+  .helper-actions.is-closing .helper-actions__plate {
+    animation: none;
+  }
+  .helper-actions__tile {
+    transition: none;
+  }
+}

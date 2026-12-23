@@ -173,7 +173,7 @@ export interface Renderer {
    * Non-finite or identical values are no-ops. Clamping and persistence are caller's responsibility (src/io + main.ts).
    */
   setZoom(z: number): void;
-  /** Len user avatar scale (pct/100 clamped 0.6..1.2): scales her body around the feet and refits once. */
+  /** Helper user avatar scale (pct/100 clamped 0.6..1.2): scales her body around the feet and refits once. */
   setAvatarScale(scale: number): void;
   /** Pose change speed per axis (106 R-5): idle and window_sit variant cycling; applies on the next pick. */
   setPoseRate(rate: { idle: number; sit: number }): void;

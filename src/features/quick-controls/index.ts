@@ -1,5 +1,5 @@
-export type { LenSettingsPort } from "./ui/len/len-page";
 export { listOpenApps } from "./ui/motion/playful/open-apps";
+export type { MotionsSettingsPort } from "./ui/motions/motions-page";
 export type { CardIoPorts } from "./ui/persona/card/card-io";
 export { CARD_IMPORT_NOTICE_KEY } from "./ui/persona/card/card-io";
 export { createQuickControls } from "./ui/quick-controls";

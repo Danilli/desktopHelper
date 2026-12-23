@@ -8,9 +8,9 @@ import { validateDescend, validateFall } from "./fall";
 import { validateFraming } from "./framing";
 import { validateGaze } from "./gaze";
 import { validateDragHoldMs, validateGestureCues } from "./gestures";
+import { validateHelperUx } from "./helper-ux";
 import { validateHitTest } from "./hit-test";
 import { validateJump } from "./jump";
-import { validateLenUx } from "./len-ux";
 import { validateLiveliness } from "./liveliness";
 import { validatePeek } from "./peek";
 import { validatePlayful } from "./playful";
@@ -27,9 +27,9 @@ import type {
   FramingConfig,
   GazeKnobs,
   GestureCuesConfig,
+  HelperUxConfig,
   HitTestKnobs,
   JumpConfig,
-  LenUxConfig,
   LivelinessKnobs,
   PeekConfig,
   PerchWalkConfig,
@@ -90,7 +90,7 @@ export function validateAvatar(file: string, raw: unknown): AvatarConfig {
   const liveliness = validateLiveliness(raw, ctx);
   const attention = validateAttention(raw, ctx);
   const window_sugar = validateWindowSugar(raw, ctx);
-  const len_ux = validateLenUx(raw, ctx);
+  const helper_ux = validateHelperUx(raw, ctx);
 
   assertValid(file, issues);
   return {
@@ -115,7 +115,7 @@ export function validateAvatar(file: string, raw: unknown): AvatarConfig {
     liveliness: liveliness as LivelinessKnobs,
     attention: attention as AttentionKnobs,
     window_sugar: window_sugar as WindowSugarConfig,
-    len_ux: len_ux as LenUxConfig,
+    helper_ux: helper_ux as HelperUxConfig,
     ...(available !== undefined ? { available } : {}),
   };
 }

@@ -11,7 +11,7 @@ desktopHelper даёт агенту тело на рабочем столе: п�
 - [Что умеет](#что-умеет)
   - [Окна и посадка](#окна-и-посадка)
   - [Реакции на прикосновения](#реакции-на-прикосновения)
-  - [Len UX](#len-ux)
+  - [Helper UX](#helper-ux)
   - [Танцы](#танцы)
   - [Панель быстрых действий](#панель-быстрых-действий)
   - [Настройки](#настройки)
@@ -43,13 +43,13 @@ desktopHelper даёт агенту тело на рабочем столе: п�
 - Пока она сидит или выглядывает, реакция играет только эмоцию и реплику, без движения; во время танца меняется только лицо.
 - Движения и реакции — из [каталога](docs/guide/motions.md): 10 эмоций, базовые движения и ваши `.vrma`.
 
-### Len UX
+### Helper UX
 
-Слой статуса и подтверждений поверх WebSocket-бэкенда: включается, когда бэкенд присылает кадры `len.*`. Так у нас работает агент Лен; слой необязателен. Подробности — [Len UX](docs/guide/len-ux.md).
+Слой статуса и подтверждений поверх WebSocket-бэкенда: включается, когда бэкенд присылает кадры `helper.*` (старые имена `len.*` принимаются как алиас). Слой необязателен. Подробности — [Helper UX](docs/guide/helper-ux.md).
 
-- **Бабл статуса** над головой: «Свободен», «Думаю…», «Читаю…», «Пишу…», «Делаю…», «Нужно ваше решение», «Готово ✓», «Не получилось», «СТОП: руки отключены», «Лен недоступен». Вторая строка — контекст до 60 символов; с пятой секунды идёт счётчик, после 120 с без изменений — «Ещё работаю…».
-- **Облако мыслей** рядом с головой: последние `len.thought`, по одному, до 60 символов, от 1,2 до 8 с; в очереди ждут до пяти, лишние сворачиваются в «+N ещё».
-- **Карточка подтверждения L2:** окно 720 px поверх монитора — «🛡 Лен просит разрешение», что / куда / риск, кнопки «Разрешить один раз», «На задачу» («до конца хода · ≤ 30 мин»), «Отменить». Не закрывается кликом по затемнению или `Esc`; если истекло — «Время вышло — действие отклонено».
+- **Бабл статуса** над головой: «Свободен», «Думаю…», «Читаю…», «Пишу…», «Делаю…», «Нужно ваше решение», «Готово ✓», «Не получилось», «СТОП: руки отключены», «Нет связи». Вторая строка — контекст до 60 символов; с пятой секунды идёт счётчик, после 120 с без изменений — «Ещё работаю…».
+- **Облако мыслей** рядом с головой: последние `helper.thought`, по одному, до 60 символов, от 1,2 до 8 с; в очереди ждут до пяти, лишние сворачиваются в «+N ещё».
+- **Карточка подтверждения L2:** окно 720 px поверх монитора — «🛡 {name} просит разрешение» (имя из карточки персоны), что / куда / риск, кнопки «Разрешить один раз», «На задачу» («до конца хода · ≤ 30 мин»), «Отменить». Не закрывается кликом по затемнению или `Esc`; если истекло — «Время вышло — действие отклонено».
 - **STOP:** удержание кнопки СТОП 1,5 с или `Ctrl+Alt+Shift+S` из любого приложения, в том числе при Click-through и со скрытым окном. Плашка «Руки отключены»; снять — удержать «Вернуть руки» 1,5 с.
 - Карточка и STOP ходят в локальный LenExec (`127.0.0.1:8651`) через нативный мост Rust; ключи лежат в Windows Credential Manager (`yui.lenexec`), webview их не видит. На других ОС слой показывает только статус.
 
@@ -63,15 +63,15 @@ desktopHelper даёт агенту тело на рабочем столе: п�
 
 ### Панель быстрых действий
 
-- Средний клик по персонажу или «Действия Лена…» в меню по правому клику открывает панель у груди.
+- Средний клик по персонажу или «Действия: имя…» (имя из карточки персоны) в меню по правому клику открывает панель у груди.
 - Шесть плиток 2×3: **Подбодрить**, **Погладить**, **Похвалить**, **Остановить ход**, **Отдохнуть**, **Танцы**; рядом **СТОП** (удержание 1,5 с).
 - «Остановить ход» неактивна, когда хода нет; пока бэкенд недоступен, плитки неактивны, а СТОП остаётся активной; при включённом «Мужском стиле движений» недоступна «Погладить». Закрывается повторным средним кликом, `Esc`, крестиком, правым кликом или кликом снаружи.
 
 ### Настройки
 
-- **Лен** (Настройки → Лен): **Фразы** (до 10 реплик по 80 символов), **Реакции** (14 карточек: 8 зон клика и 6 действий), **Аватар** — масштаб 60–120% с шагом 5%, по умолчанию 100%.
+- **Движения** (Настройки → Движения): **Фразы** (до 10 реплик по 80 символов), **Реакции** (14 карточек: 8 зон клика и 6 действий), **Аватар** — масштаб 60–120% с шагом 5%, по умолчанию 100%.
 - **Смена поз:** скорость смены поз для «Стоя (idle)» и «Сидя (на окне)», 0,5–2,0× с шагом 0,1.
-- **Движения и рабочий стол:** «Оставаться где отпустил», «Падение», «Отодвигание окон», **«Мужской стиль движений»** (включён по умолчанию): подменяет пулы `idle` (9 клипов `hus_idle_01…09`) и `dance` (4 клипа `hus_dance_01…04`), сидение не меняет и отключает поглаживание по голове.
+- **Рабочий стол:** «Оставаться где отпустил», «Падение», «Отодвигание окон», **«Мужской стиль движений»** (включён по умолчанию): подменяет пулы `idle` (9 клипов `hus_idle_01…09`) и `dance` (4 клипа `hus_dance_01…04`), сидение не меняет и отключает поглаживание по голове.
 - **Язык реплик ожидания** (Настройки → Голос → Реплики ожидания): ja, en, ko, ru; язык интерфейса — ru, en, ja, ko.
 - Горячие клавиши в `configs/hotkeys.json`: `Ctrl+Alt+Shift+S` — STOP, `Ctrl+Alt+Shift+D` — Танцы, `CmdOrCtrl+Shift+Y` — окно и ввод текста из любого приложения; пустое значение отключает клавишу.
 - Прочие страницы настроек: Подключение, Персона, Тело, История, Слушание и облачко, Разрешения, Плагины, Проактивность, Общие ([Settings](docs/guide/settings.md)).
@@ -92,16 +92,16 @@ desktopHelper даёт агенту тело на рабочем столе: п�
 
 - **Тело:** TypeScript-клиент в WebView2 (React 19, three.js и `@pixiv/three-vrm`), собранный в окно Tauri v2. Рисует VRM, слушает ввод и решает, когда дать ход (firing), но слов не пишет: судит бэкенд.
 - **Руки:** Rust-хост (`src-tauri/`): окна и трей, захват экрана (`screenshot`), `os_event_watcher` (простой, активное окно, блокировка), MCP-хост (плагины и инструменты), `local_access` (файловый доступ с подтверждением), терминал, loopback-приём сигналов (`agent_ingress`), `trace_log`, мост LenExec.
-- **Мозг:** ваш бэкенд. WebSocket — Hermes Agent ([плагин](integrations/hermes/README.md)) или OpenClaw; для нашего примера — Len Gateway (внешний Python-сервис, не в этом репозитории): держит сокет, шлёт кадры `len.*` и отдаёт ход в Hermes, где живут LLM и tool-loop. Альтернатива — любая OpenAI-совместимая точка через Chat Completions.
+- **Мозг:** ваш бэкенд. WebSocket — Hermes Agent ([плагин](integrations/hermes/README.md)) или OpenClaw; для нашего примера — Len Gateway (внешний Python-сервис, не в этом репозитории): держит сокет, шлёт кадры `helper.*` (старый шлюз — `len.*`, клиент принимает их как алиас) и отдаёт ход в Hermes, где живут LLM и tool-loop. Альтернатива — любая OpenAI-совместимая точка через Chat Completions.
 - **Связь:** контракт — [WebSocket transport](docs/reference/websocket-transport.md); каждый ход несёт [контекст клиента](docs/reference/client-context.md); ответ — текст плюс `generate_express` (эмоция, движение, голос).
-- Подробнее: [How YUI works](docs/guide/how-it-works.md), [Trace Log](docs/reference/trace.md), [Len UX](docs/guide/len-ux.md).
+- Подробнее: [How YUI works](docs/guide/how-it-works.md), [Trace Log](docs/reference/trace.md), [Helper UX](docs/guide/helper-ux.md).
 
 ## Личность и внешность
 
 - **Личность (persona).** На Chat Completions — Настройки → Персона: карточка (chara_card_v2/v3, V1, PNG из SillyTavern, пресет `.yui`), импорт, правка, экспорт; карточка по умолчанию — `configs/persona.json` (en/ja/ko/ru). На WebSocket карточку несёт агент: [skills/yui-profile-build](skills/yui-profile-build/SKILL.md) превращает карточку в профиль агента (`SOUL.md` + скилл вкусов), [integrations/hermes/persona/place.md](integrations/hermes/persona/place.md) кладёт его на Hermes. В нашем примере личность Лена живёт на стороне агента.
 - **Внешность (VRM).** Модель и кадрирование — `configs/avatar.json` (`vrm_url`, `available[]`); в приложении Настройки → Тело → **Add from file…** копирует VRM 1.0 или 0.x в каталог данных и добавляет в список. Из репозитория: положить файл в `resources/vrms/`, прописать `vrm_url` и запись в `available`. По умолчанию — `AvatarSample_A.vrm`. Подробнее — [Cards](docs/guide/cards.md), [Install](docs/guide/installation.md).
 - **Вместе:** до четырёх персонажей на одном рабочем столе, у каждого свой бэкенд, личность, голос, VRM и история (Настройки → Вместе).
-- Масштаб, реакции и фразы — Настройки → Лен; стиль движений — Настройки → Движения и рабочий стол.
+- Масштаб, реакции и фразы — Настройки → Движения; стиль движений — Настройки → Рабочий стол.
 
 ## Структура репозитория
 
@@ -126,7 +126,7 @@ tests/              # Vitest-проверки вне src (манифест Tauri
 
 ## Сборка и запуск
 
-Требования: Windows x64 или macOS на Apple Silicon (Intel Mac и Linux официально не поддерживаются); Node.js 22 и pnpm 11 (версия из `packageManager`), Rust 1.89+ с тулчейном [Tauri v2](https://v2.tauri.app/start/prerequisites/) — для `src-tauri/`. Len UX, отодвигание окон и LenExec работают только на Windows.
+Требования: Windows x64 или macOS на Apple Silicon (Intel Mac и Linux официально не поддерживаются); Node.js 22 и pnpm 11 (версия из `packageManager`), Rust 1.89+ с тулчейном [Tauri v2](https://v2.tauri.app/start/prerequisites/) — для `src-tauri/`. Helper UX, отодвигание окон и LenExec работают только на Windows.
 
 ```bash
 pnpm install
@@ -143,7 +143,7 @@ pnpm tauri dev           # окно-питомец в оболочке Tauri, п
 ## Документация
 
 - Старт: [Install](docs/guide/installation.md) · [Connect a backend](docs/guide/connect-a-backend.md) · [Voice in and out](docs/guide/voice.md) · [Cards](docs/guide/cards.md)
-- Использование: [Capabilities](docs/guide/capabilities.md) · [Features](docs/guide/features.md) · [Controls](docs/guide/controls.md) · [Settings](docs/guide/settings.md) · [Len UX](docs/guide/len-ux.md) · [Dances](docs/guide/dances.md) · [Motions](docs/guide/motions.md) · [Plugins](docs/guide/plugins.md)
+- Использование: [Capabilities](docs/guide/capabilities.md) · [Features](docs/guide/features.md) · [Controls](docs/guide/controls.md) · [Settings](docs/guide/settings.md) · [Helper UX](docs/guide/helper-ux.md) · [Dances](docs/guide/dances.md) · [Motions](docs/guide/motions.md) · [Plugins](docs/guide/plugins.md)
 - Справочники: [Configuration](docs/reference/configuration.md) · [Reactions](docs/reference/reactions.md) · [Client context](docs/reference/client-context.md) · [Client tools](docs/reference/client-tools.md) · [WebSocket transport](docs/reference/websocket-transport.md) · [Signals ingress](docs/reference/signals-ingress.md) · [Trace Log](docs/reference/trace.md) · [RDP bench protocol](docs/reference/rdp-bench-protocol.md)
 - Расширение: [Write a backend](docs/guide/write-a-backend.md) · [Write a plugin](docs/guide/write-a-plugin.md) · [Add a TTS provider](docs/guide/add-a-tts-provider.md) · [Send signals from a producer](docs/guide/signals-producer.md)
 - Разработка: [`AGENTS.md`](AGENTS.md) · [`GLOSSARY.md`](GLOSSARY.md) · [Testing](docs/agent-guide/testing.md) · [What's new](docs/guide/whats-new.md)

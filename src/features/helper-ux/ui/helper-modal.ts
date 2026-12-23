@@ -1,18 +1,20 @@
 /**
- * Len UX modal layer: the L2 confirmation card with its dim, the «Время вышло» stamp and the STOP
+ * Helper UX modal layer: the L2 confirmation card with its dim, the «Время вышло» stamp and the STOP
  * plank. It is drawn in its own always-on-top overlay window (the size of the work area), so the
  * 720 px card is never squeezed by the 400 px avatar window (spec §2.5, AC-20, AC-27).
  *
  * The overlay window is shown while `pending` > 0, while the expired stamp is up and while
  * `panic` is on; outside those it hides (see `mode`). With `panic` there is NO dim (spec §2.1,
  * analyst answer Q3): only the plank, centered on the work area.
+ *
+ * The copy names the character from the persona card (`setName`), never a hardcoded persona name.
  */
-import type { LenPendingItem } from "../../../contract/len-events";
+import type { HelperPendingItem } from "../../../contract/helper-events";
 import { createHoldGate, formatCountdown, HOLD_MS } from "../dispatcher/hold";
-import type { LenSnapshot } from "../dispatcher/store";
-import "./len-layers.css";
+import type { HelperSnapshot } from "../dispatcher/store";
+import "./helper-layers.css";
 
-export interface LenModalActions {
+export interface HelperModalActions {
   onConfirm(
     actionId: string,
     decision: "allow" | "allow_turn" | "deny",
@@ -21,9 +23,9 @@ export interface LenModalActions {
   onRestoreHands(): Promise<{ ok: boolean; error?: string }>;
 }
 
-export interface LenModalDeps {
+export interface HelperModalDeps {
   root: HTMLElement;
-  actions: LenModalActions;
+  actions: HelperModalActions;
   now?: () => number;
   setInterval?: (fn: () => void, ms: number) => unknown;
   clearInterval?: (id: unknown) => void;
@@ -31,11 +33,13 @@ export interface LenModalDeps {
 
 /** What the overlay window shows: nothing → hide it; card/expired → modal (blocks every click);
  *  plank → only the plank takes clicks, the rest of the window passes them through. */
-export type LenModalMode = "none" | "card" | "plank";
+export type HelperModalMode = "none" | "card" | "plank";
 
-export interface LenModal {
-  mode(snapshot: LenSnapshot): LenModalMode;
-  render(snapshot: LenSnapshot): void;
+export interface HelperModal {
+  mode(snapshot: HelperSnapshot): HelperModalMode;
+  render(snapshot: HelperSnapshot): void;
+  /** The character's display name from the persona card; empty until the pet window sends it. */
+  setName(name: string): void;
   tick(): void;
   readonly el: HTMLElement;
   dispose(): void;
@@ -51,6 +55,21 @@ function el<K extends keyof HTMLElementTagNameMap>(
   if (text !== undefined) e.textContent = text;
   return e;
 }
+
+// Copy that names the character: the name comes from the persona card, and neutral wording stands
+// in until it arrives, so no persona name is baked into the bundle.
+const kickerText = (name: string): string =>
+  name ? `🛡 ${name} просит разрешение` : "🛡 Нужно разрешение";
+const expiredNoteText = (name: string): string =>
+  name ? `Действие не выполнено. ${name} снова в работе.` : "Действие не выполнено.";
+const plankText = (name: string): string =>
+  `${name || "Помощник"} не выполняет действия. Статус и чат работают. Кнопки эмоций неактивны, облачко мыслей скрыто. Плашку нельзя закрыть.`;
+const cardNoteText = (riskText: string, name: string): string => {
+  const who = name || "Помощник";
+  return riskText === "вне рабочей папки"
+    ? `Это вне рабочей папки. ${who} подождёт — решаете вы.`
+    : `Риск: ${riskText}. ${who} подождёт — решаете вы.`;
+};
 
 function wireHold(
   button: HTMLElement,
@@ -82,14 +101,17 @@ function wireHold(
       }
     }, 40);
   });
-  for (const ev of ["pointerup", "pointerleave", "pointercancel", "blur"]) button.addEventListener(ev, stop);
+  for (const ev of ["pointerup", "pointerleave", "pointercancel", "blur"])
+    button.addEventListener(ev, stop);
 }
 
-export function createLenModal(deps: LenModalDeps): LenModal {
+export function createHelperModal(deps: HelperModalDeps): HelperModal {
   const now = deps.now ?? Date.now;
   const setIntervalImpl = deps.setInterval ?? ((fn, ms) => globalThis.setInterval(fn, ms));
   const clearIntervalImpl = deps.clearInterval ?? ((id) => globalThis.clearInterval(id as number));
-  let snap: LenSnapshot | null = null;
+  let snap: HelperSnapshot | null = null;
+  // The character's display name, sent by the pet window with the snapshot; empty until then.
+  let characterName = "";
   // The 250 ms timer runs only while the modal is visible: the overlay window stays alive hidden
   // between cards, and a hidden page does not need countdown updates.
   let timer: unknown = null;
@@ -106,46 +128,46 @@ export function createLenModal(deps: LenModalDeps): LenModal {
     if (node.hidden !== hidden) node.hidden = hidden;
   };
 
-  const layer = el("div", "len-layer len-layer--modal");
+  const layer = el("div", "helper-layer helper-layer--modal");
   layer.hidden = true;
 
   // L2 card + dim
-  const dim = el("div", "len-dim");
-  const l2 = el("div", "len-l2");
+  const dim = el("div", "helper-dim");
+  const l2 = el("div", "helper-l2");
   l2.setAttribute("role", "alertdialog");
   l2.setAttribute("aria-modal", "true");
-  const l2Kicker = el("span", "len-l2__kicker", "🛡 Лен просит разрешение");
-  const l2Badge = el("span", "len-l2__badge");
-  const l2Timer = el("span", "len-l2__timer");
-  const l2Head = el("div", "len-l2__head");
+  const l2Kicker = el("span", "helper-l2__kicker", kickerText(""));
+  const l2Badge = el("span", "helper-l2__badge");
+  const l2Timer = el("span", "helper-l2__timer");
+  const l2Head = el("div", "helper-l2__head");
   l2Head.append(l2Kicker, l2Badge, l2Timer);
-  const l2What = el("div", "len-l2__what");
-  const l2WhereRow = el("div", "len-l2__row");
-  const l2Where = el("span", "len-l2__where");
+  const l2What = el("div", "helper-l2__what");
+  const l2WhereRow = el("div", "helper-l2__row");
+  const l2Where = el("span", "helper-l2__where");
   l2WhereRow.append(el("b", "", "Куда"), l2Where);
-  const l2RiskRow = el("div", "len-l2__row");
-  const l2Risk = el("span", "len-l2__risk");
+  const l2RiskRow = el("div", "helper-l2__row");
+  const l2Risk = el("span", "helper-l2__risk");
   l2RiskRow.append(el("b", "", "Риск"), l2Risk);
-  const l2Note = el("div", "len-l2__note");
+  const l2Note = el("div", "helper-l2__note");
   const mkBtn = (cls: string, title: string, sub?: string): HTMLButtonElement => {
-    const b = el("button", `len-l2__btn ${cls}`, title);
+    const b = el("button", `helper-l2__btn ${cls}`, title);
     b.type = "button";
     if (sub) b.append(el("small", "", sub));
     return b;
   };
-  const bOnce = mkBtn("len-l2__btn--primary", "Разрешить один раз");
+  const bOnce = mkBtn("helper-l2__btn--primary", "Разрешить один раз");
   const bTurn = mkBtn("", "На задачу", "до конца хода · ≤ 30 мин");
-  const bDeny = mkBtn("len-l2__btn--ghost", "Отменить");
-  const l2Btns = el("div", "len-l2__btns");
+  const bDeny = mkBtn("helper-l2__btn--ghost", "Отменить");
+  const l2Btns = el("div", "helper-l2__btns");
   l2Btns.append(bOnce, bTurn, bDeny);
-  const l2Err = el("div", "len-l2__err");
-  const l2Live = el("span", "len-l2__live", "клики включены: можно нажать");
-  const l2Foot = el("div", "len-l2__foot");
+  const l2Err = el("div", "helper-l2__err");
+  const l2Live = el("span", "helper-l2__live", "клики включены: можно нажать");
+  const l2Foot = el("div", "helper-l2__foot");
   l2Foot.append(l2Live, el("span", "", "не закроется сама"));
-  const l2Expired = el("div", "len-l2__what", "Время вышло — действие отклонено");
-  const l2ExpiredNote = el("div", "len-l2__note", "Действие не выполнено. Лен вернулся к работе.");
+  const l2Expired = el("div", "helper-l2__what", "Время вышло — действие отклонено");
+  const l2ExpiredNote = el("div", "helper-l2__note", expiredNoteText(""));
   l2.append(l2Head, l2What, l2WhereRow, l2RiskRow, l2Note, l2Btns, l2Err, l2Foot);
-  const expiredBox = el("div", "len-l2 len-l2--expired");
+  const expiredBox = el("div", "helper-l2 helper-l2--expired");
   expiredBox.append(l2Expired, l2ExpiredNote);
   expiredBox.hidden = true;
   let busy = false;
@@ -180,25 +202,19 @@ export function createLenModal(deps: LenModalDeps): LenModal {
   document.addEventListener("keydown", onKey, true);
 
   // STOP plank
-  const plank = el("div", "len-plank");
+  const plank = el("div", "helper-plank");
   plank.setAttribute("role", "alertdialog");
-  plank.append(
-    el("h2", "", "Руки отключены"),
-    el(
-      "p",
-      "",
-      "Лен не выполняет действия. Статус и чат работают. Кнопки эмоций неактивны, облачко мыслей скрыто. Плашку нельзя закрыть.",
-    ),
-  );
-  const restore = el("button", "len-hold");
+  const plankBody = el("p", "", plankText(""));
+  plank.append(el("h2", "", "Руки отключены"), plankBody);
+  const restore = el("button", "helper-hold");
   restore.type = "button";
-  const restoreFill = el("span", "len-hold__fill");
+  const restoreFill = el("span", "helper-hold__fill");
   restore.append(
     restoreFill,
     el("span", "", "Вернуть руки"),
     el("small", "", "удерживать 1,5 с · owner"),
   );
-  const plankErr = el("div", "len-plank__err");
+  const plankErr = el("div", "helper-plank__err");
   let restoring = false;
   wireHold(
     restore,
@@ -229,37 +245,39 @@ export function createLenModal(deps: LenModalDeps): LenModal {
   plank.append(
     restore,
     plankErr,
-    el("div", "len-plank__foot", "Аварийный СТОП из любой точки: Ctrl+Alt+Shift+S"),
+    el("div", "helper-plank__foot", "Аварийный СТОП из любой точки: Ctrl+Alt+Shift+S"),
   );
 
   // Only the modal parts: the overlay page has no rail, bubble or cloud.
   layer.append(dim, l2, expiredBox, plank);
   deps.root.append(layer);
 
-  function showCard(item: LenPendingItem, index: number, total: number): void {
+  function showCard(item: HelperPendingItem, index: number, total: number): void {
     currentId = item.action_id;
     l2What.textContent = item.what;
     l2Where.textContent = (item.where ?? []).join("\n");
     l2WhereRow.hidden = !(item.where && item.where.length > 0);
     const riskText =
-      item.risk_text ?? (item.risk === "L3" ? "опасное" : item.risk === "L1" ? "в рабочей папке" : "вне рабочей папки");
+      item.risk_text ??
+      (item.risk === "L3"
+        ? "опасное"
+        : item.risk === "L1"
+          ? "в рабочей папке"
+          : "вне рабочей папки");
     l2Risk.textContent = riskText;
-    l2Note.textContent =
-      riskText === "вне рабочей папки"
-        ? "Это вне рабочей папки. Лен подождёт — решаете вы."
-        : `Риск: ${riskText}. Лен подождёт — решаете вы.`;
+    l2Note.textContent = cardNoteText(riskText, characterName);
     l2Badge.textContent = `${index} из ${total}`;
     l2Timer.textContent = formatCountdown(item.expires_at, now());
   }
 
-  function mode(s: LenSnapshot): LenModalMode {
+  function mode(s: HelperSnapshot): HelperModalMode {
     if (!s.known || !s.status) return "none";
     if (s.status.panic) return "plank";
     if (s.pending.length > 0 || s.expired !== null) return "card";
     return "none";
   }
 
-  function render(s: LenSnapshot): void {
+  function render(s: HelperSnapshot): void {
     snap = s;
     const m = mode(s);
     setHidden(layer, m === "none");
@@ -275,11 +293,11 @@ export function createLenModal(deps: LenModalDeps): LenModal {
     setHidden(expiredBox, !showExpired);
     setHidden(plank, !showPlank);
     if (showCardNow) {
-      if (currentId !== (pending[0] as LenPendingItem).action_id) {
+      if (currentId !== (pending[0] as HelperPendingItem).action_id) {
         l2Err.textContent = "";
         busy = false;
       }
-      showCard(pending[0] as LenPendingItem, 1, pending.length);
+      showCard(pending[0] as HelperPendingItem, 1, pending.length);
     }
     if (!showCardNow) currentId = null;
     setHidden(l2Live, !showCardNow);
@@ -300,6 +318,15 @@ export function createLenModal(deps: LenModalDeps): LenModal {
   return {
     mode,
     render,
+    setName(name) {
+      const next = name.trim();
+      if (next === characterName) return;
+      characterName = next;
+      l2Kicker.textContent = kickerText(characterName);
+      l2ExpiredNote.textContent = expiredNoteText(characterName);
+      plankBody.textContent = plankText(characterName);
+      if (snap) render(snap);
+    },
     tick,
     el: layer,
     dispose() {

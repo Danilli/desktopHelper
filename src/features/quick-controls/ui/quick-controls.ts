@@ -94,10 +94,10 @@ import { initialPageOf } from "./constants";
 import { createDelegationFeed } from "./delegations/delegation-feed";
 import { createGeneralPage } from "./general/general-page";
 import { createHistoryPage } from "./history/history-page";
-import { createLenPage } from "./len/len-page-view";
-import type { LenSettingsPort } from "./len/len-page";
 import { createListeningPage } from "./listening/listening-page";
 import { createMotionPage } from "./motion/motion-page";
+import type { MotionsSettingsPort } from "./motions/motions-page";
+import { createMotionsPage } from "./motions/motions-page-view";
 import {
   closePages,
   disposePages,
@@ -366,9 +366,9 @@ interface QuickControlsOptions {
   pushToTalkRow?: (goToSttUrl: () => void) => ReactNode;
   /** Clears the edited preset's folder access on Start fresh. */
   clearLocalAccess?: () => Promise<void> | void;
-  /** Len settings port (user.json, base reactions, motion catalog, scale preview). */
-  lenSettings?: LenSettingsPort;
-  /** Len build (86 §B / 87): hide Together, Threads/External signals/Workflows/Screen changes,
+  /** Motions settings port (user.json, base reactions, motion catalog, scale preview). */
+  motionsSettings?: MotionsSettingsPort;
+  /** Helper build (86 §B / 87): hide Together, Threads/External signals/Workflows/Screen changes,
    *  the two Threads filler lines and Developer Tools in the UI; the code and keys stay live. */
   hideSettings?: boolean;
 }
@@ -500,7 +500,7 @@ export function createQuickControls({
   motionsSection,
   pushToTalkRow,
   clearLocalAccess,
-  lenSettings,
+  motionsSettings,
   hideSettings = false,
 }: QuickControlsOptions): QuickControls {
   const log = createLogger("quick-controls");
@@ -532,7 +532,7 @@ export function createQuickControls({
     presenceSettings,
     rateLimitSettings,
     getRateLimitDefaults,
-    // Len build hides the screen-watch, Threads and external-signal groups (86 §B); the stores stay live.
+    // Helper build hides the screen-watch, Threads and external-signal groups (86 §B); the stores stay live.
     screenSettings: hideSettings ? undefined : screenSettings,
     screenKnobSettings: hideSettings ? undefined : screenKnobSettings,
     getScreenDefaults,
@@ -707,7 +707,7 @@ export function createQuickControls({
     getPersona,
     onGuide,
     onReplay: onReplayFirstConversation,
-    // Len build hides Developer Tools (86 §B); the window opener stays wired in the app.
+    // Helper build hides Developer Tools (86 §B); the window opener stays wired in the app.
     onOpenDevtools: hideSettings ? undefined : onOpenDevtools,
     log,
   });
@@ -746,8 +746,8 @@ export function createQuickControls({
   // ── Permissions page (attach switch · monitor list · screen requests · folder access) ──
   const permsPage = createPermsPage({ settings, sourceProvider, log, localAccessSection });
 
-  // ── Len page (Фразы · Реакции · Аватар): user.json overrides and avatar scale (83/82) ──
-  const lenPage = lenSettings ? createLenPage(lenSettings) : undefined;
+  // ── Motions page (Фразы · Реакции · Аватар): user.json overrides and avatar scale (83/82) ──
+  const motionsPage = motionsSettings ? createMotionsPage(motionsSettings) : undefined;
 
   // Effective chat protocol: the user's override, else the bundled default.
   function isWebSocketMode(): boolean {
@@ -762,13 +762,13 @@ export function createQuickControls({
     persona: personaPage,
     body: bodyPage,
     hist: historyPage ?? undefined,
-    // Len build hides the whole Together tab in the UI (86 §B / 87); the page code stays live.
+    // Helper build hides the whole Together tab in the UI (86 §B / 87); the page code stays live.
     together: hideSettings ? undefined : togetherPage,
     listening: listeningPage,
     perms: permsPage,
     react: proactivePage,
     motion: motionPage,
-    len: lenPage,
+    motions: motionsPage,
     general: generalPage,
   };
 

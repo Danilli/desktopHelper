@@ -19,7 +19,7 @@ interface DevtoolsShellOptions {
   contextWordingSettings: ContextWordingSettingsStore;
   /** Loads the motion preview into the Motion panel's view, on the panel's first activation; defaults to the preview module. */
   loadMotionPreview?: LoadMotionPreview;
-  /** Len build hides the Advanced (context wording) section; the code stays live. */
+  /** Helper build hides the Advanced (context wording) section; the code stays live. */
   showAdvanced?: boolean;
 }
 

@@ -1,5 +1,5 @@
 /**
- * overlay-policy — pure decisions for the Len overlay window's polling:
+ * overlay-policy — pure decisions for the Helper overlay window's polling:
  * when it must re-order itself above the pet, and when a plank hit-test tick can be skipped.
  */
 

@@ -3,7 +3,7 @@
  *
  * Listens for dances:play / dances:stop from the dances window,
  * drives renderer.playMotion() with clip overrides, forwards motion-ended
- * and len-ux panic back to the dances window.
+ * and helper-ux panic back to the dances window.
  */
 
 import type { Logger } from "../../../logger";
@@ -20,8 +20,8 @@ export interface DancesWiringDeps {
     setMotionPaused?: (paused: boolean) => void;
     setMotionSpeed?: (speed: number) => void;
   };
-  /** What the wiring reads of the Len store: the panic switch from each snapshot. */
-  lenStore: {
+  /** What the wiring reads of the Helper store: the panic switch from each snapshot. */
+  helperStore: {
     subscribe(fn: (s: { status: { panic: boolean } | null }) => void): () => void;
   };
   log: Logger;
@@ -123,7 +123,7 @@ export function wireDances(deps: DancesWiringDeps): DancesWiring {
     unlisteners.push(unMotion);
 
     // Forward panic state so audio stops immediately.
-    const unStore = deps.lenStore.subscribe((snap) => {
+    const unStore = deps.helperStore.subscribe((snap) => {
       if (disposed) return;
       if (snap.status?.panic) {
         releaseDance();

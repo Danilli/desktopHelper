@@ -39,7 +39,7 @@ interface TapSourceDeps {
   drainSignals?: () => SignalGroup[];
   now?: () => number;
   /**
-   * Len UX reactions. When given, a click is classified into a configured body zone and handed to
+   * Helper UX reactions. When given, a click is classified into a configured body zone and handed to
    * the reaction engine instead of the old region_* motions: no `user.tap_region`, no
    * `proactive.touch_*` (D10). `tap_bored` and the `head_pat` cue stay.
    */

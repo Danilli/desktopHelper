@@ -2,24 +2,24 @@
 
 Releases are listed newest first, and older releases are on [GitHub Releases](https://github.com/yw0nam/YUI/releases).
 
-## Unreleased (Len build)
+## Unreleased (Helper build)
 
 ### Highlights
 
-- **Len UX.** A status bubble and thought cloud show what Len is doing, an L2 confirmation card asks before an action runs, and an emergency STOP cuts Len's hands off ([Len UX](len-ux.md)).
-- **Actions panel.** Middle-click, or **Действия Лена…** in the Character menu, opens seven action tiles and a STOP held for 1.5 seconds.
-- **Touch reactions.** Six body zones play local reactions from `configs/reactions.json`, with phrases and cards edited on Settings › Лен ([Len UX](len-ux.md)).
+- **Helper UX.** A status bubble and thought cloud show what the helper is doing, an L2 confirmation card asks before an action runs, and an emergency STOP cuts its hands off ([Helper UX](helper-ux.md)).
+- **Actions panel.** Middle-click, or **Действия: {name}…** (the persona card's name) in the Character menu, opens seven action tiles and a STOP held for 1.5 seconds.
+- **Touch reactions.** Six body zones play local reactions from `configs/reactions.json`, with phrases and cards edited on Settings › Движения ([Helper UX](helper-ux.md)).
 - **Dances.** A new window plays the built-in dance clips and your own `.vrma` files with matching music ([Dances](dances.md)).
 - **Window push-back.** When an active window covers her seat, she peeks out and nudges it aside — in a series of full steps when her seat is farther than one push — on Windows ([Motions](motions.md#window-push-back)).
-- **Hotkeys.** `Ctrl+Alt+Shift+S` is the Len STOP; `Ctrl+Alt+Shift+D` opens Dances.
-- **Hidden settings.** The Len build hides Together, Thread reactions, Thread turns, Screen changes, External signals and Workflows, the Threads filler lines, Developer Tools, and Developer Tools › Advanced.
+- **Hotkeys.** `Ctrl+Alt+Shift+S` is the Helper STOP; `Ctrl+Alt+Shift+D` opens Dances.
+- **Hidden settings.** The Helper build hides Together, Thread reactions, Thread turns, Screen changes, External signals and Workflows, the Threads filler lines, Developer Tools, and Developer Tools › Advanced.
 
 ### Breaking changes
 
 | Change | What you do |
 | --- | --- |
-| A tap on her body is now a local reaction from `configs/reactions.json` in six zones, and no longer sends `user.tap_region` or `proactive.touch_*`. Four quick clicks are still `tap_bored`; a head pat is still `head_pat`. | Update any backend or prompt that matched `touch_head`, `touch_chest`, `touch_hips`, or `user.tap_region`. Set reactions in `configs/reactions.json` or on Settings › Лен. |
-| `tap.region_motions` and the region emotion map are not used while reactions are on. | Set the emotion and motion per zone in `configs/reactions.json` or on Settings › Лен. |
+| A tap on her body is now a local reaction from `configs/reactions.json` in six zones, and no longer sends `user.tap_region` or `proactive.touch_*`. Four quick clicks are still `tap_bored`; a head pat is still `head_pat`. | Update any backend or prompt that matched `touch_head`, `touch_chest`, `touch_hips`, or `user.tap_region`. Set reactions in `configs/reactions.json` or on Settings › Движения. |
+| `tap.region_motions` and the region emotion map are not used while reactions are on. | Set the emotion and motion per zone in `configs/reactions.json` or on Settings › Движения. |
 
 ## v0.9.0
 

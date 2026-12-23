@@ -25,7 +25,7 @@ export function DevtoolsWindow({
   history: ReturnType<typeof createContextHistory>;
   contextWordingSettings: ContextWordingSettingsStore;
   motion: MotionLoad;
-  /** Len build hides the Advanced (context wording) section; the section code stays live. */
+  /** Helper build hides the Advanced (context wording) section; the section code stays live. */
   showAdvanced?: boolean;
 }) {
   const sections = showAdvanced ? SECTIONS_ALL : (["context", "motion"] as const);

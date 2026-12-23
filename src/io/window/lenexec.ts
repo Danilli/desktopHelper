@@ -1,5 +1,5 @@
 /**
- * Len UX: the two native commands that talk to LenExec (spec D7). The keys (token, owner) live in
+ * Helper UX: the two native commands that talk to LenExec (spec D7). The keys (token, owner) live in
  * the Windows Credential Manager and are read by the Rust side only; the webview sends an
  * action id and a decision, and gets back a status and a fixed error code, never a key.
  */

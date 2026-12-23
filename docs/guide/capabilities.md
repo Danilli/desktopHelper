@@ -37,13 +37,13 @@ She can:
 
 If you turn on screen watching, she can also comment when you switch apps or when you stay in one app for a long time.
 
-## Len on your desktop
+## Helper on your desktop
 
-With a Len backend connected, a status bubble above her head shows what Len is doing, and a thought cloud shows his latest notes. An L2 action opens a confirmation card with **Разрешить один раз**, **На задачу**, and **Отменить**.
+With a helper backend connected, a status bubble above her head shows what the helper is doing, and a thought cloud shows its latest notes. An L2 action opens a confirmation card with **Разрешить один раз**, **На задачу**, and **Отменить**.
 
-Middle-click opens a small actions panel: encourage, pat, praise, stop the turn, call, rest, dances, and an emergency STOP. Hold СТОП for 1.5 seconds, or press `Ctrl+Alt+Shift+S` from any app, to cut Len's hands off; hold **Вернуть руки** to resume.
+Middle-click opens a small actions panel: encourage, pat, praise, stop the turn, call, rest, dances, and an emergency STOP. Hold СТОП for 1.5 seconds, or press `Ctrl+Alt+Shift+S` from any app, to cut the helper's hands off; hold **Вернуть руки** to resume.
 
-The phrases, reactions, and her avatar scale are on Settings › **Лен** ([Len UX](len-ux.md)). The **Танцы** entry opens a window that plays the built-in dance clips and your own `.vrma` files with matching music ([Dances](dances.md)).
+The phrases, reactions, and her avatar scale are on Settings › **Движения** ([Helper UX](helper-ux.md)). The **Танцы** entry opens a window that plays the built-in dance clips and your own `.vrma` files with matching music ([Dances](dances.md)).
 
 ## Your coding agents
 
@@ -87,6 +87,6 @@ She uses whichever backend you connect, from a plain chat model to a full agent.
 
 ## Languages
 
-The app speaks English, Japanese, and Korean. The Len surfaces and the Dances window keep Russian labels in every language.
+The app speaks English, Japanese, and Korean. The Helper surfaces and the Dances window keep Russian labels in every language.
 
 For the full list of every feature, see [Features](features.md).

@@ -308,7 +308,7 @@ describe("createHitTestController", () => {
   });
 });
 
-describe("createHitTestController — holdCapture (Len UX)", () => {
+describe("createHitTestController — holdCapture (Helper UX)", () => {
   beforeEach(() => {
     (globalThis as { __TAURI_INTERNALS__?: unknown }).__TAURI_INTERNALS__ = {};
   });
@@ -324,7 +324,7 @@ describe("createHitTestController — holdCapture (Len UX)", () => {
     expect(s.win.setIgnoreCursorEvents).toHaveBeenLastCalledWith(true);
     s.win.setIgnoreCursorEvents.mockClear();
 
-    const release = s.c.holdCapture("len-pending");
+    const release = s.c.holdCapture("pending-card");
     await flushIpc();
     expect(s.win.setIgnoreCursorEvents).toHaveBeenLastCalledWith(false);
     s.win.setIgnoreCursorEvents.mockClear();

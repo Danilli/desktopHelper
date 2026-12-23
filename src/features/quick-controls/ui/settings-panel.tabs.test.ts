@@ -229,7 +229,7 @@ describe("createQuickControls — tab rail", () => {
       "듣기와 말풍선",
       "권한",
       "먼저 말을 거는 규칙",
-      "동작과 데스크톱",
+      "데스크톱",
       "일반",
     ]);
 

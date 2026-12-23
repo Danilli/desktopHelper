@@ -7,11 +7,15 @@
  */
 
 import { joinUrl } from "../../../config/server-url";
-import type { LenServerFrame } from "../../../contract/len-events";
 import { TOOL_KINDS, type VoiceSchema } from "../../../contract";
+import type { HelperServerFrame } from "../../../contract/helper-events";
+import {
+  canonicalHelperFrameType,
+  HELPER_ACCEPTED_FAMILIES,
+} from "../../../contract/helper-events";
 import { createLogger, type Logger } from "../../../logger";
-import type { ClientToolDefinition } from "../tools/client-tools";
 import { traceSpan } from "../record/trace";
+import type { ClientToolDefinition } from "../tools/client-tools";
 import type { ExpressVocabulary } from "../vocabulary/express-vocabulary";
 import type { MotionHold } from "../vocabulary/motion-hold";
 import {
@@ -23,9 +27,9 @@ import {
   type CommandReplyFrame,
   commandReplyFault,
   commandsFault,
-  lenFrameFault,
   type DelegationItem,
   type ErrorFrame,
+  helperFrameFault,
   type PlaybackFrame,
   type ReadyFrame,
   type ReasoningFrame,
@@ -45,7 +49,13 @@ import {
 const baseLog = createLogger("websocket-client");
 
 /** The frame types read beyond the base set, as `hello.accepts` names them. */
-const ACCEPTED_FRAMES: readonly string[] = ["error", "ask", "ask_end", "command_reply", "len"];
+const ACCEPTED_FRAMES: readonly string[] = [
+  "error",
+  "ask",
+  "ask_end",
+  "command_reply",
+  ...HELPER_ACCEPTED_FAMILIES,
+];
 
 /** Text frame size cap, either direction. */
 export const WEBSOCKET_FRAME_MAX_BYTES = 256 * 1024;
@@ -140,8 +150,8 @@ export interface WebSocketClient {
   onCommands(cb: (commands: BackendCommand[]) => void): () => void;
   sendCommand(frame: CommandFrame): boolean;
   onCommandReply(cb: (frame: CommandReplyFrame) => void): () => void;
-  /** Len UX frames: len.status / len.pending / len.thought / len.result (declared as `"len"` in hello.accepts). */
-  onLen(cb: (frame: LenServerFrame) => void): () => void;
+  /** Helper UX frames: helper.status / helper.pending / helper.thought / helper.result (declared as `"helper"`, plus the legacy `"len"` alias, in hello.accepts). */
+  onHelper(cb: (frame: HelperServerFrame) => void): () => void;
 }
 
 /** `<chat_base_url>/ws` over ws/wss. */
@@ -185,7 +195,7 @@ export function createWebSocketClient(deps: WebSocketClientDeps): WebSocketClien
 
   const commandSubs = new Set<(commands: BackendCommand[]) => void>();
   const commandReplySubs = new Set<(frame: CommandReplyFrame) => void>();
-  const lenSubs = new Set<(frame: LenServerFrame) => void>();
+  const helperSubs = new Set<(frame: HelperServerFrame) => void>();
   let commands: BackendCommand[] = [];
   let ws: WebSocket | null = null;
   let ready = false;
@@ -228,7 +238,12 @@ export function createWebSocketClient(deps: WebSocketClientDeps): WebSocketClien
   // The browser reports the network came back — skip the backoff wait and open at once.
   let onlineAttached = false;
   function listenOnline(): void {
-    if (onlineAttached || typeof window === "undefined" || typeof window.addEventListener !== "function") return;
+    if (
+      onlineAttached ||
+      typeof window === "undefined" ||
+      typeof window.addEventListener !== "function"
+    )
+      return;
     window.addEventListener("online", onOnline);
     onlineAttached = true;
   }
@@ -315,6 +330,9 @@ export function createWebSocketClient(deps: WebSocketClientDeps): WebSocketClien
       return;
     }
     if (frame === null || typeof frame !== "object") return;
+    // A gateway that predates the helper namespace still sends `len.*`; the alias maps onto the
+    // canonical helper.* type here, so the switch below and every subscriber see one name.
+    if (typeof frame.type === "string") frame.type = canonicalHelperFrameType(frame.type);
 
     switch (frame.type) {
       case "ready": {
@@ -468,17 +486,17 @@ export function createWebSocketClient(deps: WebSocketClientDeps): WebSocketClien
         dispatch(reasoningSubs, frame as unknown as ReasoningFrame);
         return;
       }
-      case "len.status":
-      case "len.pending":
-      case "len.thought":
-      case "len.result": {
-        // Len UX frames (declared by `accepts: ["len"]`); shape is checked once, here.
-        const fault = lenFrameFault(frame);
+      case "helper.status":
+      case "helper.pending":
+      case "helper.thought":
+      case "helper.result": {
+        // Helper UX frames (declared by `accepts: ["helper", "len"]`, legacy alias included); shape is checked once, here.
+        const fault = helperFrameFault(frame);
         if (fault !== null) {
           log.warn("frame_malformed", { type: String(frame.type), field: fault });
           return;
         }
-        dispatch(lenSubs, frame as unknown as LenServerFrame);
+        dispatch(helperSubs, frame as unknown as HelperServerFrame);
         return;
       }
       case "delegations": {
@@ -681,7 +699,7 @@ export function createWebSocketClient(deps: WebSocketClientDeps): WebSocketClien
       stateSubs.clear();
       commandSubs.clear();
       commandReplySubs.clear();
-      lenSubs.clear();
+      helperSubs.clear();
     },
 
     sendTurn(turn): boolean {
@@ -769,7 +787,7 @@ export function createWebSocketClient(deps: WebSocketClientDeps): WebSocketClien
     getCommands: () => commands,
     onCommands: (cb) => subscribe(commandSubs, cb),
     onCommandReply: (cb) => subscribe(commandReplySubs, cb),
-    onLen: (cb) => subscribe(lenSubs, cb),
+    onHelper: (cb) => subscribe(helperSubs, cb),
     sendCommand(frame) {
       if (!ready) return false;
       return sendFrame({ ...frame });

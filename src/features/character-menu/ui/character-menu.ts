@@ -38,7 +38,7 @@ export interface MenuActions {
   clickThrough(on: boolean): Done;
   listen(on: boolean): Done;
   settings(page?: "body" | "voice"): Done;
-  lenActions?(): Done;
+  helperActions?(): Done;
   body(id: string): Done;
   voice(id: string): Done;
   pace(pace: BasePace): Done;
@@ -141,7 +141,10 @@ export function createCharacterMenu(deps: {
   function columnItems(state: MenuState, now = Date.now()): Record<ColumnKey, MenuItem[]> {
     const kind = deps.kind();
     const top = topItems(kind, state, now);
-    const lists = Object.fromEntries(LISTS.map((id) => [id, listItems(id, kind, state, now)]));
+    const name = deps.name();
+    const lists = Object.fromEntries(
+      LISTS.map((id) => [id, listItems(id, kind, state, now, name)]),
+    );
     return {
       right: top.right,
       left: top.left,
@@ -254,7 +257,7 @@ export function createCharacterMenu(deps: {
   /** The picks that close the menu, each run once the window is hidden. */
   const closing: Partial<Record<string, () => void>> = {
     settings: () => actions.settings(),
-    len_actions: () => actions.lenActions?.(),
+    helper_actions: () => actions.helperActions?.(),
     "body-more": () => actions.settings("body"),
     "voice-more": () => actions.settings("voice"),
     threads: () => actions.threads("threads"),

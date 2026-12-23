@@ -58,7 +58,7 @@ export async function wireStageGestures(deps: {
   >;
   cameraSettings: Pick<ReturnType<typeof createCameraSettings>, "get" | "setAzimuth" | "setPolar">;
   register: (teardown: () => void) => void;
-  /** Len UX reactions: zones + engine behind taps and pats (replaces the region_* motions). */
+  /** Helper UX reactions: zones + engine behind taps and pats (replaces the region_* motions). */
   reactions?: TapReactions;
   /** Masculine motion style: while on, a head-pat hold emits no `proactive.head_pat` cue. */
   isMasculine?: () => boolean;

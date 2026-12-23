@@ -90,7 +90,7 @@ it.each<[string, string, number]>([
   15_000,
 );
 
-it("keeps voice input hidden across locale remounts (Together/Characters hidden in the Len build)", async () => {
+it("keeps voice input hidden across locale remounts (Together/Characters hidden in the Helper build)", async () => {
   history.replaceState(null, "", "?preset=a");
   localStorage.setItem(
     "yui.presets",
@@ -102,7 +102,7 @@ it("keeps voice input hidden across locale remounts (Together/Characters hidden 
       ],
     }),
   );
-  /** The Len build hides Together › Characters (86 §B) and the voice-input switch. */
+  /** The Helper build hides Together › Characters (86 §B) and the voice-input switch. */
   const visibility = () => ({
     charsRows: document.querySelectorAll(".yui-chars__row").length,
     voiceInput: document.querySelector(".yui-voice-switch") !== null,

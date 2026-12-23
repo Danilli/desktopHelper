@@ -1,6 +1,7 @@
 /** The wire shape of the frames the WebSocket client carries and the checks that tell an unreadable one. */
 
 import type { Ask, AskAnswer, ExpressArgs, ToolKind, Usage } from "../../../contract";
+import { canonicalHelperFrameType } from "../../../contract/helper-events";
 
 /** One ordered piece of a reply: its cues render, then its speech is spoken. */
 export interface RenderSegment {
@@ -288,10 +289,12 @@ export function commandReplyFault(v: Record<string, unknown>): string | null {
 const isStr = (v: unknown): v is string => typeof v === "string";
 const isNumF = (v: unknown): v is number => typeof v === "number" && Number.isFinite(v);
 
-/** First wrong field of a len.status / len.pending / len.thought / len.result frame; null when well formed. */
-export function lenFrameFault(v: Record<string, unknown>): string | null {
-  switch (v.type) {
-    case "len.status":
+/** First wrong field of a helper.status / helper.pending / helper.thought / helper.result frame
+ *  (or its legacy `len.*` alias); null when well formed. */
+export function helperFrameFault(v: Record<string, unknown>): string | null {
+  const type = typeof v.type === "string" ? canonicalHelperFrameType(v.type) : v.type;
+  switch (type) {
+    case "helper.status":
       if (!isNumF(v.seq)) return "seq";
       if (!isStr(v.state)) return "state";
       if (v.context !== null && !isStr(v.context)) return "context";
@@ -301,7 +304,7 @@ export function lenFrameFault(v: Record<string, unknown>): string | null {
       if (typeof v.panic !== "boolean") return "panic";
       if (typeof v.hub !== "boolean") return "hub";
       return null;
-    case "len.pending": {
+    case "helper.pending": {
       if (!Array.isArray(v.items)) return "items";
       for (const it of v.items as unknown[]) {
         const o = it as Record<string, unknown> | null;
@@ -309,16 +312,17 @@ export function lenFrameFault(v: Record<string, unknown>): string | null {
         if (!isStr(o.action_id) || o.action_id === "") return "items.action_id";
         if (!isStr(o.what)) return "items.what";
         if (!isNumF(o.expires_at)) return "items.expires_at";
-        if (o.where !== undefined && !(Array.isArray(o.where) && o.where.every(isStr))) return "items.where";
+        if (o.where !== undefined && !(Array.isArray(o.where) && o.where.every(isStr)))
+          return "items.where";
       }
       return null;
     }
-    case "len.thought":
+    case "helper.thought":
       if (!isStr(v.id)) return "id";
       if (!isStr(v.text) || v.text === "") return "text";
       if (v.kind !== "tool" && v.kind !== "idle") return "kind";
       return null;
-    case "len.result":
+    case "helper.result":
       if (!isStr(v.req_id)) return "req_id";
       if (typeof v.ok !== "boolean") return "ok";
       return null;

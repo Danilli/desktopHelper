@@ -5,7 +5,7 @@
  * of a turn clears the cloud within TURN_END_FADE_MS.
  * Pure: the clock is passed in, the view polls `current(now)`.
  */
-import type { LenThoughtFrame } from "../../../contract/len-events";
+import type { HelperThoughtFrame } from "../../../contract/helper-events";
 
 export const MIN_SHOW_MS = 1200;
 export const LIFE_MS = 8000;
@@ -23,12 +23,12 @@ export interface ThoughtView {
 }
 
 interface Entry {
-  frame: LenThoughtFrame;
+  frame: HelperThoughtFrame;
   at: number;
 }
 
 export interface ThoughtQueue {
-  push(frame: LenThoughtFrame, now: number): void;
+  push(frame: HelperThoughtFrame, now: number): void;
   /** Turn ended: the cloud goes out within TURN_END_FADE_MS. */
   turnEnded(now: number): void;
   clear(): void;

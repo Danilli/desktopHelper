@@ -1,18 +1,22 @@
 import { describe, expect, it } from "vitest";
-import type { LenPendingFrame, LenStatusFrame, LenThoughtFrame } from "../../../contract/len-events";
-import { lenFrameFault } from "../../../io/chat/websocket/websocket-frames";
-import { EXPIRED_NOTICE_MS, createLenStore, viewOf } from "./store";
+import type {
+  HelperPendingFrame,
+  HelperStatusFrame,
+  HelperThoughtFrame,
+} from "../../../contract/helper-events";
+import { helperFrameFault } from "../../../io/chat/websocket/websocket-frames";
+import { bubbleLines, counterSeconds, STALLED_AFTER_MS, tone } from "./status-text";
+import { createHelperStore, EXPIRED_NOTICE_MS, viewOf } from "./store";
 import {
+  createThoughtQueue,
   LIFE_MS,
   MAX_QUEUE,
   MIN_SHOW_MS,
   TURN_END_FADE_MS,
-  createThoughtQueue,
 } from "./thought-queue";
-import { bubbleLines, counterSeconds, STALLED_AFTER_MS, tone } from "./status-text";
 
-const status = (over: Partial<LenStatusFrame> = {}): LenStatusFrame => ({
-  type: "len.status",
+const status = (over: Partial<HelperStatusFrame> = {}): HelperStatusFrame => ({
+  type: "helper.status",
   seq: 1,
   state: "idle",
   context: null,
@@ -24,21 +28,26 @@ const status = (over: Partial<LenStatusFrame> = {}): LenStatusFrame => ({
   offline_reason: null,
   ...over,
 });
-const thought = (id: string, text = id): LenThoughtFrame => ({
-  type: "len.thought",
+const thought = (id: string, text = id): HelperThoughtFrame => ({
+  type: "helper.thought",
   id,
   text,
   kind: "tool",
   ts: 0,
 });
-const pending = (...ids: Array<[string, number]>): LenPendingFrame => ({
-  type: "len.pending",
-  items: ids.map(([id, expires_at]) => ({ action_id: id, what: "Записать файл", risk: "L2", expires_at })),
+const pending = (...ids: Array<[string, number]>): HelperPendingFrame => ({
+  type: "helper.pending",
+  items: ids.map(([id, expires_at]) => ({
+    action_id: id,
+    what: "Записать файл",
+    risk: "L2",
+    expires_at,
+  })),
 });
 
 describe("len store", () => {
-  it("drops a stale len.status (seq <= last)", () => {
-    const s = createLenStore(() => 0);
+  it("drops a stale helper.status (seq <= last)", () => {
+    const s = createHelperStore(() => 0);
     expect(s.apply(status({ seq: 5, state: "reading" }))).toBe(true);
     expect(s.apply(status({ seq: 5, state: "idle" }))).toBe(false);
     expect(s.apply(status({ seq: 4, state: "idle" }))).toBe(false);
@@ -47,32 +56,44 @@ describe("len store", () => {
   });
 
   it("shows nothing until the first status", () => {
-    const s = createLenStore();
+    const s = createHelperStore();
     expect(viewOf(s.get())).toBeNull();
   });
 
   it("panic and pending hide the rail and the cloud; offline disables the rail", () => {
-    const s = createLenStore(() => 0);
+    const s = createHelperStore(() => 0);
     s.apply(status({ seq: 1 }));
-    expect(viewOf(s.get())).toMatchObject({ railVisible: true, cloudVisible: true, railEnabled: true });
+    expect(viewOf(s.get())).toMatchObject({
+      railVisible: true,
+      cloudVisible: true,
+      railEnabled: true,
+    });
     s.apply(pending(["a", 100]));
-    expect(viewOf(s.get())).toMatchObject({ railVisible: false, cloudVisible: false, pendingCount: 1 });
+    expect(viewOf(s.get())).toMatchObject({
+      railVisible: false,
+      cloudVisible: false,
+      pendingCount: 1,
+    });
     s.apply(pending());
     s.apply(status({ seq: 2, panic: true, state: "stopped" }));
     expect(viewOf(s.get())).toMatchObject({ railVisible: false, cloudVisible: false, panic: true });
     s.apply(status({ seq: 3, state: "offline", offline_reason: "hub", hub: false }));
-    expect(viewOf(s.get())).toMatchObject({ railVisible: true, railEnabled: false, cloudVisible: false });
+    expect(viewOf(s.get())).toMatchObject({
+      railVisible: true,
+      railEnabled: false,
+      cloudVisible: false,
+    });
   });
 
   it("keeps the gateway order of pending", () => {
-    const s = createLenStore(() => 0);
+    const s = createHelperStore(() => 0);
     s.apply(pending(["b", 10], ["a", 20]));
     expect(s.get().pending.map((p) => p.action_id)).toEqual(["b", "a"]);
   });
 
   it("an item that vanished after its deadline with no local decision shows «Время вышло» for 4 s", () => {
     let t = 1000;
-    const s = createLenStore(() => t);
+    const s = createHelperStore(() => t);
     s.apply(pending(["a", 5000]));
     t = 5200;
     s.apply(pending());
@@ -86,7 +107,7 @@ describe("len store", () => {
 
   it("a locally decided item, or one that vanished before its deadline, is not «expired»", () => {
     let t = 1000;
-    const s = createLenStore(() => t);
+    const s = createHelperStore(() => t);
     s.apply(pending(["a", 5000], ["b", 5000]));
     s.decided("a");
     t = 6000;
@@ -99,7 +120,7 @@ describe("len store", () => {
   });
 
   it("disconnect turns the state offline until the next snapshot", () => {
-    const s = createLenStore(() => 7);
+    const s = createHelperStore(() => 7);
     s.apply(status({ seq: 4, state: "reading" }));
     s.disconnected();
     expect(s.get().status?.state).toBe("offline");
@@ -108,7 +129,7 @@ describe("len store", () => {
   });
 
   it("accepts a restarted gateway's seq from 1 after reconnect (BUG-LUX-09)", () => {
-    const s = createLenStore(() => 7);
+    const s = createHelperStore(() => 7);
     s.apply(status({ seq: 1076, state: "reading" }));
     s.disconnected();
     expect(s.get().status?.state).toBe("offline");
@@ -144,7 +165,9 @@ describe("thought queue", () => {
     }
     expect(seen.map((s) => s[0])).toEqual(["t0", "t1", "t2", "t3", "t4"]);
     for (let i = 1; i < seen.length; i++) {
-      expect((seen[i] as [string, number])[1] - (seen[i - 1] as [string, number])[1]).toBeGreaterThanOrEqual(MIN_SHOW_MS);
+      expect(
+        (seen[i] as [string, number])[1] - (seen[i - 1] as [string, number])[1],
+      ).toBeGreaterThanOrEqual(MIN_SHOW_MS);
     }
   });
 
@@ -191,10 +214,13 @@ describe("bubble text and timers", () => {
     expect(b.line2 && [...b.line2].length).toBeLessThanOrEqual(60);
     expect(b.line2?.endsWith("итог.xlsx")).toBe(true);
     expect(b.title).toBe(long);
-    expect(bubbleLines(status({ state: "idle" }), 0)).toMatchObject({ line1: "Свободен", line2: null });
+    expect(bubbleLines(status({ state: "idle" }), 0)).toMatchObject({
+      line1: "Свободен",
+      line2: null,
+    });
     expect(bubbleLines(status({ state: "success" }), 0).line1).toBe("Готово ✓");
     expect(bubbleLines(status({ state: "stopped" }), 0).line1).toBe("СТОП: руки отключены");
-    expect(bubbleLines(status({ state: "offline" }), 0).line1).toBe("Лен недоступен");
+    expect(bubbleLines(status({ state: "offline" }), 0).line1).toBe("Нет связи");
   });
 
   it("dots only for work states; tones follow the catalog", () => {
@@ -221,28 +247,34 @@ describe("bubble text and timers", () => {
     expect(bubbleLines(st, STALLED_AFTER_MS).line2).toBe("Ещё работаю…");
     expect(counterSeconds(st, STALLED_AFTER_MS + 10_000)).toBe(130);
     const err = status({ state: "error", context: "Нет событий 10 минут" });
-    expect(bubbleLines(err, 0)).toMatchObject({ line1: "Не получилось", line2: "Нет событий 10 минут" });
+    expect(bubbleLines(err, 0)).toMatchObject({
+      line1: "Не получилось",
+      line2: "Нет событий 10 минут",
+    });
   });
 });
 
-describe("lenFrameFault", () => {
+describe("helperFrameFault", () => {
   it("accepts well-formed frames", () => {
-    expect(lenFrameFault(status() as never)).toBeNull();
-    expect(lenFrameFault(pending(["a", 1]) as never)).toBeNull();
-    expect(lenFrameFault(thought("a") as never)).toBeNull();
-    expect(lenFrameFault({ type: "len.result", req_id: "r", ok: false } as never)).toBeNull();
+    expect(helperFrameFault(status() as never)).toBeNull();
+    expect(helperFrameFault(pending(["a", 1]) as never)).toBeNull();
+    expect(helperFrameFault(thought("a") as never)).toBeNull();
+    expect(helperFrameFault({ type: "helper.result", req_id: "r", ok: false } as never)).toBeNull();
   });
   it.each([
-    [{ type: "len.status", seq: "1" }, "seq"],
+    [{ type: "helper.status", seq: "1" }, "seq"],
     [{ ...status(), state: 3 }, "state"],
     [{ ...status(), panic: "no" }, "panic"],
-    [{ type: "len.pending", items: "x" }, "items"],
-    [{ type: "len.pending", items: [{ action_id: "", what: "w", expires_at: 1 }] }, "items.action_id"],
-    [{ type: "len.pending", items: [{ action_id: "a", what: "w" }] }, "items.expires_at"],
-    [{ type: "len.thought", id: "a", text: "", kind: "tool" }, "text"],
-    [{ type: "len.thought", id: "a", text: "x", kind: "dream" }, "kind"],
-    [{ type: "len.result", req_id: "r" }, "ok"],
+    [{ type: "helper.pending", items: "x" }, "items"],
+    [
+      { type: "helper.pending", items: [{ action_id: "", what: "w", expires_at: 1 }] },
+      "items.action_id",
+    ],
+    [{ type: "helper.pending", items: [{ action_id: "a", what: "w" }] }, "items.expires_at"],
+    [{ type: "helper.thought", id: "a", text: "", kind: "tool" }, "text"],
+    [{ type: "helper.thought", id: "a", text: "x", kind: "dream" }, "kind"],
+    [{ type: "helper.result", req_id: "r" }, "ok"],
   ])("rejects %j", (frame, field) => {
-    expect(lenFrameFault(frame as never)).toBe(field);
+    expect(helperFrameFault(frame as never)).toBe(field);
   });
 });

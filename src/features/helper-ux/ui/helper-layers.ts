@@ -1,10 +1,10 @@
 /**
- * Len UX layers in the pet window (variant B «Рейка»): status bubble, thought cloud, rail and the
+ * Helper UX layers in the pet window (variant B «Рейка»): status bubble, thought cloud, rail and the
  * MMB actions panel. Plain DOM, driven by `render()` from the store snapshot and `tick()` once a
  * second-ish for the counters and the thought queue.
  *
  * The modal L2 card and the STOP plank are NOT here: they live in the overlay window
- * (`len-modal.ts`) so their 720/460 px width is never squeezed by the 400 px avatar window
+ * (`helper-modal.ts`) so their 720/460 px width is never squeezed by the 400 px avatar window
  * (AC-20 / AC-27). There is no charge, no hearts and no shoulder pill anywhere in this file
  * (spec D1/D2).
  *
@@ -13,17 +13,17 @@
  * hidden by default (F-05) and returns only through the `showRail` opt-in.
  */
 
+import type { HelperState, HelperStatusFrame } from "../../../contract/helper-events";
+import { t } from "../../../ui/i18n";
 import { createHoldGate, HOLD_MS } from "../dispatcher/hold";
 import { bubbleLines, counterSeconds, tone } from "../dispatcher/status-text";
-import { type LenSnapshot, viewOf } from "../dispatcher/store";
+import { type HelperSnapshot, viewOf } from "../dispatcher/store";
 import type { ThoughtQueue } from "../dispatcher/thought-queue";
-import type { LenState, LenStatusFrame } from "../../../contract/len-events";
-import { t } from "../../../ui/i18n";
-import "./len-layers.css";
+import "./helper-layers.css";
 
 export type RailActionId = "encourage" | "pat" | "praise" | "stop_turn" | "rest" | "dances";
 
-export interface LenLayerActions {
+export interface HelperLayerActions {
   onRailAction(id: RailActionId): void;
   /** STOP held for 1.5 s. */
   onStop(): void;
@@ -37,7 +37,7 @@ export interface LenLayerActions {
 
 /** Where the rail / panel / status bubble anchor: the avatar's silhouette, head and chest in
  *  window CSS px (the same space the layer lives in), and the work area clipped to the window. */
-export interface LenLayerGeometry {
+export interface HelperLayerGeometry {
   silhouette: { left: number; right: number; top: number; bottom: number } | null;
   head: { x: number; y: number } | null;
   /** Projection of the chest bone (`upperChest ?? chest`) — the MMB panel's anchor (F-08). */
@@ -45,18 +45,20 @@ export interface LenLayerGeometry {
   workArea: { left: number; top: number; right: number; bottom: number } | null;
 }
 
-export interface LenLayersDeps {
+export interface HelperLayersDeps {
   root: HTMLElement;
   thoughts: ThoughtQueue;
-  actions: LenLayerActions;
+  actions: HelperLayerActions;
   /** Avatar geometry for DG-01/DG-02/F-08 anchoring; absent → the CSS fallback positions apply. */
-  geometry?: () => LenLayerGeometry | null;
-  /** Opt-in rail (F-05): hidden by default in the Len build; restore it from settings (P1). */
+  geometry?: () => HelperLayerGeometry | null;
+  /** Opt-in rail (F-05): hidden by default in the Helper build; restore it from settings (P1). */
   showRail?: boolean;
   /** Notified whenever the MMB panel opens or closes (the wiring holds click-through capture). */
   onActionsOpenChange?: (open: boolean) => void;
-  /** How long a tap on the avatar peeks the idle status bubble (`avatar.json → len_ux.status_peek_ms`). */
+  /** How long a tap on the avatar peeks the idle status bubble (`avatar.json → helper_ux.status_peek_ms`). */
   statusPeekMs?: () => number;
+  /** The character's display name (persona card), used in the actions panel's accessible name. */
+  characterName?: () => string;
   /** True while the masculine motion style is on: the «Погладить» tile is disabled with a reason. */
   isPatDisabled?: () => boolean;
   now?: () => number;
@@ -67,8 +69,8 @@ export interface LenLayersDeps {
   clearTimeout?: (id: unknown) => void;
 }
 
-export interface LenLayers {
-  render(snapshot: LenSnapshot): void;
+export interface HelperLayers {
+  render(snapshot: HelperSnapshot): void;
   tick(): void;
   /** Re-anchors the rail, the actions panel and the bubble after the avatar, the window or the work area moved. */
   relayout(): void;
@@ -99,7 +101,7 @@ export const STATUS_PEEK_DEFAULT_MS = 4000;
 const STATUS_PEEK_MIN_MS = 1000;
 const STATUS_PEEK_MAX_MS = 10000;
 /** Minimum on-screen time for a terminal state before the bubble may leave (spec 2.3). */
-const MIN_SHOW_MS: Partial<Record<LenState, number>> = { success: 2000, error: 3000 };
+const MIN_SHOW_MS: Partial<Record<HelperState, number>> = { success: 2000, error: 3000 };
 
 /** MMB panel geometry (80 §2.1/§2.3). */
 const PANEL_W = 176;
@@ -154,7 +156,7 @@ function railPosition(s: Box, railH: number, wa: Box): { left: number; top: numb
  * Fallback without bones: silhouette centre X and silhouette.top + 0.4·h (never a hand).
  */
 function panelTargetPosition(
-  g: LenLayerGeometry,
+  g: HelperLayerGeometry,
   win: Box,
   wa: Box,
 ): { left: number; top: number } | null {
@@ -197,7 +199,7 @@ interface BubblePlacement {
 
 /** Bubble left/top over the head (hair top = silhouette top, else the head bone less half a head). */
 function bubblePosition(
-  g: LenLayerGeometry,
+  g: HelperLayerGeometry,
   sbW: number,
   sbH: number,
   wa: Box,
@@ -277,7 +279,7 @@ function el<K extends keyof HTMLElementTagNameMap>(
 
 /** An inline 20 px stroke icon from raw path markup (outline style, 80 §2.2). */
 function iconSvg(markup: string): HTMLElement {
-  const span = el("span", "len-actions__icon");
+  const span = el("span", "helper-actions__icon");
   span.innerHTML = `<svg viewBox="0 0 24 24" width="20" height="20" fill="none" stroke="currentColor" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">${markup}</svg>`;
   return span;
 }
@@ -323,8 +325,8 @@ const intersects = (a: Box, b: Box): boolean =>
 function visibleBubbleRects(doc: Document): Box[] {
   const out: Box[] = [];
   for (const selector of [
-    ".len-cloud",
-    ".len-sb.is-visible",
+    ".helper-cloud",
+    ".helper-sb.is-visible",
     ".yui-bubble.is-visible:not([data-cmd-aside])",
   ]) {
     for (const node of doc.querySelectorAll<HTMLElement>(selector)) {
@@ -337,8 +339,8 @@ function visibleBubbleRects(doc: Document): Box[] {
   return out;
 }
 
-export function createLenLayers(deps: LenLayersDeps): LenLayers {
-  let snap: LenSnapshot | null = null;
+export function createHelperLayers(deps: HelperLayersDeps): HelperLayers {
+  let snap: HelperSnapshot | null = null;
   // The 250 ms tick timer exists only while the layer is on screen: a hidden layer has nothing to
   // refresh, and in idle it is the only thing this timer would wake for.
   let timer: unknown = null;
@@ -364,37 +366,37 @@ export function createLenLayers(deps: LenLayersDeps): LenLayers {
     }
   };
 
-  const layer = el("div", "len-layer");
+  const layer = el("div", "helper-layer");
   layer.hidden = true;
 
   // status bubble
-  const sb = el("div", "len-sb");
-  const sbDot = el("span", "len-sb__dot");
-  const sbL1 = el("span", "len-sb__l1");
-  const sbSide = el("span", "len-sb__side");
-  const sbDots = el("span", "len-sb__dots");
-  const sbCount = el("span", "len-sb__count");
+  const sb = el("div", "helper-sb");
+  const sbDot = el("span", "helper-sb__dot");
+  const sbL1 = el("span", "helper-sb__l1");
+  const sbSide = el("span", "helper-sb__side");
+  const sbDots = el("span", "helper-sb__dots");
+  const sbCount = el("span", "helper-sb__count");
   sbSide.append(sbDots, sbCount);
-  const sbL2 = el("span", "len-sb__l2");
-  const sbTail = el("span", "len-sb__tail");
+  const sbL2 = el("span", "helper-sb__l2");
+  const sbTail = el("span", "helper-sb__tail");
   sb.append(sbDot, sbL1, sbSide, sbL2, sbTail);
 
   // thought cloud
-  const cloud = el("div", "len-cloud");
-  const cloudText = el("span", "len-cloud__text");
-  const cloudMore = el("span", "len-cloud__more");
+  const cloud = el("div", "helper-cloud");
+  const cloudText = el("span", "helper-cloud__text");
+  const cloudMore = el("span", "helper-cloud__more");
   cloud.append(cloudText, cloudMore);
   cloud.hidden = true;
 
-  // rail (opt-in; hidden by default in the Len build)
-  const rail = el("div", "len-rail");
+  // rail (opt-in; hidden by default in the Helper build)
+  const rail = el("div", "helper-rail");
   const railButtons = new Map<RailActionId, HTMLButtonElement>();
   for (const item of RAIL) {
     if ("sep" in item) {
-      rail.append(el("div", "len-rail__sep"));
+      rail.append(el("div", "helper-rail__sep"));
       continue;
     }
-    const b = el("button", "len-rail__btn", item.icon);
+    const b = el("button", "helper-rail__btn", item.icon);
     b.type = "button";
     b.dataset.tip = item.tip;
     b.dataset.action = item.id;
@@ -403,12 +405,12 @@ export function createLenLayers(deps: LenLayersDeps): LenLayers {
     railButtons.set(item.id, b);
     rail.append(b);
   }
-  const stop = el("button", "len-rail__btn len-rail__stop");
+  const stop = el("button", "helper-rail__btn helper-rail__stop");
   stop.type = "button";
   stop.dataset.action = "stop";
   stop.dataset.tip = "СТОП · удержите 1,5 с";
   stop.setAttribute("aria-label", "СТОП, удержите 1,5 секунды");
-  const stopFill = el("span", "len-rail__fill");
+  const stopFill = el("span", "helper-rail__fill");
   const stopLabel = el("small", "", "СТОП");
   stop.append(stopFill, el("span", "", "⏻"), stopLabel);
   wireHold(
@@ -424,29 +426,34 @@ export function createLenLayers(deps: LenLayersDeps): LenLayers {
   rail.hidden = true;
 
   // MMB actions panel (80 §2): header + 2×3 tiles + separator + STOP hold
-  const panel = el("div", "len-actions");
+  const panel = el("div", "helper-actions");
   panel.hidden = true;
   panel.setAttribute("role", "dialog");
-  panel.setAttribute("aria-label", "Действия Лена");
-  const plate = el("div", "len-actions__plate");
-  const head = el("div", "len-actions__head");
-  head.append(el("span", "len-actions__title", "ДЕЙСТВИЯ"));
-  const closeBtn = el("button", "len-actions__close");
+  // Named after the character from the persona card; no personal name is hardcoded here.
+  const panelAriaLabel = (): string => {
+    const name = deps.characterName?.().trim() ?? "";
+    return name ? `Действия: ${name}` : "Действия";
+  };
+  panel.setAttribute("aria-label", panelAriaLabel());
+  const plate = el("div", "helper-actions__plate");
+  const head = el("div", "helper-actions__head");
+  head.append(el("span", "helper-actions__title", "ДЕЙСТВИЯ"));
+  const closeBtn = el("button", "helper-actions__close");
   closeBtn.type = "button";
   closeBtn.setAttribute("aria-label", "Закрыть");
   closeBtn.innerHTML =
     '<svg viewBox="0 0 24 24" width="8" height="8" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" aria-hidden="true"><path d="M5 5l14 14M19 5L5 19"/></svg>';
   closeBtn.addEventListener("click", () => closeActions());
   head.append(closeBtn);
-  const grid = el("div", "len-actions__grid");
+  const grid = el("div", "helper-actions__grid");
   const panelButtons = new Map<RailActionId, HTMLButtonElement>();
   for (const tile of PANEL_TILES) {
-    const b = el("button", "len-actions__tile");
+    const b = el("button", "helper-actions__tile");
     b.type = "button";
     b.dataset.action = tile.id;
     b.setAttribute("aria-label", tile.label.join(" "));
     b.append(iconSvg(tile.icon));
-    const label = el("span", "len-actions__label");
+    const label = el("span", "helper-actions__label");
     for (const line of tile.label) label.append(el("span", "", line));
     b.append(label);
     b.addEventListener("click", () => {
@@ -457,13 +464,13 @@ export function createLenLayers(deps: LenLayersDeps): LenLayers {
     panelButtons.set(tile.id, b);
     grid.append(b);
   }
-  const sep = el("div", "len-actions__sep");
-  const panelStop = el("button", "len-actions__stop");
+  const sep = el("div", "helper-actions__sep");
+  const panelStop = el("button", "helper-actions__stop");
   panelStop.type = "button";
   panelStop.dataset.action = "stop";
   panelStop.setAttribute("aria-label", "СТОП, удержите 1,5 секунды");
-  const panelStopFill = el("span", "len-actions__fill");
-  const panelStopText = el("span", "len-actions__stop-text");
+  const panelStopFill = el("span", "helper-actions__fill");
+  const panelStopText = el("span", "helper-actions__stop-text");
   panelStopText.append(el("b", "", "СТОП"), el("small", "", "удерживать 1,5 с"));
   panelStop.append(
     panelStopFill,
@@ -505,10 +512,10 @@ export function createLenLayers(deps: LenLayersDeps): LenLayers {
   // Status bubble visibility (D24 / AC-116): hidden in idle unless a tap peeked it, or while a
   // terminal state still owes its minimum on-screen time before the bubble may leave.
   let peekUntil: number | null = null;
-  let prevState: LenState | null = null;
-  let prevStatus: LenStatusFrame | null = null;
+  let prevState: HelperState | null = null;
+  let prevStatus: HelperStatusFrame | null = null;
   let stateEnteredAt = 0;
-  let minHold: { status: LenStatusFrame; until: number } | null = null;
+  let minHold: { status: HelperStatusFrame; until: number } | null = null;
   let wakeTimer: unknown = null;
 
   const statusPeekMs = (): number => {
@@ -526,7 +533,7 @@ export function createLenLayers(deps: LenLayersDeps): LenLayers {
   }
 
   /** Bubble source for the current snapshot: the state to draw, or null while it should stay hidden. */
-  function bubbleSource(n: number): LenStatusFrame | null {
+  function bubbleSource(n: number): HelperStatusFrame | null {
     const st = snap?.status;
     if (!st || !snap) return null;
     const view = viewOf(snap);
@@ -550,10 +557,13 @@ export function createLenLayers(deps: LenLayersDeps): LenLayers {
     if (!st || st.state !== "idle") return;
     const deadline = minHold ? minHold.until : peekUntil;
     if (deadline === null || deadline === undefined) return;
-    wakeTimer = setTimeoutImpl(() => {
-      wakeTimer = null;
-      tick();
-    }, Math.max(0, deadline - n));
+    wakeTimer = setTimeoutImpl(
+      () => {
+        wakeTimer = null;
+        tick();
+      },
+      Math.max(0, deadline - n),
+    );
   }
 
   function setBubbleVisible(visible: boolean): void {
@@ -563,7 +573,7 @@ export function createLenLayers(deps: LenLayersDeps): LenLayers {
   }
 
   /** Records state arrivals so a leaving success/error keeps its bubble for the minimum time. */
-  function trackState(s: LenSnapshot): void {
+  function trackState(s: HelperSnapshot): void {
     const st = s.status;
     if (!st) return;
     if (st.state === prevState) {
@@ -744,7 +754,7 @@ export function createLenLayers(deps: LenLayersDeps): LenLayers {
       const disabled = offlineDisabled || patDisabled || (id === "stop_turn" && !v?.turnActive);
       if (b.disabled !== disabled) b.disabled = disabled;
       const title = offlineDisabled
-        ? "Лен недоступен"
+        ? "Нет связи"
         : patDisabled
           ? t("masculine.pat_disabled")
           : id === "stop_turn" && disabled
@@ -755,7 +765,7 @@ export function createLenLayers(deps: LenLayersDeps): LenLayers {
     if (panelStop.disabled) panelStop.disabled = false;
   }
 
-  function render(s: LenSnapshot): void {
+  function render(s: HelperSnapshot): void {
     snap = s;
     trackState(s);
     const v = viewOf(s);
@@ -787,6 +797,8 @@ export function createLenLayers(deps: LenLayersDeps): LenLayers {
     setHidden(cloud, !v.cloudVisible);
     if (!panelAllowed) closeActions({ immediate: true });
     syncPanelButtons();
+    const ariaLabel = panelAriaLabel();
+    if (panel.getAttribute("aria-label") !== ariaLabel) panel.setAttribute("aria-label", ariaLabel);
     tick();
   }
 
@@ -820,13 +832,13 @@ export function createLenLayers(deps: LenLayersDeps): LenLayers {
     const sbH = sb.offsetHeight || BUBBLE_FALLBACK_H;
     const pos = bubblePosition(g, sb.offsetWidth, sbH, wa);
     if (!pos) return;
-    sb.classList.add("len-sb--anchored");
+    sb.classList.add("helper-sb--anchored");
     setStyle(sb, "transform", "none");
     setStyle(sb, "left", `${Math.round(pos.left)}px`);
     setStyle(sb, "top", `${Math.round(pos.top)}px`);
     const tailTop = pos.tail === "top";
-    if (sb.classList.contains("len-sb--tail-top") !== tailTop) {
-      sb.classList.toggle("len-sb--tail-top", tailTop);
+    if (sb.classList.contains("helper-sb--tail-top") !== tailTop) {
+      sb.classList.toggle("helper-sb--tail-top", tailTop);
     }
     setStyle(sbTail, "left", `${Math.round(pos.tailX)}px`);
   }

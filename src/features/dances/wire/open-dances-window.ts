@@ -1,11 +1,11 @@
 /**
  * Opens the Dances window (creates it on first call, focuses it on subsequent calls).
- * Mirrors the pattern used by createLenOverlayWindow / createAppWindow.
+ * Mirrors the pattern used by createHelperOverlayWindow / createAppWindow.
  */
 
 import type { ScreenRect } from "../../../contract";
 import { createAppWindow } from "../../../io/window/openers/create-app-window";
-import { petMonitorWorkArea } from "../../../io/window/openers/len-overlay-window";
+import { petMonitorWorkArea } from "../../../io/window/openers/helper-overlay-window";
 import { createLogger } from "../../../logger";
 import { isTauri } from "../../../tauri-env";
 

@@ -4,7 +4,7 @@ import { t } from "../../../ui/i18n";
 import type { BacklogLine } from "../../../ui/message/backlog";
 import type { SpeechOp } from "../../../ui/surfaces/apply-speech-op";
 import type { Row } from "./merge";
-import { EVERYONE, typedMention, typedMentionLength } from "./targets";
+import { EVERYONE, typedMention, typedMentionHelpergth } from "./targets";
 
 /** A recipient's name: a preset id's by nameOf, or "everyone" for EVERYONE. */
 export function recipientName(to: string, nameOf: (id: string) => string): string {
@@ -21,7 +21,7 @@ export function youTo(to: string, nameOf: (id: string) => string): string {
 function withoutLeadMention(text: string, to: string, cast: readonly PresetEntry[]): string {
   const lead = cast.filter((e) => e.id === to);
   let rest = text;
-  while (typedMention(rest, lead) === to) rest = rest.slice(typedMentionLength(rest, lead)!);
+  while (typedMention(rest, lead) === to) rest = rest.slice(typedMentionHelpergth(rest, lead)!);
   return rest;
 }
 

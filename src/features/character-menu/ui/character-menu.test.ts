@@ -401,7 +401,7 @@ it("keeps the old column inert and out of reach while a list swap crossfades, un
   ]);
   const targets = [...mount.querySelectorAll(MENU_PILLS)];
   expect(targets.filter((el) => old!.contains(el))).toEqual([]);
-  expect(focused()).toBe("len_actions");
+  expect(focused()).toBe("helper_actions");
 
   // A second swap within the exit drops the first old column at once.
   tap("back");

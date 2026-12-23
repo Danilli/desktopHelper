@@ -10,7 +10,7 @@ describe("wire-dances (outside Tauri)", () => {
       playMotion: vi.fn(),
       onMotionChange: vi.fn(() => vi.fn()),
     };
-    const lenStore = {
+    const helperStore = {
       subscribe: vi.fn(() => vi.fn()),
       get: vi.fn(),
     };
@@ -22,7 +22,7 @@ describe("wire-dances (outside Tauri)", () => {
     };
     const wiring = wireDances({
       renderer: renderer as any,
-      lenStore: lenStore as any,
+      helperStore: helperStore as any,
       log: log as any,
     });
     expect(() => wiring.dispose()).not.toThrow();

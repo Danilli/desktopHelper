@@ -7,7 +7,7 @@ Every key, click, and menu that moves her.
 | Keys | What happens |
 | --- | --- |
 | `CmdOrCtrl+Shift+Y` | Shows her and opens the text input from any app ([change it](../reference/configuration.md)) |
-| `Ctrl+Alt+Shift+S` | Len UX emergency STOP, even under Click-through or with the window hidden ([Len UX](len-ux.md)) |
+| `Ctrl+Alt+Shift+S` | Helper UX emergency STOP, even under Click-through or with the window hidden ([Helper UX](helper-ux.md)) |
 | `Ctrl+Alt+Shift+D` | Opens the [Dances](dances.md) window, or raises it |
 | `/` | Opens the text input while her window has focus |
 | `Enter` | Sends the message |
@@ -23,11 +23,11 @@ Every key, click, and menu that moves her.
 | Drop behind a window's side edge | She peeks out |
 | Click | Plays a local reaction for the body zone under the click: head, shoulders, chest, hands, hips, or legs ([Reactions](../reference/reactions.md)) |
 | Press and hold on the head | A head pat; on release it sends the `head_pat` cue, once a minute |
-| Middle-click | Opens the Len actions panel: Подбодрить, Погладить, Похвалить, Остановить ход, Позвать, Отдохнуть, Танцы, and СТОП held for 1.5 s ([Len UX](len-ux.md)) |
+| Middle-click | Opens the Helper actions panel: Подбодрить, Погладить, Похвалить, Остановить ход, Позвать, Отдохнуть, Танцы, and СТОП held for 1.5 s ([Helper UX](helper-ux.md)) |
 | Wheel | Zooms in and out, except while she is on the settings stage |
 | `Ctrl` + wheel | Resizes her, feet in place, except while she is on the settings stage |
 | `Shift` + drag | Orbits the camera, except while she is on the settings stage |
-| Right-click | Opens the Character menu around her: Talk, Rest (Do not disturb), Step aside, Click-through, Listen, Settings, Body, Voice, Pace, and More (Действия Лена…, Threads, Unified chat, Terminal, Танцы, Reset chat, then Quit on the main character or Turn off on another character) |
+| Right-click | Opens the Character menu around her: Talk, Rest (Do not disturb), Step aside, Click-through, Listen, Settings, Body, Voice, Pace, and More (Действия: имя…, Threads, Unified chat, Terminal, Танцы, Reset chat, then Quit on the main character or Turn off on another character) |
 
 The actions panel closes on a second middle-click, `Esc`, ×, a right-click, a click outside it, or an action. The outside click is swallowed, so it does not play a body reaction. The panel is hidden while a confirmation card or the STOP plank is up.
 

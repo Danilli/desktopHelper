@@ -244,7 +244,7 @@ const ko: Record<string, string> = {
   "character_menu.voice": "목소리",
   "character_menu.pace": "빈도",
   "character_menu.more": "더보기",
-  "character_menu.len_actions": "Действия Лена…",
+  "character_menu.actions": "액션: {name}…",
   "character_menu.back": "뒤로",
   "character_menu.more_items": "더 보기…",
   "character_menu.voice_none": "없음",
@@ -354,8 +354,8 @@ const ko: Record<string, string> = {
   "tabs.listening": "듣기와 말풍선",
   "tabs.perms": "권한",
   "tabs.plugins": "플러그인",
-  "tabs.motion": "동작과 데스크톱",
-  "tabs.len": "Лен",
+  "tabs.motion": "데스크톱",
+  "tabs.motions": "동작",
   "rail.group_character": "이 캐릭터",
   "rail.group_app": "모든 캐릭터",
   "search.placeholder": "설정 검색",
@@ -725,7 +725,7 @@ const ko: Record<string, string> = {
   "screenshot.request_foot_on": "켜져 있는 동안 유이가 원할 때 화면을 볼 수 있어요.",
   "screenshot.request_foot_off": "기본은 꺼져 있어요. 켜면 유이가 요청할 때 화면을 보여줘요.",
   "screenshot.agent_note":
-    "권한이 있으면 작업에 필요할 때 에이전트가 화면을 볼 수 있어요; 허용 여부는 각 요청 카드 (L2)에서 정해요. 예: \"이 창을 보고 어디가 오류인지 알려줘\".",
+    '권한이 있으면 작업에 필요할 때 에이전트가 화면을 볼 수 있어요; 허용 여부는 각 요청 카드 (L2)에서 정해요. 예: "이 창을 보고 어디가 오류인지 알려줘".',
 
   // voice input
   "voice_input.label": "음성 입력",

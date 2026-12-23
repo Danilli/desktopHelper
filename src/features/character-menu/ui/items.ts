@@ -215,6 +215,7 @@ export function listItems(
   kind: MenuKind,
   state: MenuState,
   now = Date.now(),
+  name = "",
 ): MenuItem[] {
   if (id === "rest") return restItems(state.rest, now);
   if (id === "body")
@@ -243,8 +244,14 @@ export function listItems(
   const badge = kind === "main" && state.waiting > 0 ? state.waiting : undefined;
   return [
     BACK(),
-    // Len MMB actions panel: the trackpad / touchscreen entry to the same 6 actions + STOP.
-    { id: "len_actions", label: t("character_menu.len_actions"), glyph: "more", role: "action" },
+    // Helper MMB actions panel: the trackpad / touchscreen entry to the same 6 actions + STOP.
+    // The label names the character from the persona card; `name` is empty in unit tests.
+    {
+      id: "helper_actions",
+      label: t("character_menu.actions", { name }),
+      glyph: "more",
+      role: "action",
+    },
     {
       id: "threads",
       label: t("threads.title"),
@@ -255,9 +262,9 @@ export function listItems(
         : { badge, aria: t("character_menu.threads_waiting", { n: badge }) }),
     },
     toggle("unified", "character_menu.unified", state.unified),
-      { id: "terminal", label: t("terminal.title"), glyph: "terminal", role: "action" },
-      { id: "dances", label: t("character_menu.dances"), glyph: "dances", role: "action" },
-      { id: "reset", label: t("character_menu.reset"), glyph: "reset", role: "danger" },
+    { id: "terminal", label: t("terminal.title"), glyph: "terminal", role: "action" },
+    { id: "dances", label: t("character_menu.dances"), glyph: "dances", role: "action" },
+    { id: "reset", label: t("character_menu.reset"), glyph: "reset", role: "danger" },
     ...(kind === "main"
       ? [
           {

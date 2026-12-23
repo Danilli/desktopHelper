@@ -512,9 +512,9 @@ describe("configs/motions.json and its clips", () => {
       expect(existsSync(filePath), `${fileName} exists under public/motions/`).toBe(true);
       const buf = readFileSync(filePath);
       expect(buf.toString("ascii", 0, 4), `${fileName} GLB magic`).toBe("glTF");
-      const jsonLen = buf.readUInt32LE(12);
+      const jsonHelper = buf.readUInt32LE(12);
       expect(buf.toString("ascii", 16, 20), `${fileName} JSON chunk`).toBe("JSON");
-      const gltf = JSON.parse(buf.toString("utf-8", 20, 20 + jsonLen));
+      const gltf = JSON.parse(buf.toString("utf-8", 20, 20 + jsonHelper));
       const vrma = gltf.extensions?.VRMC_vrm_animation;
       expect(vrma, `${fileName} VRMC_vrm_animation`).toBeDefined();
       expect(vrma.lookAt, `${fileName} lookAt`).toBeUndefined();

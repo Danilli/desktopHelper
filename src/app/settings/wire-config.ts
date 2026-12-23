@@ -152,7 +152,7 @@ export function wireConfigWatch(deps: {
       deps.log.warn("reactions_config_invalid", { kept_previous: true, error: String(err) });
       return;
     }
-    // Len user layer (configs/user.json): a broken or newer file never breaks her — shipped
+    // Helper user layer (configs/user.json): a broken or newer file never breaks her — shipped
     // behavior stays in force and the reason goes to the log (83 §1.4).
     if (err instanceof ConfigError && err.file === "user.json") {
       deps.log.warn("user_config_invalid", { kept_previous: true, error: String(err) });

@@ -1,5 +1,5 @@
 // @vitest-environment jsdom
-/** The «Лен» tab view: the Avatar segment's two pose-speed sliders and the footer without reset. */
+/** The «Движения» tab view: the Avatar segment's two pose-speed sliders and the footer without reset. */
 
 import { readFileSync } from "node:fs";
 import { resolve } from "node:path";
@@ -9,8 +9,8 @@ import { afterEach, describe, expect, it, vi } from "vitest";
 import { defaultUserConfig } from "../../../../config/user-config";
 import { validateReactions } from "../../../../config/validators/reactions/reactions";
 import { renderPage } from "../test-helpers";
-import type { LenSettingsPort } from "./len-page";
-import { createLenPage } from "./len-page-view";
+import type { MotionsSettingsPort } from "./motions-page";
+import { createMotionsPage } from "./motions-page-view";
 
 // React's act() only flushes in a test environment that says so.
 (globalThis as { IS_REACT_ACT_ENVIRONMENT?: boolean }).IS_REACT_ACT_ENVIRONMENT = true;
@@ -26,7 +26,7 @@ const pages: { unmount(): void }[] = [];
 
 async function buildPage() {
   const base = validateReactions("reactions.json", shipped());
-  const port: LenSettingsPort = {
+  const port: MotionsSettingsPort = {
     base: () => ({ reactions: base, motions: motions() }),
     loadUser: async () => ({
       status: "missing",
@@ -36,7 +36,7 @@ async function buildPage() {
     previewScale: () => {},
     log: () => {},
   };
-  const page = renderPage(createLenPage(port));
+  const page = renderPage(createMotionsPage(port));
   pages.push(page);
   await act(async () => {
     page.refresh();
@@ -46,9 +46,9 @@ async function buildPage() {
 }
 
 function openAvatarSegment(page: Awaited<ReturnType<typeof buildPage>>): void {
-  const tab = [...page.el.querySelectorAll<HTMLButtonElement>(".len-settings__seg .yui-seg__btn")].find(
-    (b) => b.textContent?.includes("Аватар"),
-  )!;
+  const tab = [
+    ...page.el.querySelectorAll<HTMLButtonElement>(".motions-settings__seg .yui-seg__btn"),
+  ].find((b) => b.textContent?.includes("Аватар"))!;
   act(() => tab.click());
 }
 
@@ -64,7 +64,7 @@ afterEach(() => {
   vi.restoreAllMocks();
 });
 
-describe("LenPageView — pose-change speed sliders (83 AC-128)", () => {
+describe("MotionsPageView — pose-change speed sliders (83 AC-128)", () => {
   it("shows two 0.5…2.0 sliders with the ×1.0 label and keyboard step / edges", async () => {
     const page = await buildPage();
     openAvatarSegment(page);
@@ -77,7 +77,7 @@ describe("LenPageView — pose-change speed sliders (83 AC-128)", () => {
       "×1.0",
       "×1.0",
     ]);
-    expect(page.el.querySelector(".len-settings__pose-value")?.textContent).toBe("×1.0");
+    expect(page.el.querySelector(".motions-settings__pose-value")?.textContent).toBe("×1.0");
 
     act(() => idle.focus());
     act(() => fireEvent.keyDown(idle, { key: "ArrowRight" }));
@@ -98,15 +98,15 @@ describe("LenPageView — pose-change speed sliders (83 AC-128)", () => {
     openAvatarSegment(page);
 
     expect(page.el.textContent).not.toContain("Сбросить всё к умолчанию");
-    expect(page.el.querySelector(".len-settings__footer-links")).toBeNull();
+    expect(page.el.querySelector(".motions-settings__footer-links")).toBeNull();
 
     const idle = slider(page, "Смена поз — Стоя (idle)");
     act(() => idle.focus());
     act(() => fireEvent.keyDown(idle, { key: "ArrowRight" }));
 
-    const labels = [...page.el.querySelectorAll<HTMLButtonElement>(".len-settings__savebar button")].map(
-      (b) => b.textContent,
-    );
+    const labels = [
+      ...page.el.querySelectorAll<HTMLButtonElement>(".motions-settings__savebar button"),
+    ].map((b) => b.textContent);
     expect(labels).toEqual(["Отмена", "Сохранить"]);
   });
 });
