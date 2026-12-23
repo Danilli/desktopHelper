@@ -25,6 +25,7 @@ import { createCameraRig } from "./camera/rig";
 import type { ViewWindow } from "./camera/view-window";
 import { createEmotionCrossfade, type EmotionCrossfade } from "./expression/emotion-crossfade";
 import { createFaceBlink } from "./expression/face-blink";
+import { createFaceKeyLease } from "./expression/face-key-lease";
 import { createFaceLeases } from "./expression/face-leases";
 import { type CursorGaze, createCursorGaze } from "./expression/gaze/cursor-gaze";
 import {
@@ -32,6 +33,7 @@ import {
   describeExpressions,
   MOUTH_EXPRESSION_KEY,
 } from "./expression/mouth-lipsync";
+import { createNeuroFace } from "./expression/neuro-face/neuro-face";
 import { createFrameLoop, type FrameLoop } from "./frame-loop";
 import { type AlphaHitTest, createAlphaHitTest } from "./geometry/hit/alpha-hit-test";
 import { clientToStage } from "./geometry/hit/stage-coords";
@@ -43,7 +45,12 @@ import { createBoneOffsets } from "./motion/bone-offsets/bone-offsets";
 import { createClipLibrary } from "./motion/clip/clip-library";
 import { createGrounding } from "./motion/grounding/grounding";
 import { createBottomEdgeIk } from "./motion/ik/bottom-edge-ik";
+import { createNeuroLayer } from "./motion/neuro/neuro-motion";
 import { createMotionPlayback } from "./motion/playback/motion-playback";
+import {
+  createSpringboneOverride,
+  updateVrmWithSpringboneSubsteps,
+} from "./motion/springbone/springbone-preset";
 import { createRootYaw } from "./motion/yaw/root-yaw";
 import { createPinController, type PinController } from "./pin-controller";
 import { TOOL_PANELS_LAYER } from "./tool-panels/presentation";
@@ -240,11 +247,13 @@ export function createRenderer(options: RendererOptions): Renderer {
 
   // ── Emotion crossfade ─────────────────────────────────────────────────
   // Owns the in-flight crossfade + resolver + per-model has-expression predicate.
+  const faceLease = createFaceKeyLease();
   const emotion: EmotionCrossfade = createEmotionCrossfade({
     getVrm: () => currentVrm,
     getElapsedMs: () => frameLoop.elapsedMs(),
     registry: options.emotionRegistry,
     log,
+    isLeased: faceLease.isLeased,
   });
   // Owns which face is held, the rest beneath it, and the face hold; the crossfade blends.
   const faces = createFaceLeases({ crossfade: emotion });
@@ -253,7 +262,23 @@ export function createRenderer(options: RendererOptions): Renderer {
     getVrm: () => currentVrm,
     getElapsedMs: () => frameLoop.elapsedMs(),
     sampleFace: (now) => emotion.sampleAt(now),
+    isLeased: faceLease.isLeased,
   });
+
+  // ── Neuro-motion + ARKit face layer ────────────────────────────────────
+  // Below any explicit motion: the layer ramps in only while motion-controller is on idle.
+  const neuroFace = createNeuroFace({ lease: faceLease });
+  const neuro = createNeuroLayer({
+    face: neuroFace,
+    isIdleBaseline: () => {
+      const cur = motion.current();
+      return cur?.id === "idle" && cur.kind === "ambient";
+    },
+    log,
+  });
+  const springbone = createSpringboneOverride(
+    options.springbone ?? { preset: "coat_hair", use_authored: false, hair_tune: false },
+  );
 
   // ── VrmParticipant unification ──────────────────────────────────────────
   // pins/grounding/gaze/emotion/mouth share the same per-frame lifecycle (adopt on load,
@@ -303,6 +328,7 @@ export function createRenderer(options: RendererOptions): Renderer {
     emotion,
     faces,
     mouth,
+    isLeased: faceLease.isLeased,
     camera,
   });
 
@@ -310,12 +336,16 @@ export function createRenderer(options: RendererOptions): Renderer {
     participants,
     faceBlink,
     motion,
+    neuro,
     rig,
     rootYaw,
     tickHooks,
     offsetHooks,
     boneOffsets,
     getVrm: () => currentVrm,
+    updateVrm: (vrm, dt) => {
+      updateVrmWithSpringboneSubsteps(vrm, dt, springbone.applied());
+    },
     render: (active) => {
       renderer.render(scene, camera);
       // Refresh the low-res alpha grab (offscreen render-target readback) for the
@@ -330,6 +360,8 @@ export function createRenderer(options: RendererOptions): Renderer {
     motion.onVrmDisposed();
     clips.onVrmDisposed();
     faceBlink.reset();
+    neuro.onVrmDisposed();
+    springbone.onVrmDisposed();
     // Drop each participant's VRM-bound state (reset in-flight fade/bone refs/damped
     // state) so nothing carries to the next VRM or writes to the disposed one.
     notifyVrmDisposed(participants);
@@ -356,6 +388,7 @@ export function createRenderer(options: RendererOptions): Renderer {
     // predicate/resolver — each participant's own onVrmLoaded, in fixed order.
     notifyVrmLoaded(participants, vrm);
     clips.onVrmLoaded(vrm);
+    springbone.onVrmLoaded(vrm);
 
     // Full-body fit-to-bounds: measure in rest pose, before idle animates the arms.
     vrm.scene.updateWorldMatrix(true, true);
@@ -545,6 +578,12 @@ export function createRenderer(options: RendererOptions): Renderer {
     },
     resume() {
       frameLoop.resume();
+    },
+    setSpringbone(config) {
+      springbone.setConfig(config);
+    },
+    setNeuroReader(reader) {
+      neuro.setReader(reader);
     },
     setGaze(next) {
       gaze.setConfig(next);

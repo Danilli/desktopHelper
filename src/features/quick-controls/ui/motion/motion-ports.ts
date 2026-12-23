@@ -28,6 +28,8 @@ export interface MotionPorts {
     setGain(gain: number): void;
   };
   /** Each motion switch row's store; an absent one's row is not rendered. */
+  neuroMotion?: SwitchRowStore;
+  springbone?: SwitchRowStore;
   gaze?: SwitchRowStore;
   toolPanels?: SwitchRowStore;
   climb?: SwitchRowStore;
@@ -48,6 +50,12 @@ export interface MotionPorts {
 
 export function createMotionPorts(deps: {
   lipsync: LipsyncStore;
+  neuroMotionSettings?: SwitchRowStore;
+  springboneSettings?: {
+    get(): { use_authored: boolean };
+    setUseAuthored(on: boolean): void;
+    subscribe(onChange: () => void): () => void;
+  };
   gazeSettings?: SwitchRowStore;
   toolPanelsSettings?: SwitchRowStore;
   climbSettings?: SwitchRowStore;
@@ -74,6 +82,14 @@ export function createMotionPorts(deps: {
   });
   return {
     lipsync: { ...lipsync, subscribe: whileOpen(lipsync.subscribe) },
+    neuroMotion: deps.neuroMotionSettings && rowStore(deps.neuroMotionSettings),
+    springbone: deps.springboneSettings
+      ? rowStore({
+          get: () => ({ enabled: deps.springboneSettings!.get().use_authored }),
+          setEnabled: (on) => deps.springboneSettings!.setUseAuthored(on),
+          subscribe: deps.springboneSettings.subscribe,
+        })
+      : undefined,
     gaze: deps.gazeSettings && rowStore(deps.gazeSettings),
     toolPanels: deps.toolPanelsSettings && rowStore(deps.toolPanelsSettings),
     climb: deps.climbSettings && rowStore(deps.climbSettings),

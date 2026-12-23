@@ -35,6 +35,7 @@ import { wireAvatarSelection } from "../app/settings/wire-avatar";
 import { createPetConfig, wireConfigReload, wireConfigWatch } from "../app/settings/wire-config";
 import { wirePresetSwitch } from "../app/settings/wire-preset";
 import { createStageRenderer } from "../app/stage/stage-renderer";
+import { wireOpenani } from "../app/stage/wire-openani";
 import { wireInputAnchor } from "../app/stage/wire-pet-stage";
 import { createSessionResetAnnouncer } from "../app/turn/session-reset-announcer";
 import {
@@ -271,6 +272,16 @@ async function bootstrap(): Promise<BootstrapHandle> {
   });
   const { vrmSelection, loadVrmSerialized } = vrm;
   const { speakerSelection } = speaker;
+  wireOpenani({
+    renderer,
+    neuroMotionSettings: settingsStores.neuroMotionSettings,
+    springboneSettings: settingsStores.springboneSettings,
+    config,
+    getAvatarUrl: () => vrmSelection.getActive().url,
+    onVrmLoaded: vrm.onVrmLoaded,
+    log,
+    register,
+  });
   wireSettingsReload({
     onRemoteChange,
     vrmSelection,

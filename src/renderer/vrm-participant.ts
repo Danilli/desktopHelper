@@ -79,6 +79,8 @@ interface VrmParticipantSubControllers {
   /** Owns which face is held; its VRM-load hook shows her held face, else the rest. */
   faces: Pick<FaceLeases, "onVrmLoaded">;
   mouth: MouthLipsync;
+  /** Expression keys another layer currently holds (the neuro-face lease). */
+  isLeased?: (key: string) => boolean;
   /** Not a participant itself — pins.step needs it and it's stable for the renderer's lifetime. */
   camera: PerspectiveCamera;
 }
@@ -101,6 +103,7 @@ export function buildVrmParticipants(deps: VrmParticipantSubControllers): VrmPar
     emotion,
     faces,
     mouth,
+    isLeased,
     camera,
   } = deps;
 
@@ -124,7 +127,9 @@ export function buildVrmParticipants(deps: VrmParticipantSubControllers): VrmPar
   };
   const mouthParticipant: VrmParticipant = {
     step: (ctx) => {
-      if (ctx.vrm.expressionManager) mouth.step(ctx.dt, ctx.vrm.expressionManager);
+      if (!ctx.vrm.expressionManager) return;
+      if (isLeased) mouth.step(ctx.dt, ctx.vrm.expressionManager, isLeased);
+      else mouth.step(ctx.dt, ctx.vrm.expressionManager);
     },
     isConverging: () => isMouthConverging(mouth.openValue()),
   };

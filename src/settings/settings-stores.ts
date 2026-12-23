@@ -21,6 +21,14 @@ import { createCameraSettings, localStorageCameraStorage } from "./avatar/camera
 import { createDominantHandSettings } from "./avatar/dominant-hand-settings";
 import { createLipsyncSettings, localStorageLipsyncStorage } from "./avatar/lipsync-settings";
 import {
+  createNeuroMotionSettings,
+  localStorageNeuroMotionStorage,
+} from "./avatar/neuro-motion-settings";
+import {
+  createSpringboneSettings,
+  localStorageSpringboneStorage,
+} from "./avatar/springbone-settings";
+import {
   createMotionSettings,
   localStorageMotionSettingsStorage,
 } from "./avatar/motions/motion-settings";
@@ -174,6 +182,12 @@ export function createSettingsStores(opts?: { locale?: string }) {
   const lipsyncSettings = createLipsyncSettings({
     storage: localStorageLipsyncStorage(),
   });
+  const neuroMotionSettings = createNeuroMotionSettings({
+    storage: localStorageNeuroMotionStorage(),
+  });
+  const springboneSettings = createSpringboneSettings({
+    storage: localStorageSpringboneStorage(),
+  });
   const vadSettings = createVadSettings({ storage: localStorageVadStorage() });
   const agentSettings = createAgentSettings({
     storage: localStorageAgentStorage(),
@@ -320,6 +334,8 @@ export function createSettingsStores(opts?: { locale?: string }) {
     presenceSettings,
     proactiveGapSettings,
     lipsyncSettings,
+    neuroMotionSettings,
+    springboneSettings,
     vadSettings,
     agentSettings,
     userNameSettings,
@@ -394,6 +410,8 @@ export const SYNC_MODE: Record<keyof SettingsStores, SyncMode> = {
   presenceSettings: "broadcast",
   proactiveGapSettings: "broadcast",
   lipsyncSettings: "broadcast",
+  neuroMotionSettings: "broadcast",
+  springboneSettings: "broadcast",
   vadSettings: "broadcast",
   agentSettings: "broadcast",
   userNameSettings: "broadcast",

@@ -1,5 +1,6 @@
 /** Public types of the renderer: its options, the per-frame tick context, and the Renderer surface. */
 import type { VRM } from "@pixiv/three-vrm";
+import type { SpringboneConfig } from "../config/user-config";
 import type { AttentionKnobs, FramingConfig, GazeKnobs } from "../config/validators/avatar/types";
 import type {
   ControlEnvelope,
@@ -15,6 +16,7 @@ import type { AttentionPhase } from "./expression/gaze/attention";
 import type { ScreenAnchor } from "./geometry/probe/project-anchor";
 import type { HeldPillEvent, HeldPillPresentation } from "./held-pill/presentation";
 import type { BoneOffsets } from "./motion/bone-offsets/bone-offsets";
+import type { NeuroPoseReader } from "./motion/neuro/neuro-motion";
 import type { RenderMotionSignal } from "./motion/playback/motion-controller";
 import type { MotionChangeEvent, MotionClaim } from "./motion/playback/motion-playback";
 import type { PeekTarget } from "./pin-controller";
@@ -47,6 +49,8 @@ export interface RendererOptions {
   gaze?: GazeKnobs;
   /** Alpha (0, 1] a rendered pixel must reach to count as the character; live path is setHitTestThreshold. */
   hitTestThreshold?: number;
+  /** SpringBone preset config applied on the first VRM load; live path is setSpringbone. */
+  springbone?: SpringboneConfig;
 }
 
 /** Context passed every rAF frame, **before the mixer step and vrm.update(dt)**. */
@@ -344,6 +348,10 @@ export interface Renderer {
   suspend(): void;
   /** Restarts the frame loop, or waits for the document to be visible when it is hidden. */
   resume(): void;
+  /** Replaces the SpringBone preset config; `use_authored` restores the VRM's authored values. */
+  setSpringbone?(config: SpringboneConfig): void;
+  /** Supplies the OpenANI-1 pose reader; null keeps the neuro layer passive. */
+  setNeuroReader?(reader: NeuroPoseReader | null): void;
   /** Replace the cursor-gaze tracking thresholds; applies from the next frame. */
   setGaze(gaze: GazeKnobs): void;
   /** Hold or release a conversation phase; the gaze arbitrator resolves their priority. */

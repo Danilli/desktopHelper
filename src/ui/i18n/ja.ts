@@ -918,6 +918,12 @@ const ja: Record<string, string> = {
   "masculine.sub":
     "待機とダンスのモーションを男性的なスタイルにします。座り姿勢は変わらず、頭なでを無効にします。",
   "masculine.aria": "男性的なモーションスタイル",
+  "neuro_motion.label": "ニューロモーション (OpenANI-1)",
+  "neuro_motion.sub": "待機中にローカルの OpenANI-1 プロデューサーで体の動きを生成します。既定はオフです。",
+  "neuro_motion.aria": "ニューロモーション (OpenANI-1)",
+  "springbone.label": "物理: VRM の作者設定",
+  "springbone.sub": "coat_hair プリセットの代わりにモデル本来のマントと髪の物理を使います。",
+  "springbone.aria": "物理: VRM の作者設定",
   "fall.locked_reason": "「置いた場所にそのまま留まる」がオフのときに働きます。",
   "entrance.label": "起動時の登場",
   "entrance.sub": "アプリ起動時に画面の下端からよじ登って登場します。",

@@ -79,6 +79,8 @@ interface FaceBlinkDeps {
   getElapsedMs: () => number;
   /** Blended face lids and blink gate/comp at the frame clock time. */
   sampleFace: (nowMs: number) => FaceSample;
+  /** Expression keys another layer currently holds (the neuro-face lease). */
+  isLeased?: (key: string) => boolean;
 }
 
 interface FaceBlink {
@@ -99,6 +101,7 @@ export function createFaceBlink(deps: FaceBlinkDeps): FaceBlink {
       const sample = deps.sampleFace(deps.getElapsedMs());
       const overrideSum = overrideBlinkSum(em.expressions, sample.nonLid);
       for (const name of LID_EXPRESSION_KEYS) {
+        if (deps.isLeased?.(name)) continue;
         const expression = em.getExpression(name);
         if (!expression) continue;
         expression.weight = lidWeight({

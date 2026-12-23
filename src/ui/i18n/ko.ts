@@ -912,6 +912,12 @@ const ko: Record<string, string> = {
   "masculine.sub":
     "대기와 춤 모션을 남성적인 스타일로 바꿉니다. 앉기 자세는 그대로이며 머리 쓰다듬기를 끕니다.",
   "masculine.aria": "남성적인 모션 스타일",
+  "neuro_motion.label": "뉴럴 모션 (OpenANI-1)",
+  "neuro_motion.sub": "대기 중에 로컬 OpenANI-1 프로듀서로 몸의 움직임을 생성합니다. 기본값은 꺼짐입니다.",
+  "neuro_motion.aria": "뉴럴 모션 (OpenANI-1)",
+  "springbone.label": "물리: VRM 작성자 설정",
+  "springbone.sub": "coat_hair 프리셋 대신 모델 원래의 망토와 머리카락 물리를 사용합니다.",
+  "springbone.aria": "물리: VRM 작성자 설정",
   "fall.locked_reason": "‘놓은 자리에 그대로 두기’를 끄면 작동합니다.",
   "entrance.label": "앱 실행 시 등장",
   "entrance.sub": "앱을 처음 실행할 때 화면 아래쪽 끝에서 올라와 등장합니다.",

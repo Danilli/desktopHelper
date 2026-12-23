@@ -911,6 +911,12 @@ const en: Record<string, string> = {
   "masculine.sub":
     "Uses a masculine style for idle and dance animations. Sitting is unchanged, and head patting is turned off.",
   "masculine.aria": "Masculine motion style",
+  "neuro_motion.label": "Neural motion (OpenANI-1)",
+  "neuro_motion.sub": "Runs the local OpenANI-1 producer for body motion while idle. Off by default.",
+  "neuro_motion.aria": "Neural motion (OpenANI-1)",
+  "springbone.label": "Physics: authored VRM settings",
+  "springbone.sub": "Uses the model's own cloak and hair physics instead of the coat_hair preset.",
+  "springbone.aria": "Physics: authored VRM settings",
   "fall.locked_reason": 'Works when "Stay where I put you" is off.',
   "entrance.label": "Launch entrance",
   "entrance.sub": "Climbs up from the bottom edge of the screen when the app launches.",

@@ -30,6 +30,28 @@ export function MotionPageView({ ports, preview, log, windows, revision }: Motio
       <GainRow lipsync={ports.lipsync} preview={preview} log={log} />
       <div className="yui-sec yui-motion-switches">
         <div className="yui-group">
+          {ports.neuroMotion ? (
+            <StoreSwitchRow
+              className="yui-neuro-motion-switch"
+              labelKey="neuro_motion.label"
+              subKey="neuro_motion.sub"
+              ariaKey="neuro_motion.aria"
+              store={ports.neuroMotion}
+              logKey="neuro_motion_toggle"
+              log={log}
+            />
+          ) : null}
+          {ports.springbone ? (
+            <StoreSwitchRow
+              className="yui-springbone-switch"
+              labelKey="springbone.label"
+              subKey="springbone.sub"
+              ariaKey="springbone.aria"
+              store={ports.springbone}
+              logKey="springbone_toggle"
+              log={log}
+            />
+          ) : null}
           {ports.gaze ? (
             <StoreSwitchRow
               className="yui-gaze-switch"

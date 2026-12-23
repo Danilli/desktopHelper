@@ -36,8 +36,8 @@ interface MouthExpressionManager {
 export interface MouthLipsync {
   /** Set the desired mouth-open target, clamped to [0,1]. */
   setOpen(value: number): void;
-  /** Advance by `dt` seconds: ease current toward target, write the `aa` weight. */
-  step(dt: number, em: MouthExpressionManager): void;
+  /** Advance by `dt` seconds: ease current toward target, write the `aa` weight unless leased. */
+  step(dt: number, em: MouthExpressionManager, isLeased?: (key: string) => boolean): void;
   /** Ease the mouth back to 0 (closed). */
   stop(): void;
   /** Current applied mouth-open weight (0..1) — cheap read for the frame gate. */
@@ -57,9 +57,10 @@ export function createMouthLipsync(): MouthLipsync {
     setOpen(value) {
       target = Math.min(1, Math.max(0, value));
     },
-    step(dt, em) {
+    step(dt, em, isLeased) {
       if (em.getExpression(MOUTH_EXPRESSION_KEY) == null) return;
       current = THREE.MathUtils.damp(current, target, MOUTH_LAMBDA, dt);
+      if (isLeased?.(MOUTH_EXPRESSION_KEY)) return;
       em.setValue(MOUTH_EXPRESSION_KEY, current);
     },
     stop() {

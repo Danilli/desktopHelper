@@ -25,6 +25,12 @@ interface FrameLoopDeps {
   /** Writes the lid expressions after the tick hooks and before the mixer. */
   faceBlink: { step(): void };
   motion: FrameStepper & { step(ctx: TickContext): void };
+  /** Neuro-motion layer: runs after the mixer, before root yaw and participants. */
+  neuro?: {
+    step(ctx: TickContext): void;
+    restore(): void;
+    faceActive(): boolean;
+  };
   rig: FrameStepper & { step(dt: number): void };
   rootYaw: FrameStepper & { step(ctx: TickContext): void };
   tickHooks: ReadonlySet<TickFn>;
@@ -33,6 +39,8 @@ interface FrameLoopDeps {
   getVrm: () => VRM | undefined;
   /** Draws the scene and refreshes whatever reads the fresh frame; `active` tells it whether the frame was unthrottled. */
   render: (active: boolean) => void;
+  /** Advances the VRM; defaults to `vrm.update(dt)`. */
+  updateVrm?: (vrm: VRM, dt: number) => void;
   log: Logger;
 }
 
@@ -55,6 +63,7 @@ export function createFrameLoop(deps: FrameLoopDeps): FrameLoop {
     participants,
     faceBlink,
     motion,
+    neuro,
     rig,
     rootYaw,
     tickHooks,
@@ -62,6 +71,7 @@ export function createFrameLoop(deps: FrameLoopDeps): FrameLoop {
     boneOffsets,
     getVrm,
     render,
+    updateVrm,
     log,
   } = deps;
 
@@ -119,14 +129,24 @@ export function createFrameLoop(deps: FrameLoopDeps): FrameLoop {
             }
           }
         }
-        // Face-blink writes the lids before the mixer so a clip's expression track still wins.
-        try {
-          faceBlink.step();
-        } catch (err) {
-          log.error("face_blink_error", { error: String(err) });
+        // Face-blink writes the lids before the mixer so a clip's expression track still wins;
+        // while the neuro-face layer holds the face lease it owns its preset set instead.
+        if (!neuro?.faceActive()) {
+          try {
+            faceBlink.step();
+          } catch (err) {
+            log.error("face_blink_error", { error: String(err) });
+          }
         }
         // Mixer first — it overwrites bone rotations, so a turn on top of its rotation waits for it.
         motion.step(ctx);
+        if (neuro) {
+          try {
+            neuro.step(ctx);
+          } catch (err) {
+            log.error("neuro_layer_error", { error: String(err) });
+          }
+        }
         rootYaw.step(ctx);
         for (const fn of offsetHooks) {
           try {
@@ -138,12 +158,14 @@ export function createFrameLoop(deps: FrameLoopDeps): FrameLoop {
         // pins/gaze (bones) then emotion/mouth (expression weights) — all before
         // vrm.update so expressionManager.update()/spring bones see this frame's writes.
         stepParticipants(participants, ctx);
-        currentVrm.update(dt);
+        if (updateVrm) updateVrm(currentVrm, dt);
+        else currentVrm.update(dt);
       }
       render(active);
       drawn += 1;
     } finally {
       // The mixer skips a bone whose clip value is unchanged, so the rotation must be back before the next frame.
+      neuro?.restore();
       boneOffsets.restore();
     }
   }

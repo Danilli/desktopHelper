@@ -36,6 +36,8 @@ interface EmotionCrossfadeDeps {
   /** Random source for variant selection. Default: Math.random */
   rng?: () => number;
   log: EmotionLog;
+  /** Expression keys another layer currently holds (the neuro-face lease). */
+  isLeased?: (key: string) => boolean;
 }
 
 /** Blended face state handed to face-blink at a frame clock time. */
@@ -174,13 +176,16 @@ export function createEmotionCrossfade(deps: EmotionCrossfadeDeps): EmotionCross
       const departing: string[] = [];
       for (const key of keys) {
         if (isLidExpressionKey(key)) continue;
+        if (deps.isLeased?.(key)) continue;
         if (Object.hasOwn(active.target, key)) em.setValue(key, blended.weights[key]!);
         else if (blended.t < 1) em.setValue(key, blended.weights[key]!);
         else departing.push(key);
       }
       if (blended.t >= 1) {
         // Zero each departing key once and drop it so later frames write only the target.
-        for (const key of departing) em.setValue(key, 0);
+        for (const key of departing) {
+          if (!deps.isLeased?.(key)) em.setValue(key, 0);
+        }
         active.start = { ...active.target };
         active.startGate = active.targetGate;
         active.startComp = active.targetComp;

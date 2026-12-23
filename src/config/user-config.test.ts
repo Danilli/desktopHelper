@@ -23,8 +23,7 @@ function shippedMotions(): Record<string, unknown> {
   return JSON.parse(readFileSync(resolve(process.cwd(), "configs/motions.json"), "utf-8"));
 }
 const user = (over: Partial<UserConfig> = {}): UserConfig => ({
-  version: 1,
-  avatar_scale_pct: 100,
+  ...defaultUserConfig(),
   reaction_rules: {},
   ...over,
 });

@@ -1,0 +1,200 @@
+/**
+ * Neuro-motion layer (spec §3.2): after the VRMA mixer wrote the normalized bones, slerps the
+ * producer's rotations in by weight `w`. The layer is always below any explicit motion: `w` rises
+ * only while motion-controller sits on the ambient idle baseline, and falls over 200 ms otherwise.
+ */
+
+import type { VRM } from "@pixiv/three-vrm";
+import * as THREE from "three";
+import type { NeuroPoseRead, PoseFrame } from "../../../contract/openani";
+import type { NeuroFace } from "../../expression/neuro-face/neuro-face";
+
+/** Ramp timings in ms: 300 ms in (spec 250–400), 200 ms out. */
+export const NEURO_RISE_MS = 300;
+export const NEURO_FALL_MS = 200;
+/** One frame's angular step cap per bone at 30 fps (spec AC-N1). */
+export const NEURO_MAX_STEP_DEG = 12;
+/** A frame older than this stops extending the ramp; older than the fallback drops to 0. */
+export const NEURO_STALE_HOLD_MS = 500;
+export const NEURO_STALE_FALLBACK_MS = 1500;
+/** Consecutive layer exceptions treated as degraded. */
+export const NEURO_MAX_ERRORS = 3;
+
+/** Bones the neuro layer never writes: the VRMA baseline keeps hips, legs, feet and eyes. */
+const PROTECTED_EXACT = new Set(["hips", "leftEye", "rightEye"]);
+const PROTECTED_SUFFIXES = ["UpperLeg", "LowerLeg", "Leg", "Foot", "Toes"];
+
+export function isProtectedNeuroBone(name: string): boolean {
+  if (PROTECTED_EXACT.has(name)) return true;
+  return PROTECTED_SUFFIXES.some((suffix) => name.endsWith(suffix));
+}
+
+/** Freshness classification for a pose age (spec §3.8). */
+export function poseFreshness(ageMs: number): "fresh" | "hold" | "stale" {
+  if (!Number.isFinite(ageMs) || ageMs >= NEURO_STALE_FALLBACK_MS) return "stale";
+  if (ageMs >= NEURO_STALE_HOLD_MS) return "hold";
+  return "fresh";
+}
+
+/** Advances `w` toward `target` at the rise/fall rate, clamped to [0, 1]. */
+export function nextNeuroWeight(w: number, target: 0 | 1, dtMs: number): number {
+  const safeDt = Number.isFinite(dtMs) && dtMs > 0 ? dtMs : 0;
+  const delta = safeDt / (target === 1 ? NEURO_RISE_MS : NEURO_FALL_MS);
+  const next = target === 1 ? w + delta : w - delta;
+  return Math.min(1, Math.max(0, next));
+}
+
+/** Normalizes a provider quaternion tuple; returns null when it is unusable. */
+export function quatFromTuple(q: readonly number[]): THREE.Quaternion | null {
+  if (q.length !== 4) return null;
+  const [x, y, z, w] = q;
+  if (![x, y, z, w].every((v) => typeof v === "number" && Number.isFinite(v))) return null;
+  const len = Math.hypot(x!, y!, z!, w!);
+  if (!(len > 0)) return null;
+  return new THREE.Quaternion(x! / len, y! / len, z! / len, w! / len);
+}
+
+/**
+ * Slerps `from` toward `to` by `w`, limiting the interpolated delta to `maxStepRad` this frame.
+ * Mutates and returns `out`; `w <= 0` copies `from` untouched.
+ */
+export function blendQuaternion(
+  from: THREE.Quaternion,
+  to: THREE.Quaternion,
+  w: number,
+  maxStepRad: number,
+  out: THREE.Quaternion,
+): THREE.Quaternion {
+  if (!(w > 0)) return out.copy(from);
+  const angle = from.angleTo(to);
+  if (angle <= 1e-9) return out.copy(from);
+  if (w >= 1) return out.copy(to);
+  const capped = Math.min(w * angle, Math.max(0, maxStepRad));
+  const t = capped / angle;
+  return out.copy(from).slerp(to, t);
+}
+
+/** Reader the app supplies; a null source keeps the layer passive (w = 0). */
+export interface NeuroPoseReader {
+  read(nowMs: number): NeuroPoseRead;
+}
+
+export interface NeuroLayerStepContext {
+  vrm: VRM;
+  dt: number;
+}
+
+export interface NeuroLayer {
+  /** Applies the neuro pose after motion.step and steps the face layer. */
+  step(ctx: NeuroLayerStepContext): void;
+  /** Restores the VRMA quaternions after vrm.update so the next mixer step starts from the baseline. */
+  restore(): void;
+  weight(): number;
+  /** True while the face layer holds its preset lease. */
+  faceActive(): boolean;
+  setReader(reader: NeuroPoseReader | null): void;
+  /** Called on VRM hotswap/dispose to drop per-model face state. */
+  onVrmDisposed(): void;
+}
+
+export function createNeuroLayer(deps: {
+  face: NeuroFace;
+  /** True when motion-controller's current motion is the ambient idle baseline. */
+  isIdleBaseline: () => boolean;
+  log?: { warn(event: string, fields?: Record<string, unknown>): void };
+}): NeuroLayer {
+  const { face } = deps;
+  let reader: NeuroPoseReader | null = null;
+  let w = 0;
+  let errors = 0;
+  let degraded = false;
+  const tmp = new THREE.Quaternion();
+  /** Quaternions as the VRMA mixer left them; restored after vrm.update so the mixer never sees our write. */
+  const originals = new Map<string, { node: THREE.Object3D; quat: THREE.Quaternion }>();
+
+  function applyPose(vrm: VRM, pose: PoseFrame, weight: number, maxStepRad: number): void {
+    const humanoid = vrm.humanoid;
+    if (!humanoid) return;
+    for (const [name, tuple] of Object.entries(pose.rotations)) {
+      if (isProtectedNeuroBone(name)) continue;
+      const q = quatFromTuple(tuple);
+      if (!q) continue;
+      const node = humanoid.getNormalizedBoneNode(name as never);
+      if (!node) continue;
+      if (!originals.has(name)) originals.set(name, { node, quat: node.quaternion.clone() });
+      blendQuaternion(node.quaternion, q, weight, maxStepRad, tmp);
+      node.quaternion.copy(tmp);
+    }
+  }
+
+  return {
+    step(ctx) {
+      const { vrm } = ctx;
+      const dtMs = Math.max(0, ctx.dt * 1000);
+      let read: NeuroPoseRead = {
+        pose: null,
+        age_ms: Number.POSITIVE_INFINITY,
+        ready: false,
+        face_ready: false,
+        face_enabled: false,
+      };
+      try {
+        if (reader) read = reader.read(performance.now());
+      } catch (err) {
+        errors += 1;
+        deps.log?.warn("neuro_read_error", { error: String(err) });
+        read = {
+          pose: null,
+          age_ms: Number.POSITIVE_INFINITY,
+          ready: false,
+          face_ready: false,
+          face_enabled: false,
+        };
+      }
+
+      const fresh = read.pose ? poseFreshness(read.age_ms) : "stale";
+      const eligible = !degraded && read.ready && read.pose !== null && fresh !== "stale";
+      const idle = eligible && deps.isIdleBaseline();
+      const target: 0 | 1 = idle ? 1 : 0;
+      // A held frame (500–1500 ms) keeps the current weight and pose; a fresh/zero target ramps.
+      w = fresh === "hold" && idle ? w : nextNeuroWeight(w, target, dtMs);
+
+      try {
+        if (w > 0 && read.pose) {
+          applyPose(vrm, read.pose, w, THREE.MathUtils.degToRad(NEURO_MAX_STEP_DEG) * ctx.dt * 30);
+        }
+        const faceEnabled = w > 0.05 && read.face_enabled && read.face_ready && read.pose !== null;
+        face.step(ctx.dt, vrm, read.pose?.face ?? null, faceEnabled);
+        errors = 0;
+      } catch (err) {
+        errors += 1;
+        deps.log?.warn("neuro_layer_error", { error: String(err), errors });
+        if (errors >= NEURO_MAX_ERRORS) {
+          degraded = true;
+          w = 0;
+          face.reset();
+        }
+      }
+    },
+    restore() {
+      for (const { node, quat } of originals.values()) node.quaternion.copy(quat);
+      originals.clear();
+    },
+    weight() {
+      return w;
+    },
+    faceActive() {
+      return face.active();
+    },
+    setReader(next) {
+      reader = next;
+      degraded = false;
+      errors = 0;
+    },
+    onVrmDisposed() {
+      w = 0;
+      face.reset();
+      originals.clear();
+    },
+  };
+}

@@ -4,7 +4,11 @@
  * saves the diff back to user.json only on «Сохранить». The React view is a thin renderer.
  */
 
-import { DEFAULT_POSE_RATE, type UserConfig } from "../../../../config/user-config";
+import {
+  DEFAULT_POSE_RATE,
+  defaultUserConfig,
+  type UserConfig,
+} from "../../../../config/user-config";
 import type { ReactionsConfig } from "../../../../config/validators/reactions/types";
 import type { PageView } from "../page-view";
 import {
@@ -88,7 +92,7 @@ const EMPTY_DRAFT: LenDraft = {
   poseRate: { idle: DEFAULT_POSE_RATE, sit: DEFAULT_POSE_RATE },
   cards: {},
 };
-const EMPTY_USER: UserConfig = { version: 1, avatar_scale_pct: 100, reaction_rules: {} };
+const EMPTY_USER: UserConfig = { ...defaultUserConfig() };
 
 type LenPageCore = Omit<LenPage, "view">;
 

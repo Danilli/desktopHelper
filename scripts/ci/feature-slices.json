@@ -18,6 +18,7 @@
     "src/io/image",
     "src/io/locks",
     "src/io/mcp-host",
+    "src/io/openani",
     "src/io/presence",
     "src/io/snapshot-feed",
     "src/io/stage",

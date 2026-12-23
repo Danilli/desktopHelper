@@ -41,6 +41,8 @@ import type { SubscribeFileDrop } from "../../../io/window/file-drop/file-drop";
 import { createLogger } from "../../../logger";
 import type { DominantHandSettingsStore } from "../../../settings/avatar/dominant-hand-settings";
 import type { createLipsyncSettings } from "../../../settings/avatar/lipsync-settings";
+import type { NeuroMotionSettingsStore } from "../../../settings/avatar/neuro-motion-settings";
+import type { SpringboneSettingsStore } from "../../../settings/avatar/springbone-settings";
 import type { createAgentNotifySettings } from "../../../settings/backend/agent-notify-settings";
 import type { createAgentSettings } from "../../../settings/backend/agent-settings";
 import type {
@@ -94,8 +96,8 @@ import { initialPageOf } from "./constants";
 import { createDelegationFeed } from "./delegations/delegation-feed";
 import { createGeneralPage } from "./general/general-page";
 import { createHistoryPage } from "./history/history-page";
-import { createLenPage } from "./len/len-page-view";
 import type { LenSettingsPort } from "./len/len-page";
+import { createLenPage } from "./len/len-page-view";
 import { createListeningPage } from "./listening/listening-page";
 import { createMotionPage } from "./motion/motion-page";
 import {
@@ -171,6 +173,9 @@ interface QuickControlsOptions {
   workflowSettings: WorkflowSettingsStore;
   sourceProvider: ScreenSourceProvider;
   voiceStatus: VoiceInputStatus;
+  /** Device-wide neuro-motion and SpringBone switches; rows render when set. */
+  neuroMotionSettings?: NeuroMotionSettingsStore;
+  springboneSettings?: SpringboneSettingsStore;
   lipsync: LipsyncSettingsStore;
   /** STT silence threshold (ms) single-value store. The Listening page slider drives it. */
   vad: VadSettingsStore;
@@ -397,6 +402,8 @@ export function createQuickControls({
   sourceProvider,
   voiceStatus,
   lipsync,
+  neuroMotionSettings,
+  springboneSettings,
   vad,
   agentSettings,
   vrmSelection,
@@ -615,6 +622,8 @@ export function createQuickControls({
 
   // ── Motion page (mouth gain · motion switch rows · Playful reactions · excluded apps) ──
   const motionPage = createMotionPage({
+    neuroMotionSettings,
+    springboneSettings,
     gazeSettings,
     toolPanelsSettings,
     climbSettings,

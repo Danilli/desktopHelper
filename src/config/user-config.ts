@@ -7,16 +7,16 @@
  */
 import type { EmotionId } from "../contract";
 import { isTauri } from "../tauri-env";
-import { ConfigError, isObject } from "./validators/shared";
 import {
-  REACTION_EMOTION_IDS,
   type PickEmotion,
   type PickMotion,
   type PickReplica,
+  REACTION_EMOTION_IDS,
   type ReactionEffect,
   type ReactionRule,
   type ReactionsConfig,
 } from "./validators/reactions/types";
+import { ConfigError, isObject } from "./validators/shared";
 
 const USER_CONFIG_VERSION = 1 as const;
 export const AVATAR_SCALE_MIN = 60;
@@ -43,12 +43,146 @@ export interface UserRuleOverride {
   replica?: PickReplica;
 }
 
+/** OpenANI-1 producer settings (spec §3.5). */
+export interface NeuroMotionIdle {
+  torso_gain: number;
+  arm_gain: number;
+  hand_gain: number;
+  smoothing: number;
+}
+
+export interface NeuroMotionFidelity {
+  face: boolean;
+  gestures: boolean;
+  speech: boolean;
+}
+
+export interface NeuroMotionTiming {
+  startup_timeout_ms: number;
+  sample_timeout_ms: number;
+  stale_hold_ms: number;
+  stale_fallback_ms: number;
+}
+
+export type NeuroMotionPreset = "calm" | "lively" | "weight-shift";
+
+export interface NeuroMotionConfig {
+  enabled: boolean;
+  program: string;
+  args: string[];
+  style: number | null;
+  motion_preset: NeuroMotionPreset;
+  idle: NeuroMotionIdle;
+  fidelity: NeuroMotionFidelity;
+  timing: NeuroMotionTiming;
+}
+
+/** SpringBone override settings (spec §5). */
+export interface SpringboneConfig {
+  preset: string;
+  use_authored: boolean;
+  hair_tune: boolean;
+}
+
 export interface UserConfig {
   version: typeof USER_CONFIG_VERSION;
   avatar_scale_pct: number;
   /** Optional in the file (83 §1.2, ред. 22.12): missing/bad → 1.0 per axis. */
   pose_rate?: PoseRate;
   reaction_rules: Record<string, UserRuleOverride>;
+  neuro_motion: NeuroMotionConfig;
+  springbone: SpringboneConfig;
+}
+
+const NEURO_MOTION_PRESETS: readonly NeuroMotionPreset[] = ["calm", "lively", "weight-shift"];
+const DEFAULT_NEURO_ARGS = [
+  "D:\\hermes\\openanimates\\models\\openani-1\\openani_producer.py",
+  "--avatar",
+  "{avatar}",
+  "--device",
+  "cpu",
+];
+
+export function defaultNeuroMotionConfig(): NeuroMotionConfig {
+  return {
+    enabled: false,
+    program: "D:\\hermes\\openani-venv\\Scripts\\python.exe",
+    args: [...DEFAULT_NEURO_ARGS],
+    style: null,
+    motion_preset: "calm",
+    idle: { torso_gain: 0.26, arm_gain: 0.14, hand_gain: 0.07, smoothing: 0.5 },
+    fidelity: { face: true, gestures: true, speech: true },
+    timing: {
+      startup_timeout_ms: 60000,
+      sample_timeout_ms: 2000,
+      stale_hold_ms: 500,
+      stale_fallback_ms: 1500,
+    },
+  };
+}
+
+export function defaultSpringboneConfig(): SpringboneConfig {
+  return { preset: "coat_hair", use_authored: false, hair_tune: false };
+}
+
+const unitValue = (v: unknown, fallback: number): number =>
+  isNum(v) ? Math.min(1, Math.max(0, v)) : fallback;
+const positiveInt = (v: unknown, fallback: number): number =>
+  isNum(v) && v > 0 ? Math.round(v) : fallback;
+
+/** Missing or bad fields fall back individually; never throws. */
+export function normalizeNeuroMotionConfig(v: unknown): NeuroMotionConfig {
+  const d = defaultNeuroMotionConfig();
+  const src = isObject(v) ? v : {};
+  const idle = isObject(src.idle) ? src.idle : {};
+  const fidelity = isObject(src.fidelity) ? src.fidelity : {};
+  const timing = isObject(src.timing) ? src.timing : {};
+  const styleRaw = src.style;
+  const style =
+    styleRaw === null || styleRaw === undefined
+      ? null
+      : isNum(styleRaw) && styleRaw >= 0 && styleRaw <= 82
+        ? Math.round(styleRaw)
+        : d.style;
+  const args =
+    Array.isArray(src.args) && src.args.every((a) => typeof a === "string")
+      ? [...(src.args as string[])]
+      : d.args;
+  return {
+    enabled: src.enabled === true,
+    program: typeof src.program === "string" ? src.program : d.program,
+    args,
+    style,
+    motion_preset: (NEURO_MOTION_PRESETS as readonly string[]).includes(src.motion_preset as string)
+      ? (src.motion_preset as NeuroMotionPreset)
+      : d.motion_preset,
+    idle: {
+      torso_gain: unitValue(idle.torso_gain, d.idle.torso_gain),
+      arm_gain: unitValue(idle.arm_gain, d.idle.arm_gain),
+      hand_gain: unitValue(idle.hand_gain, d.idle.hand_gain),
+      smoothing: unitValue(idle.smoothing, d.idle.smoothing),
+    },
+    fidelity: {
+      face: fidelity.face !== false,
+      gestures: fidelity.gestures !== false,
+      speech: fidelity.speech !== false,
+    },
+    timing: {
+      startup_timeout_ms: positiveInt(timing.startup_timeout_ms, d.timing.startup_timeout_ms),
+      sample_timeout_ms: positiveInt(timing.sample_timeout_ms, d.timing.sample_timeout_ms),
+      stale_hold_ms: positiveInt(timing.stale_hold_ms, d.timing.stale_hold_ms),
+      stale_fallback_ms: positiveInt(timing.stale_fallback_ms, d.timing.stale_fallback_ms),
+    },
+  };
+}
+
+export function normalizeSpringboneConfig(v: unknown): SpringboneConfig {
+  const src = isObject(v) ? v : {};
+  return {
+    preset: "coat_hair",
+    use_authored: src.use_authored === true,
+    hair_tune: src.hair_tune === true,
+  };
 }
 
 interface SkippedOverride {
@@ -83,6 +217,8 @@ export function defaultUserConfig(): UserConfig {
     avatar_scale_pct: DEFAULT_AVATAR_SCALE_PCT,
     pose_rate: { idle: DEFAULT_POSE_RATE, sit: DEFAULT_POSE_RATE },
     reaction_rules: {},
+    neuro_motion: defaultNeuroMotionConfig(),
+    springbone: defaultSpringboneConfig(),
   };
 }
 
@@ -101,7 +237,9 @@ export function normalizePoseRate(v: unknown): PoseRate {
 }
 
 export function isValidMotionId(v: unknown): v is string {
-  return typeof v === "string" && v.length >= 1 && v.length <= MOTION_ID_MAX && MOTION_ID_RE.test(v);
+  return (
+    typeof v === "string" && v.length >= 1 && v.length <= MOTION_ID_MAX && MOTION_ID_RE.test(v)
+  );
 }
 
 function validEmotionPick(v: unknown): v is PickEmotion {
@@ -113,13 +251,18 @@ function validEmotionPick(v: unknown): v is PickEmotion {
     let total = 0;
     for (const e of list) {
       if (!isObject(e) || Object.keys(e).some((k) => k !== "id" && k !== "weight")) return false;
-      if (typeof e.id !== "string" || !(REACTION_EMOTION_IDS as readonly string[]).includes(e.id)) return false;
+      if (typeof e.id !== "string" || !(REACTION_EMOTION_IDS as readonly string[]).includes(e.id))
+        return false;
       if (e.weight !== undefined && (!isNum(e.weight) || e.weight <= 0)) return false;
       total += e.weight === undefined ? 1 : e.weight;
     }
     return total > 0;
   }
-  return Object.keys(v).length === 1 && typeof v.id === "string" && (REACTION_EMOTION_IDS as readonly string[]).includes(v.id);
+  return (
+    Object.keys(v).length === 1 &&
+    typeof v.id === "string" &&
+    (REACTION_EMOTION_IDS as readonly string[]).includes(v.id)
+  );
 }
 
 function validMotionPick(v: unknown): v is PickMotion {
@@ -178,9 +321,13 @@ function pickMotionId(p: PickMotion): string | null {
 }
 
 /** Error reason for a motion override with an id outside the active catalog, else null. */
-function motionUnavailable(override: UserRuleOverride, knownMotionIds?: ReadonlySet<string>): string | null {
+function motionUnavailable(
+  override: UserRuleOverride,
+  knownMotionIds?: ReadonlySet<string>,
+): string | null {
   if (!override.motion || !knownMotionIds) return null;
-  const ids = "id" in override.motion ? [override.motion.id] : override.motion.random.map((e) => e.id);
+  const ids =
+    "id" in override.motion ? [override.motion.id] : override.motion.random.map((e) => e.id);
   return ids.every((id) => knownMotionIds.has(id)) ? null : "motion_unavailable";
 }
 
@@ -192,10 +339,19 @@ export function parseUserConfig(raw: unknown): ParsedUserConfig {
   if (!isObject(raw)) return { kind: "invalid", reason: "not an object" };
   const version = raw.version;
   if (version !== undefined && version !== USER_CONFIG_VERSION) {
-    return typeof version === "number" ? { kind: "unsupported_version", version } : { kind: "invalid", reason: "version" };
+    return typeof version === "number"
+      ? { kind: "unsupported_version", version }
+      : { kind: "invalid", reason: "version" };
   }
   for (const k of Object.keys(raw)) {
-    if (k !== "version" && k !== "avatar_scale_pct" && k !== "pose_rate" && k !== "reaction_rules") {
+    if (
+      k !== "version" &&
+      k !== "avatar_scale_pct" &&
+      k !== "pose_rate" &&
+      k !== "reaction_rules" &&
+      k !== "neuro_motion" &&
+      k !== "springbone"
+    ) {
       return { kind: "invalid", reason: `unknown key "${k}"` };
     }
   }
@@ -223,6 +379,8 @@ export function parseUserConfig(raw: unknown): ParsedUserConfig {
       avatar_scale_pct: normalizeAvatarScalePct(raw.avatar_scale_pct),
       pose_rate: normalizePoseRate(raw.pose_rate),
       reaction_rules: rules,
+      neuro_motion: normalizeNeuroMotionConfig(raw.neuro_motion),
+      springbone: normalizeSpringboneConfig(raw.springbone),
     },
     skipped,
   };
@@ -230,7 +388,8 @@ export function parseUserConfig(raw: unknown): ParsedUserConfig {
 
 /** Parse a raw JSON string, catching JSON syntax errors as `invalid`. */
 export function parseUserConfigText(text: string | null): ParsedUserConfig {
-  if (text === null || text.trim() === "") return { kind: "ok", config: defaultUserConfig(), skipped: [] };
+  if (text === null || text.trim() === "")
+    return { kind: "ok", config: defaultUserConfig(), skipped: [] };
   let raw: unknown;
   try {
     raw = JSON.parse(text);
@@ -283,7 +442,10 @@ export function mergeReactions(
 export function mergedReactionsOrThrow(
   base: ReactionsConfig,
   user: UserConfig,
-  opts: { knownMotionIds?: ReadonlySet<string>; validate: (raw: unknown, o: { motionIds?: ReadonlySet<string> }) => ReactionsConfig },
+  opts: {
+    knownMotionIds?: ReadonlySet<string>;
+    validate: (raw: unknown, o: { motionIds?: ReadonlySet<string> }) => ReactionsConfig;
+  },
 ): { config: ReactionsConfig; skipped: SkippedOverride[] } {
   const merged = mergeReactions(base, user, { knownMotionIds: opts.knownMotionIds });
   const validated = opts.validate(merged.config, {
@@ -334,6 +496,8 @@ export function serializeUserConfig(config: UserConfig): string {
     avatar_scale_pct: normalizeAvatarScalePct(config.avatar_scale_pct),
     ...(config.pose_rate ? { pose_rate: normalizePoseRate(config.pose_rate) } : {}),
     reaction_rules: config.reaction_rules,
+    neuro_motion: normalizeNeuroMotionConfig(config.neuro_motion),
+    springbone: normalizeSpringboneConfig(config.springbone),
   };
   return `${JSON.stringify(ordered, null, 2)}\n`;
 }

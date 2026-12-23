@@ -461,6 +461,8 @@ export function buildUserConfig(
     avatar_scale_pct: draft.avatarScalePct,
     pose_rate: normalizePoseRate(draft.poseRate),
     reaction_rules: rules,
+    neuro_motion: savedUser.neuro_motion,
+    springbone: savedUser.springbone,
   };
 }
 
