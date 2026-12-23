@@ -183,8 +183,8 @@ export const TAB_ICONS: Record<SettingsPage | "plugins", React.JSX.Element> = {
       />
     </svg>
   ),
-  // Len: a small spark in a frame — the character's own answers and size tab.
-  len: (
+  // Motions (Движения): a small spark in a frame — the character's own answers and size tab.
+  motions: (
     <svg viewBox="0 0 24 24" fill="none" aria-hidden="true">
       <rect x="4" y="4.5" width="16" height="15" rx="3.2" stroke="currentColor" strokeWidth="1.5" />
       <path

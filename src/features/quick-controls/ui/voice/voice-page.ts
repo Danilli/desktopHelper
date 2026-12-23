@@ -54,7 +54,7 @@ export function createVoicePage(
       unifiedShown?: UnifiedShown;
       /** Selects the Together page, where the Unified chat switch the lock follows lives. */
       openTogether?: () => void;
-      /** Len build: hide the two Threads-only filler lines in the UI (values stay live). */
+      /** Helper build: hide the two Threads-only filler lines in the UI (values stay live). */
       hideThreadsLines?: boolean;
     },
 ): VoicePage {

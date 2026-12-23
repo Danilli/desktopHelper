@@ -1,4 +1,4 @@
-/** configs/reactions.json — declarative reactions of Len UX (mirror of reactions.schema.json). */
+/** configs/reactions.json — declarative reactions of Helper UX (mirror of reactions.schema.json). */
 import type { EmotionId } from "../../../contract";
 
 export const REACTION_EMOTION_IDS: readonly EmotionId[] = [

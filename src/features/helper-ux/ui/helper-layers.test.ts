@@ -1,14 +1,18 @@
 // @vitest-environment jsdom
 import { afterEach, describe, expect, it, vi } from "vitest";
-import type { LenPendingItem, LenStatusFrame } from "../../../contract/len-events";
-import { createHoldGate, formatCountdown, HOLD_MS } from "../dispatcher/hold";
-import type { LenSnapshot } from "../dispatcher/store";
-import { createThoughtQueue } from "../dispatcher/thought-queue";
-import { createLenLayers, type LenLayerActions, type LenLayerGeometry } from "./len-layers";
+import type { HelperPendingItem, HelperStatusFrame } from "../../../contract/helper-events";
 import { t } from "../../../ui/i18n";
+import { createHoldGate, formatCountdown, HOLD_MS } from "../dispatcher/hold";
+import type { HelperSnapshot } from "../dispatcher/store";
+import { createThoughtQueue } from "../dispatcher/thought-queue";
+import {
+  createHelperLayers,
+  type HelperLayerActions,
+  type HelperLayerGeometry,
+} from "./helper-layers";
 
-const status = (over: Partial<LenStatusFrame> = {}): LenStatusFrame => ({
-  type: "len.status",
+const status = (over: Partial<HelperStatusFrame> = {}): HelperStatusFrame => ({
+  type: "helper.status",
   seq: 1,
   state: "idle",
   context: null,
@@ -20,14 +24,18 @@ const status = (over: Partial<LenStatusFrame> = {}): LenStatusFrame => ({
   offline_reason: null,
   ...over,
 });
-const snap = (st: LenStatusFrame, pending: LenPendingItem[] = [], expired = false): LenSnapshot => ({
+const snap = (
+  st: HelperStatusFrame,
+  pending: HelperPendingItem[] = [],
+  expired = false,
+): HelperSnapshot => ({
   known: true,
   status: st,
   pending,
   expired: expired ? { action_id: "x", until: 1e12 } : null,
   lastResult: null,
 });
-const item = (id: string, expires_at = 600_000): LenPendingItem => ({
+const item = (id: string, expires_at = 600_000): HelperPendingItem => ({
   action_id: id,
   what: "Записать отчёт.xlsx",
   where: ["D:\\Отчёты\\отчёт.xlsx"],
@@ -58,22 +66,26 @@ describe("hold gate", () => {
   });
 });
 
-describe("len layers", () => {
+describe("helper layers", () => {
   afterEach(() => {
     document.body.innerHTML = "";
   });
 
-  function make(actions: Partial<LenLayerActions> = {}, now = () => 10_000) {
+  function make(
+    actions: Partial<HelperLayerActions> = {},
+    now = () => 10_000,
+    extra: Partial<Parameters<typeof createHelperLayers>[0]> = {},
+  ) {
     const root = document.createElement("div");
     document.body.append(root);
-    const full: LenLayerActions = {
+    const full: HelperLayerActions = {
       onRailAction: vi.fn(),
       onStop: vi.fn(),
       onConfirm: vi.fn(async () => ({ ok: true })),
       onRestoreHands: vi.fn(async () => ({ ok: true })),
       ...actions,
     };
-    const layers = createLenLayers({
+    const layers = createHelperLayers({
       root,
       thoughts: createThoughtQueue(),
       actions: full,
@@ -83,17 +95,28 @@ describe("len layers", () => {
       clearInterval: () => {},
       setTimeout: () => 0,
       clearTimeout: () => {},
+      ...extra,
     });
     return { root, layers, actions: full };
   }
   const q = (root: HTMLElement, sel: string) => root.querySelector(sel) as HTMLElement;
 
+  it("actions panel is named after the character from the persona card, not a hardcoded name", () => {
+    const { root, layers } = make({}, () => 10_000, { characterName: () => "Yui" });
+    layers.render(snap(status()));
+    layers.openActions();
+    expect(q(root, ".helper-actions").getAttribute("aria-label")).toBe("Действия: Yui");
+    expect(q(root, ".helper-actions").getAttribute("aria-label")).not.toContain("Лен");
+  });
+
   it("rail: six actions in order (no «Позвать»), STOP last, no charge or pill anywhere", () => {
     const { root, layers } = make();
     layers.render(snap(status()));
-    const ids = [...root.querySelectorAll(".len-rail button")].map((b) => (b as HTMLElement).dataset.action);
+    const ids = [...root.querySelectorAll(".helper-rail button")].map(
+      (b) => (b as HTMLElement).dataset.action,
+    );
     expect(ids).toEqual(["encourage", "pat", "praise", "stop_turn", "rest", "stop"]);
-    expect(q(root, ".len-rail").getAttribute("hidden")).toBeNull();
+    expect(q(root, ".helper-rail").getAttribute("hidden")).toBeNull();
     const html = root.innerHTML;
     expect(html).not.toMatch(/♥|❤|заряд|станцую|dock|len-pill|Позвать/i);
   });
@@ -120,25 +143,25 @@ describe("len layers", () => {
     let t = 1000;
     const { root, layers } = make({}, () => t);
     layers.render(snap(status({ state: "reading", context: "директива_12.docx", since: 1000 })));
-    expect(q(root, ".len-sb__l1").textContent).toBe("Читаю…");
-    expect(q(root, ".len-sb__l2").textContent).toBe("директива_12.docx");
-    expect(q(root, ".len-sb__count").textContent).toBe("");
+    expect(q(root, ".helper-sb__l1").textContent).toBe("Читаю…");
+    expect(q(root, ".helper-sb__l2").textContent).toBe("директива_12.docx");
+    expect(q(root, ".helper-sb__count").textContent).toBe("");
     t = 7000;
     layers.tick();
-    expect(q(root, ".len-sb__count").textContent).toBe("6 с");
-    expect(q(root, ".len-sb").dataset.tone).toBe("work");
+    expect(q(root, ".helper-sb__count").textContent).toBe("6 с");
+    expect(q(root, ".helper-sb").dataset.tone).toBe("work");
   });
 
   it("status bubble is hidden in idle and peeks «Свободен» for status_peek_ms on a tap (AC-116)", () => {
     let t = 1000;
     const { root, layers } = make({}, () => t);
     layers.render(snap(status({ state: "idle" })));
-    const sb = q(root, ".len-sb");
+    const sb = q(root, ".helper-sb");
     expect(sb.classList.contains("is-visible")).toBe(false);
 
     layers.peekStatus();
     expect(sb.classList.contains("is-visible")).toBe(true);
-    expect(q(root, ".len-sb__l1").textContent).toBe("Свободен");
+    expect(q(root, ".helper-sb__l1").textContent).toBe("Свободен");
 
     // A second tap at +2 s restarts the 4000 ms timer.
     t = 3000;
@@ -155,7 +178,7 @@ describe("len layers", () => {
     let t = 0;
     const root = document.createElement("div");
     document.body.append(root);
-    const layers = createLenLayers({
+    const layers = createHelperLayers({
       root,
       thoughts: createThoughtQueue(),
       actions: { onRailAction() {}, onStop() {} },
@@ -168,7 +191,7 @@ describe("len layers", () => {
     });
     layers.render(snap(status({ state: "idle" })));
     layers.peekStatus();
-    const sb = q(root, ".len-sb");
+    const sb = q(root, ".helper-sb");
     t = 3900;
     layers.tick();
     expect(sb.classList.contains("is-visible")).toBe(true);
@@ -180,23 +203,23 @@ describe("len layers", () => {
   it("shows the bubble by itself whenever the state is not idle", () => {
     const { root, layers } = make();
     layers.render(snap(status({ state: "thinking" })));
-    expect(q(root, ".len-sb").classList.contains("is-visible")).toBe(true);
+    expect(q(root, ".helper-sb").classList.contains("is-visible")).toBe(true);
     layers.render(snap(status({ state: "idle" })));
-    expect(q(root, ".len-sb").classList.contains("is-visible")).toBe(false);
+    expect(q(root, ".helper-sb").classList.contains("is-visible")).toBe(false);
     layers.render(snap(status({ state: "offline", offline_reason: "hub", hub: false })));
-    expect(q(root, ".len-sb").classList.contains("is-visible")).toBe(true);
+    expect(q(root, ".helper-sb").classList.contains("is-visible")).toBe(true);
   });
 
   it("keeps success for 2 s and error for 3 s after the state returns to idle", () => {
     let t = 0;
     const { root, layers } = make({}, () => t);
     layers.render(snap(status({ state: "success", seq: 2 })));
-    const sb = q(root, ".len-sb");
+    const sb = q(root, ".helper-sb");
     expect(sb.classList.contains("is-visible")).toBe(true);
     t = 1000;
     layers.render(snap(status({ state: "idle", seq: 3 })));
     expect(sb.classList.contains("is-visible")).toBe(true);
-    expect(q(root, ".len-sb__l1").textContent).toBe("Готово ✓");
+    expect(q(root, ".helper-sb__l1").textContent).toBe("Готово ✓");
     t = 1999;
     layers.tick();
     expect(sb.classList.contains("is-visible")).toBe(true);
@@ -209,7 +232,7 @@ describe("len layers", () => {
     t = 11_500;
     layers.render(snap(status({ state: "idle", seq: 5 })));
     expect(sb.classList.contains("is-visible")).toBe(true);
-    expect(q(root, ".len-sb__l1").textContent).toBe("Не получилось");
+    expect(q(root, ".helper-sb__l1").textContent).toBe("Не получилось");
     t = 12_999;
     layers.tick();
     expect(sb.classList.contains("is-visible")).toBe(true);
@@ -221,46 +244,65 @@ describe("len layers", () => {
   it("the pet window has no L2 card or plank: the modal lives in the overlay window", () => {
     const { root, layers } = make();
     layers.render(snap(status({ pending: 1 }), [item("a")]));
-    expect(root.querySelector(".len-l2")).toBeNull();
-    expect(root.querySelector(".len-plank")).toBeNull();
-    expect(root.querySelector(".len-dim")).toBeNull();
-    expect(q(root, ".len-rail").hidden).toBe(true);
+    expect(root.querySelector(".helper-l2")).toBeNull();
+    expect(root.querySelector(".helper-plank")).toBeNull();
+    expect(root.querySelector(".helper-dim")).toBeNull();
+    expect(q(root, ".helper-rail").hidden).toBe(true);
   });
 
   it("rail stays hidden while the expired stamp is up (the overlay card covers it)", () => {
     const { root, layers } = make();
     layers.render(snap(status(), [], true));
-    expect(q(root, ".len-rail").hidden).toBe(true);
+    expect(q(root, ".helper-rail").hidden).toBe(true);
   });
 
   it("panic: rail and cloud hidden, bubble says STOP", () => {
     const { root, layers } = make();
     layers.render(
-      snap(status({ panic: true, state: "stopped", context: "действия Лена остановлены", pending: 1 }), [item("a")]),
+      snap(
+        status({
+          panic: true,
+          state: "stopped",
+          context: "действия помощника остановлены",
+          pending: 1,
+        }),
+        [item("a")],
+      ),
     );
-    expect(q(root, ".len-rail").hidden).toBe(true);
-    expect(q(root, ".len-cloud").hidden).toBe(true);
-    expect(q(root, ".len-sb__l1").textContent).toBe("СТОП: руки отключены");
+    expect(q(root, ".helper-rail").hidden).toBe(true);
+    expect(q(root, ".helper-cloud").hidden).toBe(true);
+    expect(q(root, ".helper-sb__l1").textContent).toBe("СТОП: руки отключены");
   });
 
   it("thought cloud shows a queued thought with «+N ещё»", () => {
     const root = document.createElement("div");
     document.body.append(root);
     const thoughts = createThoughtQueue();
-    thoughts.push({ type: "len.thought", id: "1", text: "читаю a.docx", kind: "tool", ts: 0 }, 10_000);
-    thoughts.push({ type: "len.thought", id: "2", text: "ищу в интернете", kind: "tool", ts: 0 }, 10_000);
-    const layers = createLenLayers({
+    thoughts.push(
+      { type: "helper.thought", id: "1", text: "читаю a.docx", kind: "tool", ts: 0 },
+      10_000,
+    );
+    thoughts.push(
+      { type: "helper.thought", id: "2", text: "ищу в интернете", kind: "tool", ts: 0 },
+      10_000,
+    );
+    const layers = createHelperLayers({
       root,
       thoughts,
       now: () => 10_100,
-      actions: { onRailAction() {}, onStop() {}, onConfirm: async () => ({ ok: true }), onRestoreHands: async () => ({ ok: true }) },
+      actions: {
+        onRailAction() {},
+        onStop() {},
+        onConfirm: async () => ({ ok: true }),
+        onRestoreHands: async () => ({ ok: true }),
+      },
       setInterval: () => 0,
       clearInterval: () => {},
     });
     layers.render(snap(status()));
-    expect(q(root, ".len-cloud").hidden).toBe(false);
-    expect(q(root, ".len-cloud__text").textContent).toBe("читаю a.docx");
-    expect(q(root, ".len-cloud__more").textContent).toBe("+1 ещё");
+    expect(q(root, ".helper-cloud").hidden).toBe(false);
+    expect(q(root, ".helper-cloud__text").textContent).toBe("читаю a.docx");
+    expect(q(root, ".helper-cloud__more").textContent).toBe("+1 ещё");
   });
 
   it("ticks only while the layer is visible: the 250 ms timer pauses when hidden", () => {
@@ -268,7 +310,7 @@ describe("len layers", () => {
     document.body.append(root);
     const setIntervalMock = vi.fn(() => 7);
     const clearIntervalMock = vi.fn();
-    const layers = createLenLayers({
+    const layers = createHelperLayers({
       root,
       thoughts: createThoughtQueue(),
       actions: {
@@ -296,12 +338,12 @@ describe("len layers", () => {
   it("DG-01/DG-02: rail 8 px left of the silhouette, bubble 40 px above the head with a tail; clamps at edges", () => {
     const root = document.createElement("div");
     document.body.append(root);
-    let geo: LenLayerGeometry | null = {
+    let geo: HelperLayerGeometry | null = {
       silhouette: { left: 192, right: 360, top: 212, bottom: 620 },
       head: { x: 276, y: 260 },
       workArea: { left: 0, top: 0, right: 476, bottom: 712 },
     };
-    const layers = createLenLayers({
+    const layers = createHelperLayers({
       root,
       thoughts: createThoughtQueue(),
       actions: { onRailAction() {}, onStop() {} },
@@ -316,9 +358,9 @@ describe("len layers", () => {
       Object.defineProperty(node, "offsetHeight", { value: h, configurable: true });
     };
     layers.render(snap(status()));
-    const rail = q(root, ".len-rail");
-    const sb = q(root, ".len-sb");
-    const tail = q(root, ".len-sb__tail");
+    const rail = q(root, ".helper-rail");
+    const sb = q(root, ".helper-sb");
+    const tail = q(root, ".helper-sb__tail");
     sizeOf(rail, 66, 372);
     sizeOf(sb, 200, 36);
     layers.relayout();
@@ -330,8 +372,8 @@ describe("len layers", () => {
     // bubble: bottom = 212 - 40 = 172 → top = 136; centre x = 276 → left = 176; tail under the head
     expect(sb.style.left).toBe("176px");
     expect(sb.style.top).toBe("136px");
-    expect(sb.classList.contains("len-sb--anchored")).toBe(true);
-    expect(sb.classList.contains("len-sb--tail-top")).toBe(false);
+    expect(sb.classList.contains("helper-sb--anchored")).toBe(true);
+    expect(sb.classList.contains("helper-sb--tail-top")).toBe(false);
     expect(tail.style.left).toBe("93px"); // 276 - 176 - 7
 
     // near the left edge the rail mirrors to the right of the silhouette
@@ -352,7 +394,7 @@ describe("len layers", () => {
     };
     layers.relayout();
     expect(sb.style.top).toBe("4px");
-    expect(sb.classList.contains("len-sb--tail-top")).toBe(true);
+    expect(sb.classList.contains("helper-sb--tail-top")).toBe(true);
 
     // right edge: the bubble clamps inside the work area; a wide silhouette leaves no side for the rail
     geo = {
@@ -367,15 +409,17 @@ describe("len layers", () => {
   });
 
   describe("MMB actions panel (81 F-04/F-06/F-08)", () => {
-    function panelSetup(opts: {
-      chest?: { x: number; y: number } | null;
-      nowRef?: { t: number };
-      patDisabled?: () => boolean;
-    } = {}) {
+    function panelSetup(
+      opts: {
+        chest?: { x: number; y: number } | null;
+        nowRef?: { t: number };
+        patDisabled?: () => boolean;
+      } = {},
+    ) {
       const root = document.createElement("div");
       document.body.append(root);
       const t = opts.nowRef ?? { t: 10_000 };
-      let geo: LenLayerGeometry | null = {
+      let geo: HelperLayerGeometry | null = {
         silhouette: { left: 185, right: 367, top: 250, bottom: 638 },
         head: { x: 276, y: 270 },
         chest: opts.chest === undefined ? { x: 276, y: 344 } : opts.chest,
@@ -388,7 +432,7 @@ describe("len layers", () => {
         onRestoreHands: vi.fn(async () => ({ ok: true })),
       };
       const opened: boolean[] = [];
-      const layers = createLenLayers({
+      const layers = createHelperLayers({
         root,
         thoughts: createThoughtQueue(),
         actions,
@@ -400,15 +444,28 @@ describe("len layers", () => {
         clearInterval: () => {},
       });
       // jsdom has no layout: the window box comes from these two metrics.
-      Object.defineProperty(root.firstElementChild as HTMLElement, "clientWidth", { value: 476, configurable: true });
-      Object.defineProperty(root.firstElementChild as HTMLElement, "clientHeight", { value: 712, configurable: true });
-      return { root, layers, actions, opened, geo: (next: LenLayerGeometry | null) => (geo = next), t };
+      Object.defineProperty(root.firstElementChild as HTMLElement, "clientWidth", {
+        value: 476,
+        configurable: true,
+      });
+      Object.defineProperty(root.firstElementChild as HTMLElement, "clientHeight", {
+        value: 712,
+        configurable: true,
+      });
+      return {
+        root,
+        layers,
+        actions,
+        opened,
+        geo: (next: HelperLayerGeometry | null) => (geo = next),
+        t,
+      };
     }
 
     it("the rail stays hidden by default; its actions live in the MMB panel", () => {
       const root = document.createElement("div");
       document.body.append(root);
-      const layers = createLenLayers({
+      const layers = createHelperLayers({
         root,
         thoughts: createThoughtQueue(),
         actions: { onRailAction() {}, onStop() {} },
@@ -417,7 +474,7 @@ describe("len layers", () => {
         clearInterval: () => {},
       });
       layers.render(snap(status()));
-      expect((root.querySelector(".len-rail") as HTMLElement).hidden).toBe(true);
+      expect((root.querySelector(".helper-rail") as HTMLElement).hidden).toBe(true);
       layers.dispose();
     });
 
@@ -425,15 +482,17 @@ describe("len layers", () => {
       const { root, layers } = panelSetup();
       layers.render(snap(status()));
       expect(layers.openActions()).toBe(true);
-      const panel = q(root, ".len-actions");
+      const panel = q(root, ".helper-actions");
       expect(panel.hidden).toBe(false);
       expect(panel.style.transform).toBe("translate3d(30px, 196px, 0)");
-      const ids = [...root.querySelectorAll(".len-actions__tile")].map((b) => (b as HTMLElement).dataset.action);
+      const ids = [...root.querySelectorAll(".helper-actions__tile")].map(
+        (b) => (b as HTMLElement).dataset.action,
+      );
       expect(ids).toEqual(["encourage", "pat", "praise", "stop_turn", "rest", "dances"]);
       expect(ids).toHaveLength(6);
       expect(ids).not.toContain("call");
-      expect(q(root, ".len-actions__title").textContent).toBe("ДЕЙСТВИЯ");
-      expect(q(root, ".len-actions__stop").dataset.action).toBe("stop");
+      expect(q(root, ".helper-actions__title").textContent).toBe("ДЕЙСТВИЯ");
+      expect(q(root, ".helper-actions__stop").dataset.action).toBe("stop");
       expect(root.textContent).toContain("удерживать 1,5 с");
       layers.dispose();
     });
@@ -442,10 +501,12 @@ describe("len layers", () => {
       const { root, layers } = panelSetup({ patDisabled: () => true });
       layers.render(snap(status()));
       layers.openActions();
-      const pat = q(root, '.len-actions [data-action="pat"]') as HTMLButtonElement;
+      const pat = q(root, '.helper-actions [data-action="pat"]') as HTMLButtonElement;
       expect(pat.disabled).toBe(true);
       expect(pat.title).toBe(t("masculine.pat_disabled"));
-      expect((q(root, '.len-actions [data-action="encourage"]') as HTMLButtonElement).disabled).toBe(false);
+      expect(
+        (q(root, '.helper-actions [data-action="encourage"]') as HTMLButtonElement).disabled,
+      ).toBe(false);
       // The rail parity button carries the same reason when the opt-in rail is on.
       layers.dispose();
     });
@@ -455,7 +516,7 @@ describe("len layers", () => {
       layers.render(snap(status()));
       layers.openActions();
       // fallback: y = 250 + 0.4*(638-250) = 405.2 → top = 405.2 - 8 - 140.5 = 256.7 → 257
-      expect(q(root, ".len-actions").style.transform).toBe("translate3d(30px, 257px, 0)");
+      expect(q(root, ".helper-actions").style.transform).toBe("translate3d(30px, 257px, 0)");
       layers.dispose();
     });
 
@@ -465,12 +526,12 @@ describe("len layers", () => {
         const { root, layers, actions, opened } = panelSetup();
         layers.render(snap(status()));
         layers.openActions();
-        (q(root, '.len-actions [data-action="praise"]') as HTMLButtonElement).click();
+        (q(root, '.helper-actions [data-action="praise"]') as HTMLButtonElement).click();
         expect(actions.onRailAction).toHaveBeenCalledWith("praise");
         expect(layers.isActionsOpen()).toBe(false);
-        expect(q(root, ".len-actions").classList.contains("is-closing")).toBe(true);
+        expect(q(root, ".helper-actions").classList.contains("is-closing")).toBe(true);
         vi.advanceTimersByTime(100);
-        expect(q(root, ".len-actions").hidden).toBe(true);
+        expect(q(root, ".helper-actions").hidden).toBe(true);
         expect(opened).toEqual([true, false]);
         layers.dispose();
       } finally {
@@ -487,7 +548,7 @@ describe("len layers", () => {
       layers.closeActions({ immediate: true });
 
       layers.openActions();
-      (q(root, ".len-actions__close") as HTMLButtonElement).click();
+      (q(root, ".helper-actions__close") as HTMLButtonElement).click();
       expect(layers.isActionsOpen()).toBe(false);
       layers.closeActions({ immediate: true });
 
@@ -504,17 +565,21 @@ describe("len layers", () => {
 
     it("offline: 5 tiles disabled with a reason, STOP active; stop_turn follows turn_active", () => {
       const { root, layers } = panelSetup();
-      layers.render(snap(status({ state: "offline", offline_reason: "hub", hub: false, turn_active: true })));
+      layers.render(
+        snap(status({ state: "offline", offline_reason: "hub", hub: false, turn_active: true })),
+      );
       layers.openActions();
       for (const id of ["encourage", "pat", "praise", "rest"]) {
-        const b = q(root, `.len-actions [data-action="${id}"]`) as HTMLButtonElement;
+        const b = q(root, `.helper-actions [data-action="${id}"]`) as HTMLButtonElement;
         expect(b.disabled).toBe(true);
-        expect(b.title).toBe("Лен недоступен");
+        expect(b.title).toBe("Нет связи");
       }
-      expect((q(root, '.len-actions [data-action="stop_turn"]') as HTMLButtonElement).disabled).toBe(false);
-      expect((q(root, ".len-actions__stop") as HTMLButtonElement).disabled).toBe(false);
+      expect(
+        (q(root, '.helper-actions [data-action="stop_turn"]') as HTMLButtonElement).disabled,
+      ).toBe(false);
+      expect((q(root, ".helper-actions__stop") as HTMLButtonElement).disabled).toBe(false);
       layers.render(snap(status({ turn_active: false })));
-      const st = q(root, '.len-actions [data-action="stop_turn"]') as HTMLButtonElement;
+      const st = q(root, '.helper-actions [data-action="stop_turn"]') as HTMLButtonElement;
       expect(st.disabled).toBe(true);
       expect(st.title).toBe("Нет активного хода");
       layers.dispose();
@@ -526,12 +591,12 @@ describe("len layers", () => {
       layers.openActions();
       expect(layers.isActionsOpen()).toBe(true);
       layers.render(snap(status({ pending: 1 }), [item("a")]));
-      expect(q(root, ".len-actions").hidden).toBe(true);
+      expect(q(root, ".helper-actions").hidden).toBe(true);
       expect(layers.isActionsOpen()).toBe(false);
       expect(layers.openActions()).toBe(false);
       layers.render(snap(status({ panic: true, state: "stopped" })));
       expect(layers.openActions()).toBe(false);
-      expect(q(root, ".len-actions").hidden).toBe(true);
+      expect(q(root, ".helper-actions").hidden).toBe(true);
       layers.dispose();
     });
 
@@ -539,13 +604,13 @@ describe("len layers", () => {
       const t = { t: 10_000 };
       const { root, layers } = panelSetup({ nowRef: t });
       // The status bubble sits over the panel's top edge.
-      const sbBox = root.querySelector(".len-sb") as HTMLElement;
+      const sbBox = root.querySelector(".helper-sb") as HTMLElement;
       let rect = { left: 20, top: 190, right: 180, bottom: 240, width: 160, height: 50 };
       sbBox.getBoundingClientRect = () =>
         ({ ...rect, x: rect.left, y: rect.top, toJSON: () => ({}) }) as DOMRect;
       layers.render(snap(status({ state: "reading" })));
       layers.openActions();
-      const panel = q(root, ".len-actions");
+      const panel = q(root, ".helper-actions");
       expect(panel.classList.contains("is-dim")).toBe(true);
 
       // pulled away: overlap ends, hysteresis waits 120 ms
@@ -567,7 +632,7 @@ describe("len layers", () => {
       const { root, layers, geo } = panelSetup({ nowRef: t });
       layers.render(snap(status()));
       layers.openActions();
-      const panel = q(root, ".len-actions");
+      const panel = q(root, ".helper-actions");
       expect(panel.style.transform).toBe("translate3d(30px, 196px, 0)");
 
       // chest moves right by 10 px → EMA over one 34 ms step moves part of the way, not the whole

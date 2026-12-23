@@ -1,8 +1,8 @@
-# Len UX
+# Helper UX
 
-The Len build adds a status layer, a confirmation card, an emergency STOP, action buttons, and touch reactions for the Len agent.
+The Helper build adds a status layer, a confirmation card, an emergency STOP, action buttons, and touch reactions for the desktop helper agent.
 
-The layer reads `len.*` frames from a WebSocket backend ([Len UX frames](../reference/websocket-transport.md#len-ux-frames)). Until the first `len.status` arrives, nothing is shown.
+The layer reads `helper.*` frames from a WebSocket backend (the legacy `len.*` names are accepted as aliases; see [Helper UX frames](../reference/websocket-transport.md#helper-ux-frames)). Until the first `helper.status` arrives, nothing is shown.
 
 ## Status bubble
 
@@ -19,7 +19,7 @@ A small bubble above her head shows what Len is doing. Its dot carries the tone:
 | `success` | «Готово ✓» | calm |
 | `error` | «Не получилось» | alarm |
 | `stopped` | «СТОП: руки отключены» | alarm |
-| `offline` | «Лен недоступен» | offline |
+| `offline` | «Нет связи» | offline |
 
 The second line is the backend's context text, shortened in the middle to 60 characters; hovering shows the full line. In a work state a seconds counter appears from the fifth second.
 
@@ -27,7 +27,7 @@ When a turn is active in a work state and nothing changes for 120 seconds, line 
 
 ## Thought cloud
 
-A cloud beside her head shows the latest `len.thought` lines, one at a time, each up to 60 characters. Hovering shows the full text.
+A cloud beside her head shows the latest `helper.thought` lines, one at a time, each up to 60 characters. Hovering shows the full text.
 
 A thought stays at least 1.2 s and at most 8 s. Up to five wait; more than five, or a thought waiting over 10 s, fold into a «+N ещё» badge. A finished turn clears the cloud within a second.
 
@@ -39,7 +39,7 @@ An L2 action from Len opens a card 720 px wide in its own overlay window over th
 
 | Part | What it shows |
 | --- | --- |
-| Header | «🛡 Лен просит разрешение», «N из M» for queued actions, and a countdown to `expires_at` |
+| Header | «🛡 {name} просит разрешение» (the name comes from the persona card), «N из M» for queued actions, and a countdown to `expires_at` |
 | Body | `what`, then «Куда» (`where`, hidden when empty) and «Риск» (`risk_text` or the risk word) |
 | Buttons | «Разрешить один раз», «На задачу» («до конца хода · ≤ 30 мин»), «Отменить» |
 
@@ -57,7 +57,7 @@ To resume, hold «Вернуть руки» for 1.5 seconds. The panel says «у
 
 ## Actions panel
 
-Middle-click the character, or choose «Действия Лена…» in the Character menu, to open a small panel at her chest.
+Middle-click the character, or choose «Действия: {name}…» (the persona card's name) in the Character menu, to open a small panel at her chest.
 
 | Tile | What it does |
 | --- | --- |
@@ -78,7 +78,7 @@ The panel is hidden while a confirmation card or the STOP plank is up. While Len
 
 A click on her body lands in one of six zones: head, shoulders, chest, hands, hips, and legs. Each zone plays a local reaction from `configs/reactions.json`: an emotion, a motion, and a short bubble line.
 
-The mapping and the phrases are edited on [Settings › Лен](settings.md#len). Four quick clicks in three seconds are boredom, not a reaction, and reach the backend as `tap_bored`. A held press on the head is a head pat (`head_pat`, once a minute).
+The mapping and the phrases are edited on [Settings › Движения](settings.md#motions). Four quick clicks in three seconds are boredom, not a reaction, and reach the backend as `tap_bored`. A held press on the head is a head pat (`head_pat`, once a minute).
 
 While she sits or peeks on a window, a reaction plays its emotion and replica without its motion. While she dances, only her face changes.
 
@@ -91,15 +91,15 @@ While she sits or peeks on a window, a reaction plays its emotion and replica wi
 
 Both shortcuts are editable in `configs/hotkeys.json` ([Hotkeys](../reference/configuration.md#hotkeys)). An empty value turns one off.
 
-## What Len needs
+## What the helper needs
 
-The Len layer works over the WebSocket transport. The gateway sends the `len.*` frames and declares `len` in `hello.accepts`.
+The Helper layer works over the WebSocket transport. The gateway sends the `helper.*` frames and declares `helper` in `hello.accepts` (the legacy `len` name and `len.*` frames still work as an alias).
 
 The confirmation card and STOP call a local LenExec service on `127.0.0.1:8651`. Its keys live in the Windows Credential Manager entry `yui.lenexec`; the webview never holds a key. On other systems the layer shows status only.
 
 ## Next
 
 - [Reactions reference](../reference/reactions.md)
-- [Settings › Лен](settings.md#len)
+- [Settings › Движения](settings.md#motions)
 - [Dances](dances.md)
-- [Len UX frames](../reference/websocket-transport.md#len-ux-frames)
+- [Helper UX frames](../reference/websocket-transport.md#helper-ux-frames)

@@ -82,7 +82,7 @@ async function toJapanese(setLocale: (l: "ja") => void) {
   );
 }
 
-it("hides the Advanced (context wording) section in the Len build (86 §B / 87)", async () => {
+it("hides the Advanced (context wording) section in the Helper build (86 §B / 87)", async () => {
   await bootFresh();
   expect(screen.queryByText("Advanced Settings")).toBeNull();
   expect(screen.getByText("Context Inspector")).toBeTruthy();

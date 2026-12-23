@@ -1,7 +1,7 @@
 /**
- * Config store — layers a reactive snapshot + hot-reload on top of loadConfig, plus the Len user
+ * Config store — layers a reactive snapshot + hot-reload on top of loadConfig, plus the helper user
  * layer (`configs/user.json`, 83 §1): the shipped configs stay read-only and the user's overrides
- * are merged over `reactions` before validation. A broken user file never breaks Len — the
+ * are merged over `reactions` before validation. A broken user file never breaks the layer — the
  * shipped config keeps working and the reason is reported.
  *
  * Responsibilities:
@@ -22,9 +22,9 @@
 
 import {
   type AppConfig,
+  CONFIG_FILES,
   type ConfigReader,
   type ConfigSection,
-  CONFIG_FILES,
   fetchReader,
   type LoadConfigOptions,
   loadConfig,
@@ -40,8 +40,8 @@ import {
   type UserConfigIo,
   userConfigError,
 } from "./user-config";
-import { ConfigError } from "./validators/shared";
 import { validateReactions } from "./validators/reactions/reactions";
+import { ConfigError } from "./validators/shared";
 
 /** Default polling interval (ms). Too frequent wastes fetches, too slow delays edit propagation. */
 const DEFAULT_POLL_MS = 1500;
@@ -190,7 +190,9 @@ export function createConfigStore(opts: ConfigStoreOptions = {}): ConfigStore {
       next = { status: "invalid", config: defaultUserConfig(), raw, reason: parsed.reason };
     }
     const errKey =
-      next.status === "ok" || next.status === "missing" ? "" : `${next.status}:${next.reason ?? ""}`;
+      next.status === "ok" || next.status === "missing"
+        ? ""
+        : `${next.status}:${next.reason ?? ""}`;
     if (errKey && errKey !== lastUserErrorKey) {
       for (const fn of errorListeners) fn(userConfigError(next.reason ?? next.status));
     }

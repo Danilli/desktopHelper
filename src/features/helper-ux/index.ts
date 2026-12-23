@@ -1,4 +1,4 @@
-// The len-ux slice: what app/ and windows/ use.
+// The helper-ux slice: what app/ and windows/ use.
 
 export { createHoldGate, formatCountdown, HOLD_MS, type HoldGate } from "./dispatcher/hold";
 export {
@@ -13,12 +13,12 @@ export {
   truncMiddle,
 } from "./dispatcher/status-text";
 export {
-  createLenStore,
+  createHelperStore,
   EXPIRED_NOTICE_MS,
   type ExpiredNotice,
-  type LenSnapshot,
-  type LenStore,
-  type LenView,
+  type HelperSnapshot,
+  type HelperStore,
+  type HelperView,
   viewOf,
 } from "./dispatcher/store";
 export {
@@ -29,21 +29,21 @@ export {
   type ThoughtView,
 } from "./dispatcher/thought-queue";
 export {
-  createLenLayers,
-  type LenLayerActions,
-  type LenLayerGeometry,
-  type LenLayers,
-  type LenLayersDeps,
+  createHelperLayers,
+  type HelperLayerActions,
+  type HelperLayerGeometry,
+  type HelperLayers,
+  type HelperLayersDeps,
   type RailActionId,
-} from "./ui/len-layers";
-export { STATUS_PEEK_DEFAULT_MS } from "./ui/len-layers";
+  STATUS_PEEK_DEFAULT_MS,
+} from "./ui/helper-layers";
 export {
-  createLenModal,
-  type LenModal,
-  type LenModalActions,
-  type LenModalDeps,
-  type LenModalMode,
-} from "./ui/len-modal";
+  createHelperModal,
+  type HelperModal,
+  type HelperModalActions,
+  type HelperModalDeps,
+  type HelperModalMode,
+} from "./ui/helper-modal";
 export {
   createPlankHitGate,
   overlayNeedsOrderFront,

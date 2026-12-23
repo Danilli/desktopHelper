@@ -207,7 +207,7 @@ describe("createWebSocketClient — handshake", () => {
         version: "0.8.2",
         key: "secret-key",
         chat_id: "yui-3f9a2c1d",
-        accepts: ["error", "ask", "ask_end", "command_reply", "len"],
+        accepts: ["error", "ask", "ask_end", "command_reply", "helper", "len"],
         vocabulary: VOCAB,
       },
     ]);
@@ -230,7 +230,7 @@ describe("createWebSocketClient — handshake", () => {
       version: "0.8.2",
       key: "secret-key",
       chat_id: "yui-3f9a2c1d",
-      accepts: ["error", "ask", "ask_end", "command_reply", "len"],
+      accepts: ["error", "ask", "ask_end", "command_reply", "helper", "len"],
       vocabulary: VOCAB,
     });
     FakeSocket.last().push({ type: "ready", chat_id: "yui-3f9a2c1d" });
@@ -409,6 +409,46 @@ describe("createWebSocketClient — handshake", () => {
       { kind: "connecting" },
       { kind: "failed", code: 4401 },
     ]);
+  });
+});
+
+describe("createWebSocketClient — helper frames and the legacy len.* alias", () => {
+  const status = (type: string): Frame => ({
+    type,
+    seq: 1,
+    state: "idle",
+    context: null,
+    since: 0,
+    turn_active: false,
+    pending: 0,
+    panic: false,
+    hub: true,
+    offline_reason: null,
+  });
+
+  it("hands a helper.status frame to onHelper unchanged", async () => {
+    await connected();
+    const got: Frame[] = [];
+    socket.onHelper((f) => got.push(f as unknown as Frame));
+    FakeSocket.last().push(status("helper.status"));
+    expect(got).toEqual([status("helper.status")]);
+  });
+
+  // Compatibility: a gateway that predates the helper namespace still sends len.* frames.
+  it("accepts the legacy len.status frame name and hands it on as helper.status", async () => {
+    await connected();
+    const got: Frame[] = [];
+    socket.onHelper((f) => got.push(f as unknown as Frame));
+    FakeSocket.last().push(status("len.status"));
+    expect(got).toEqual([status("helper.status")]);
+  });
+
+  it("drops a malformed legacy len.status frame like its helper.status twin", async () => {
+    await connected();
+    const got: Frame[] = [];
+    socket.onHelper((f) => got.push(f as unknown as Frame));
+    FakeSocket.last().push({ ...status("len.status"), seq: "one" });
+    expect(got).toEqual([]);
   });
 });
 

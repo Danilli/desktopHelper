@@ -8,7 +8,7 @@ export const APP_PAGES = [
   "perms",
   "react",
   "motion",
-  "len",
+  "motions",
   "general",
 ] as const;
 export type SettingsPage = (typeof CHARACTER_PAGES)[number] | (typeof APP_PAGES)[number];

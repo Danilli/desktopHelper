@@ -49,7 +49,7 @@ async function bootstrap(): Promise<void> {
     mount,
     history: contextHistory,
     contextWordingSettings,
-    // Len build: the Advanced (context wording) section is hidden in the UI (86 §B / 87).
+    // Helper build: the Advanced (context wording) section is hidden in the UI (86 §B / 87).
     showAdvanced: false,
   });
   const {

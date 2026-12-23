@@ -43,7 +43,7 @@ export interface VoicePageViewProps {
   log: Logger;
   /** Moves on each open; every source is read again. */
   revision: number;
-  /** Len build: hide the two Threads-only filler lines in the UI (values stay live). */
+  /** Helper build: hide the two Threads-only filler lines in the UI (values stay live). */
   hideThreadsLines?: boolean;
 }
 

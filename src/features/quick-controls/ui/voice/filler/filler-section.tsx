@@ -77,7 +77,7 @@ export function FillerSection({
   settings: FillerSettingsStore;
   /** Moves on each open; the textareas are written from the store again. */
   revision: number;
-  /** Len build: the two Threads-only lines are hidden in the UI (the values stay live in the pool). */
+  /** Helper build: the two Threads-only lines are hidden in the UI (the values stay live in the pool). */
   hideThreadsLines?: boolean;
 }) {
   const state = useSyncExternalStore(settings.subscribe, settings.current);
@@ -118,8 +118,12 @@ export function FillerSection({
       timeout: parseLines(value("timeout")),
       unreachable: parseLines(value("unreachable")),
       // Hidden Threads lines keep whatever the pool already holds (never wipe on an unrelated edit).
-      threads_open: hideThreadsLines ? (prevPool?.threads_open ?? []) : parseLines(value("threads_open")),
-      threads_raise: hideThreadsLines ? (prevPool?.threads_raise ?? []) : parseLines(value("threads_raise")),
+      threads_open: hideThreadsLines
+        ? (prevPool?.threads_open ?? [])
+        : parseLines(value("threads_open")),
+      threads_raise: hideThreadsLines
+        ? (prevPool?.threads_raise ?? [])
+        : parseLines(value("threads_raise")),
       ask_allow: parseLines(value("ask_allow")),
       ask_choose: parseLines(value("ask_choose")),
       ask_allow_interject: parseLines(value("ask_allow_interject")),

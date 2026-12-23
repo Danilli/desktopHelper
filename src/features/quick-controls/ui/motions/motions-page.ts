@@ -1,5 +1,5 @@
 /**
- * The «Лен» settings page controller (83 §1–§5, 82 §2): loads the shipped reactions base and the
+ * The «Движения» settings page controller (83 §1–§5, 82 §2): loads the shipped reactions base and the
  * user's user.json, keeps one draft across the three segments (Фразы / Реакции / Аватар), and
  * saves the diff back to user.json only on «Сохранить». The React view is a thin renderer.
  */
@@ -14,43 +14,45 @@ import {
   type CardDraft,
   countChanges,
   createDraft,
-  type LenCardDef,
-  type LenDraft,
-  type LenIssue,
+  type MotionsCardDef,
+  type MotionsDraft,
+  type MotionsIssue,
   setAvatarScale,
   setPoseRate as setDraftPoseRate,
   updateCard,
   validateDraft,
-} from "./len-model";
+} from "./motions-model";
 
-export type LenSegment = "phrases" | "reactions" | "avatar";
-type LenUserStatus = "ok" | "missing" | "invalid" | "unsupported_version";
+export type MotionsSegment = "phrases" | "reactions" | "avatar";
+type MotionsUserStatus = "ok" | "missing" | "invalid" | "unsupported_version";
 
 /** What the settings window gives the page (all I/O lives in the app layer). */
-export interface LenSettingsPort {
+export interface MotionsSettingsPort {
   /** Shipped reactions base and the oneshot motion catalog; null until the config loaded. */
   base(): { reactions: ReactionsConfig; motions: readonly string[] } | null;
   /** Read + parse user.json fresh (missing / invalid / unsupported_version handled by the page). */
-  loadUser(): Promise<{ status: LenUserStatus; config: UserConfig; reason?: string }>;
+  loadUser(): Promise<{ status: MotionsUserStatus; config: UserConfig; reason?: string }>;
   /** Atomic write of user.json (native command; rejects with a message on failure). */
   saveUser(config: UserConfig): Promise<void>;
   /** Live preview of the avatar scale on the settings scene (pct, or null to clear). */
   previewScale(pct: number | null): void;
+  /** The character's display name from the persona card, for the page copy. */
+  characterName?(): string;
   log?(event: string, data?: unknown): void;
 }
 
-interface LenPageState {
+interface MotionsPageState {
   loaded: boolean;
   fatal: string | null;
   base: ReactionsConfig | null;
-  cards: LenCardDef[];
+  cards: MotionsCardDef[];
   motions: string[];
   savedUser: UserConfig;
-  savedStatus: LenUserStatus;
+  savedStatus: MotionsUserStatus;
   savedReason?: string;
-  savedDraft: LenDraft;
-  draft: LenDraft;
-  segment: LenSegment;
+  savedDraft: MotionsDraft;
+  draft: MotionsDraft;
+  segment: MotionsSegment;
   search: string;
   saving: boolean;
   toast: boolean;
@@ -58,14 +60,14 @@ interface LenPageState {
   cancelArmed: boolean;
 }
 
-export interface LenPage extends PageView {
+export interface MotionsPage extends PageView {
   refresh(): void;
-  getState(): LenPageState;
+  getState(): MotionsPageState;
   subscribe(fn: () => void): () => void;
-  issues(): LenIssue[];
-  blocking(): LenIssue[];
+  issues(): MotionsIssue[];
+  blocking(): MotionsIssue[];
   changes(): number;
-  selectSegment(seg: LenSegment): void;
+  selectSegment(seg: MotionsSegment): void;
   setSearch(q: string): void;
   editPhrase(cardKey: string, index: number, text: string): void;
   addPhrase(cardKey: string): void;
@@ -80,20 +82,22 @@ export interface LenPage extends PageView {
   armCancel(): void;
   disarmCancel(): void;
   confirmCancel(): void;
+  /** The character's display name from the persona card ("персонаж" when the port has none). */
+  characterName(): string;
   save(): Promise<void>;
 }
 
-const EMPTY_DRAFT: LenDraft = {
+const EMPTY_DRAFT: MotionsDraft = {
   avatarScalePct: 100,
   poseRate: { idle: DEFAULT_POSE_RATE, sit: DEFAULT_POSE_RATE },
   cards: {},
 };
 const EMPTY_USER: UserConfig = { version: 1, avatar_scale_pct: 100, reaction_rules: {} };
 
-type LenPageCore = Omit<LenPage, "view">;
+type MotionsPageCore = Omit<MotionsPage, "view">;
 
-export function createLenPageCore(port: LenSettingsPort): LenPageCore {
-  let state: LenPageState = {
+export function createMotionsPageCore(port: MotionsSettingsPort): MotionsPageCore {
+  let state: MotionsPageState = {
     loaded: false,
     fatal: null,
     base: null,
@@ -116,15 +120,15 @@ export function createLenPageCore(port: LenSettingsPort): LenPageCore {
   const emit = (): void => {
     for (const fn of subs) fn();
   };
-  const set = (patch: Partial<LenPageState>): void => {
+  const set = (patch: Partial<MotionsPageState>): void => {
     state = { ...state, ...patch };
     emit();
   };
 
   const availableMotions = (): ReadonlySet<string> => new Set(state.motions);
-  const issues = (): LenIssue[] =>
+  const issues = (): MotionsIssue[] =>
     validateDraft(state.cards, state.draft, availableMotions(), state.savedUser);
-  const blocking = (): LenIssue[] => blockingIssues(issues());
+  const blocking = (): MotionsIssue[] => blockingIssues(issues());
   const changes = (): number => countChanges(state.cards, state.draft, state.savedDraft);
 
   let reloadSeq = 0;
@@ -138,7 +142,7 @@ export function createLenPageCore(port: LenSettingsPort): LenPageCore {
       });
       return;
     }
-    let user: { status: LenUserStatus; config: UserConfig; reason?: string };
+    let user: { status: MotionsUserStatus; config: UserConfig; reason?: string };
     try {
       user = await port.loadUser();
     } catch (err) {
@@ -178,7 +182,7 @@ export function createLenPageCore(port: LenSettingsPort): LenPageCore {
     }
   }
 
-  const withDraft = (draft: LenDraft): void => set({ draft, cancelArmed: false });
+  const withDraft = (draft: MotionsDraft): void => set({ draft, cancelArmed: false });
 
   return {
     getState: () => state,
@@ -277,6 +281,7 @@ export function createLenPageCore(port: LenSettingsPort): LenPageCore {
         error: null,
       });
     },
+    characterName: () => port.characterName?.().trim() || "персонаж",
     async save() {
       if (state.saving || state.savedStatus === "unsupported_version") return;
       if (blocking().length > 0) return;
@@ -303,7 +308,7 @@ export function createLenPageCore(port: LenSettingsPort): LenPageCore {
           savedDraft,
           draft: savedDraft,
         });
-        port.log?.("len_settings_saved", { rules: Object.keys(config.reaction_rules).length });
+        port.log?.("motions_settings_saved", { rules: Object.keys(config.reaction_rules).length });
       } catch (err) {
         set({ saving: false, error: String(err instanceof Error ? err.message : err) });
       }

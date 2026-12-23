@@ -1,9 +1,9 @@
 /**
- * Len settings draft model (83 §2/§3, 82 §2): cards built from the shipped reactions.json, a
+ * Motions settings draft model (83 §2/§3, 82 §2): cards built from the shipped reactions.json, a
  * single editable draft over (phrases, mapping, avatar scale), validation, and the diff-only
  * serialization to user.json. Pure functions — the React view and the tests share them.
  */
-import type { EmotionId } from "../../../../contract";
+
 import {
   dominantEmotion,
   dominantMotion,
@@ -12,22 +12,23 @@ import {
   POSE_RATE_MAX,
   POSE_RATE_MIN,
   POSE_RATE_STEP,
+  type PoseRate,
   replicaFromTexts,
   replicaTexts,
-  type PoseRate,
   type UserConfig,
   type UserRuleOverride,
 } from "../../../../config/user-config";
 import {
-  REACTION_EMOTION_IDS,
   type PickEmotion,
   type PickMotion,
   type PickReplica,
+  REACTION_EMOTION_IDS,
   type ReactionEffect,
   type ReactionRule,
   type ReactionsConfig,
   type ReactionWhen,
 } from "../../../../config/validators/reactions/types";
+import type { EmotionId } from "../../../../contract";
 
 export const AVATAR_SCALE_MIN = 60;
 export const AVATAR_SCALE_MAX = 120;
@@ -80,8 +81,8 @@ const CARD_TEXT: Record<string, { title: string; sub: string }> = {
 const CONDITION_TEXT: Record<string, string> = {
   "charge >= 3": "заряд ≥ 3",
   'recent("tap.legs", 4000) >= 1': "ещё 1 клик за 4 с",
-  'status == "idle"': "когда Лен в покое",
-  'hour >= 23 and status == "idle"': "после 23:00 · Лен в покое",
+  'status == "idle"': "когда в покое",
+  'hour >= 23 and status == "idle"': "после 23:00 · в покое",
   'count("action.praise") >= 4 and recent("action.praise", 60000) >= 3':
     "≥ 4 всего и ≥ 3 за минуту",
 };
@@ -100,7 +101,7 @@ function singleAction(w: ReactionWhen): string | null {
   return Array.isArray(w.action) ? (w.action.length === 1 ? w.action[0]! : null) : w.action;
 }
 
-export interface LenCardDef {
+export interface MotionsCardDef {
   /** Stable draft key. */
   key: string;
   /** Rule ids the card writes (both ids for a normalized pat / action.pat pair). */
@@ -123,13 +124,14 @@ export interface LenCardDef {
  * action rules → «ДЕЙСТВИЯ»; a `pat.*` rule and its `action.pat.*` twin with the same condition
  * and equivalent `do` collapse into one card that writes both ids.
  */
-export function buildCards(base: ReactionsConfig, user?: UserConfig): LenCardDef[] {
+export function buildCards(base: ReactionsConfig, user?: UserConfig): MotionsCardDef[] {
   const rules = base.rules;
   const isPatTwin = (a: ReactionRule, b: ReactionRule): boolean => {
     const ta = triggersOf(a.when);
     const tb = triggersOf(b.when);
     const aPat = ta.includes("pat") && a.when.zone === undefined;
-    const bAct = tb.includes("action") && singleAction(b.when) === "pat" && b.when.zone === undefined;
+    const bAct =
+      tb.includes("action") && singleAction(b.when) === "pat" && b.when.zone === undefined;
     if (!aPat || !bAct) return false;
     if ((a.when.condition ?? null) !== (b.when.condition ?? null)) return false;
     // Do equivalence ignores the fields the user may override (compare effective `do`).
@@ -153,7 +155,7 @@ export function buildCards(base: ReactionsConfig, user?: UserConfig): LenCardDef
       }
     }
   }
-  const cards: LenCardDef[] = [];
+  const cards: MotionsCardDef[] = [];
   for (const rule of rules) {
     if (skip.has(rule.id)) continue;
     const pair = paired.get(rule.id);
@@ -216,7 +218,7 @@ export interface CardDraft {
   dirty: { emotion: boolean; motion: boolean; replica: boolean };
 }
 
-export interface LenDraft {
+export interface MotionsDraft {
   avatarScalePct: number;
   /** user.json pose_rate: how often poses swap (0.5…2.0, default 1.0). */
   poseRate: PoseRate;
@@ -224,7 +226,7 @@ export interface LenDraft {
 }
 
 /** Initial draft: saved user values over the shipped base (no field dirty). */
-export function createDraft(cards: readonly LenCardDef[], user: UserConfig): LenDraft {
+export function createDraft(cards: readonly MotionsCardDef[], user: UserConfig): MotionsDraft {
   const cardDrafts: Record<string, CardDraft> = {};
   for (const card of cards) {
     cardDrafts[card.key] = {
@@ -241,21 +243,24 @@ export function createDraft(cards: readonly LenCardDef[], user: UserConfig): Len
   };
 }
 
-export function craftDraft(buildCardsResult: readonly LenCardDef[], user: UserConfig): LenDraft {
+export function craftDraft(
+  buildCardsResult: readonly MotionsCardDef[],
+  user: UserConfig,
+): MotionsDraft {
   return createDraft(buildCardsResult, user);
 }
 
 /** Saved effective values per card (what the draft is compared against for the change counter). */
-export function savedDraft(cards: readonly LenCardDef[], user: UserConfig): LenDraft {
+export function savedDraft(cards: readonly MotionsCardDef[], user: UserConfig): MotionsDraft {
   return createDraft(cards, user);
 }
 
 export function updateCard(
-  draft: LenDraft,
-  cards: readonly LenCardDef[],
+  draft: MotionsDraft,
+  cards: readonly MotionsCardDef[],
   key: string,
   patch: Partial<{ emotion: string; motion: string; replica: string[] }>,
-): LenDraft {
+): MotionsDraft {
   const card = draft.cards[key];
   if (!card) return draft;
   void cards;
@@ -271,19 +276,19 @@ export function updateCard(
   return { ...draft, cards: { ...draft.cards, [key]: clean } };
 }
 
-export function setAvatarScale(draft: LenDraft, pct: number): LenDraft {
+export function setAvatarScale(draft: MotionsDraft, pct: number): MotionsDraft {
   return { ...draft, avatarScalePct: pct };
 }
 
 /** Clamp a pose speed to 0.5…2.0 on the 0.1 grid; a non-number leaves the draft alone. */
-export function setPoseRate(draft: LenDraft, axis: PoseRateAxis, value: number): LenDraft {
+export function setPoseRate(draft: MotionsDraft, axis: PoseRateAxis, value: number): MotionsDraft {
   if (!Number.isFinite(value)) return draft;
   const next = normalizePoseRateValue(value);
   if (next === draft.poseRate[axis]) return draft;
   return { ...draft, poseRate: { ...draft.poseRate, [axis]: next } };
 }
 
-export interface LenIssue {
+export interface MotionsIssue {
   cardKey?: string;
   field?: "emotion" | "motion" | "replica" | "scale" | "pose";
   index?: number;
@@ -294,14 +299,19 @@ export interface LenIssue {
 
 /** Validate the draft (83 §2.4/§3.4/§3.6): empty/long phrases and unknown motions block Save. */
 export function validateDraft(
-  cards: readonly LenCardDef[],
-  draft: LenDraft,
+  cards: readonly MotionsCardDef[],
+  draft: MotionsDraft,
   availableMotionIds: ReadonlySet<string>,
   user?: UserConfig,
-): LenIssue[] {
-  const issues: LenIssue[] = [];
+): MotionsIssue[] {
+  const issues: MotionsIssue[] = [];
   const scale = draft.avatarScalePct;
-  if (!Number.isFinite(scale) || scale < AVATAR_SCALE_MIN || scale > AVATAR_SCALE_MAX || scale % AVATAR_SCALE_STEP !== 0) {
+  if (
+    !Number.isFinite(scale) ||
+    scale < AVATAR_SCALE_MIN ||
+    scale > AVATAR_SCALE_MAX ||
+    scale % AVATAR_SCALE_STEP !== 0
+  ) {
     issues.push({
       field: "scale",
       kind: "count",
@@ -397,14 +407,14 @@ export function validateDraft(
   return issues;
 }
 
-export const blockingIssues = (issues: readonly LenIssue[]): LenIssue[] =>
+export const blockingIssues = (issues: readonly MotionsIssue[]): MotionsIssue[] =>
   issues.filter((i) => i.blocking);
 
 /** Number of changed fields across the 13 cards, the avatar scale and both pose speeds ("N изменений"). */
 export function countChanges(
-  cards: readonly LenCardDef[],
-  draft: LenDraft,
-  saved: LenDraft,
+  cards: readonly MotionsCardDef[],
+  draft: MotionsDraft,
+  saved: MotionsDraft,
 ): number {
   let n = draft.avatarScalePct !== saved.avatarScalePct ? 1 : 0;
   if (draft.poseRate.idle !== saved.poseRate.idle) n += 1;
@@ -426,8 +436,8 @@ export function countChanges(
  * orphan rule ids already in the saved file are preserved; a paired card writes both ids.
  */
 export function buildUserConfig(
-  cards: readonly LenCardDef[],
-  draft: LenDraft,
+  cards: readonly MotionsCardDef[],
+  draft: MotionsDraft,
   savedUser: UserConfig,
 ): UserConfig {
   const rules: Record<string, UserRuleOverride> = {};
@@ -465,7 +475,10 @@ export function buildUserConfig(
 }
 
 /** Cards that appear in the «Фразы» segment: shipped replica groups plus any newly added one. */
-export function phraseGroups(cards: readonly LenCardDef[], draft: LenDraft): LenCardDef[] {
+export function phraseGroups(
+  cards: readonly MotionsCardDef[],
+  draft: MotionsDraft,
+): MotionsCardDef[] {
   return cards.filter((card) => {
     if (card.hasBaseReplica) return true;
     const c = draft.cards[card.key];

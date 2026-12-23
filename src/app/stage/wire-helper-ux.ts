@@ -1,7 +1,8 @@
 /**
- * Len UX wiring (pet window): len.* frames -> store / thought queue -> layers, the reaction
- * engine and player behind the tap source and the rail, native LenExec calls, Click-through
- * force-off while an L2 card or the STOP plank shows. One place that composes the slices.
+ * Helper UX wiring (pet window): helper.* frames (legacy len.* alias included) -> store / thought
+ * queue -> layers, the reaction engine and player behind the tap source and the rail, native
+ * LenExec calls, Click-through force-off while an L2 card or the STOP plank shows. One place that
+ * composes the slices.
  */
 import type { AppConfig } from "../../config/load";
 import type { ConfigStore } from "../../config/store";
@@ -9,15 +10,15 @@ import type { ReactionActionId } from "../../config/validators/reactions/types";
 import type { TapReactions } from "../../dispatcher/sources/gesture/tap-source";
 import { wireDances } from "../../features/dances";
 import {
-  createLenLayers,
-  createLenStore,
+  createHelperLayers,
+  createHelperStore,
   createThoughtQueue,
-  type LenLayerGeometry,
-  type LenLayers,
-  type LenSnapshot,
-  type LenStore,
+  type HelperLayerGeometry,
+  type HelperLayers,
+  type HelperSnapshot,
+  type HelperStore,
   type RailActionId,
-} from "../../features/len-ux";
+} from "../../features/helper-ux";
 import {
   createLocalSpeech,
   createReactionEngine,
@@ -29,35 +30,35 @@ import type { WebSocketClient } from "../../io/chat/websocket/websocket-client";
 import { screenWindow } from "../../io/window/geometry/tauri-frame-window";
 import { lenexecConfirm, lenexecErrorText, lenexecPanic } from "../../io/window/lenexec";
 import {
-  createLenOverlayWindow,
-  LEN_OVERLAY_WINDOW_LABEL,
+  createHelperOverlayWindow,
+  OVERLAY_WINDOW_LABEL,
   petMonitorWorkArea,
-} from "../../io/window/openers/len-overlay-window";
+} from "../../io/window/openers/helper-overlay-window";
 import type { HitTestController } from "../../io/window/pet/hit-test";
 import type { Logger } from "../../logger";
 import type { Renderer } from "../../renderer";
 import { classifyZone, orderZones } from "../../renderer/geometry/hit/zone-hit";
 import { isTauri } from "../../tauri-env";
 
-export interface LenUxWiring {
+export interface HelperUxWiring {
   /** Handed to the tap source: zone classification and event dispatch. */
   reactions: TapReactions;
   /** A hotkey / tray press: the same path as the rail's STOP. */
   stop(): Promise<void>;
-  /** Opens the MMB actions panel (the native menu item «Действия Лена…» calls it). */
+  /** Opens the MMB actions panel (the character menu item «Действия: {name}…» calls it). */
   openActions(): void;
-  store: LenStore;
+  store: HelperStore;
   engine: ReactionEngine;
-  layers: LenLayers;
+  layers: HelperLayers;
   dispose(): void;
 }
 
 /**
  * The modal-relevant part of a snapshot: the overlay window only needs a new state when this
- * changes. The 5 s len.status/len.pending heartbeat changes `seq` every time but nothing here,
+ * changes. The 5 s helper.status/helper.pending heartbeat changes `seq` every time but nothing here,
  * so heartbeats no longer cost an IPC frame and an overlay render.
  */
-export function overlayStateKey(snap: LenSnapshot): string {
+export function overlayStateKey(snap: HelperSnapshot): string {
   return JSON.stringify([
     snap.known,
     snap.status?.panic ?? false,
@@ -66,7 +67,7 @@ export function overlayStateKey(snap: LenSnapshot): string {
   ]);
 }
 
-export function wireLenUx(deps: {
+export function wireHelperUx(deps: {
   root: HTMLElement;
   /** The stage element that receives pointer gestures (MMB opens the actions panel, F-01). */
   stage?: HTMLElement;
@@ -81,7 +82,7 @@ export function wireLenUx(deps: {
     | "onTick"
     | "onMotionChange"
   > & { hitTest?(x: number, y: number): boolean };
-  socket: Pick<WebSocketClient, "onLen" | "onTurnEnd" | "onState"> | undefined;
+  socket: Pick<WebSocketClient, "onHelper" | "onTurnEnd" | "onState"> | undefined;
   hitTest: Pick<HitTestController, "holdCapture">;
   speech: Parameters<typeof createLocalSpeech>[0];
   /** Rail actions that are not reactions. */
@@ -91,8 +92,10 @@ export function wireLenUx(deps: {
   };
   log: Logger;
   now?: () => number;
-  /** How long an avatar tap peeks the idle status bubble (`avatar.json → len_ux.status_peek_ms`). */
+  /** How long an avatar tap peeks the idle status bubble (`avatar.json → helper_ux.status_peek_ms`). */
   statusPeekMs?: () => number;
+  /** The character's display name (persona card): the panel label and the overlay card's copy. */
+  characterName?: () => string;
   /** True while the masculine motion style is on (the «Погладить» tile is disabled with a reason). */
   masculineEnabled?: () => boolean;
   /** She sits or peeks on a window: a reaction then plays its emotion and replica, not its motion. */
@@ -101,9 +104,9 @@ export function wireLenUx(deps: {
   isMasculine?: () => boolean;
   /** Takes her off the window she holds (and lets her fall or step down) before a dance starts. */
   leavePerch?: () => Promise<void>;
-}): LenUxWiring {
+}): HelperUxWiring {
   const now = deps.now ?? Date.now;
-  const store = createLenStore(now);
+  const store = createHelperStore(now);
   const thoughts = createThoughtQueue();
 
   const world = (): WorldState => {
@@ -178,8 +181,8 @@ export function wireLenUx(deps: {
   // DG-01/DG-02/F-08: the rail, the actions panel and the bubble anchor to the avatar's skeleton
   // (chest/head) and silhouette. The renderer's projections are already in window client CSS px;
   // the work area is the monitor's, shifted into the same space (refreshed on move/resize/scale).
-  let workClient: LenLayerGeometry["workArea"] = null;
-  const geometry = (): LenLayerGeometry | null => {
+  let workClient: HelperLayerGeometry["workArea"] = null;
+  const geometry = (): HelperLayerGeometry | null => {
     const silhouette = deps.renderer.getSilhouetteBounds();
     const anchors = deps.renderer.getZoneAnchors();
     const head = anchors?.head ?? null;
@@ -196,18 +199,19 @@ export function wireLenUx(deps: {
   // The actions panel keeps the window interactive while it shows (like an L2 card): it sits
   // outside the avatar's alpha, so the hit-test must not flip the window click-through on it.
   let releaseActionsCapture: (() => void) | null = null;
-  const layers = createLenLayers({
+  const layers = createHelperLayers({
     root: deps.root,
     thoughts,
     now,
     geometry,
-    // F-05: the rail is hidden by default in the Len build; its actions live in the MMB panel.
+    // F-05: the rail is hidden by default in the Helper build; its actions live in the MMB panel.
     showRail: false,
     ...(deps.statusPeekMs ? { statusPeekMs: deps.statusPeekMs } : {}),
+    ...(deps.characterName ? { characterName: deps.characterName } : {}),
     ...(deps.masculineEnabled ? { isPatDisabled: deps.masculineEnabled } : {}),
     onActionsOpenChange(open) {
       if (open && !releaseActionsCapture) {
-        releaseActionsCapture = deps.hitTest.holdCapture("len-actions");
+        releaseActionsCapture = deps.hitTest.holdCapture("helper-actions");
       } else if (!open && releaseActionsCapture) {
         releaseActionsCapture();
         releaseActionsCapture = null;
@@ -269,7 +273,7 @@ export function wireLenUx(deps: {
       }
     } catch (error) {
       workClient = null;
-      deps.log.debug("len_work_area_failed", { error: String(error) });
+      deps.log.debug("helper_work_area_failed", { error: String(error) });
     }
     layers.relayout();
   };
@@ -294,7 +298,7 @@ export function wireLenUx(deps: {
         }
         unsubWindow.push(...uns);
       })
-      .catch((error) => deps.log.debug("len_window_watch_failed", { error: String(error) }));
+      .catch((error) => deps.log.debug("helper_window_watch_failed", { error: String(error) }));
   }
 
   // L2 card and STOP plank live in a separate overlay window (AC-20/27): created on the first
@@ -303,7 +307,7 @@ export function wireLenUx(deps: {
   let overlayWindow: Promise<void> | null = null;
   const ensureOverlayWindow = (): Promise<void> => {
     if (!overlayWindow) {
-      overlayWindow = createLenOverlayWindow().catch((error) => {
+      overlayWindow = createHelperOverlayWindow().catch((error) => {
         overlayWindow = null; // let the next snapshot try again
         throw error;
       });
@@ -314,7 +318,7 @@ export function wireLenUx(deps: {
   let overlayKey = "";
   let eventApi: Promise<typeof import("@tauri-apps/api/event")> | null = null;
   const loadEventApi = () => (eventApi ??= import("@tauri-apps/api/event"));
-  const syncOverlay = (snap: LenSnapshot, force = false): void => {
+  const syncOverlay = (snap: HelperSnapshot, force = false): void => {
     if (!isTauri()) return;
     const key = overlayStateKey(snap);
     if (!force && key === overlayKey) return;
@@ -329,11 +333,15 @@ export function wireLenUx(deps: {
         const rect = modal ? await petMonitorWorkArea() : null;
         await created;
         const { emitTo } = await loadEventApi();
-        await emitTo(LEN_OVERLAY_WINDOW_LABEL, "len-overlay:state", { snapshot: snap, rect });
+        await emitTo(OVERLAY_WINDOW_LABEL, "helper-overlay:state", {
+          snapshot: snap,
+          rect,
+          name: deps.characterName?.() ?? "",
+        });
       })
       .catch((error) => {
         overlayKey = ""; // let the next snapshot retry instead of staying silent
-        deps.log.warn("len_overlay_state_failed", { error: String(error) });
+        deps.log.warn("helper_overlay_state_failed", { error: String(error) });
       });
   };
   // The overlay page may finish booting after the first snapshot was sent: it asks for the
@@ -341,11 +349,13 @@ export function wireLenUx(deps: {
   let unsubOverlayReady: (() => void) | null = null;
   if (isTauri()) {
     void loadEventApi()
-      .then(({ listen }) => listen("len-overlay:ready", () => syncOverlay(store.get(), true)))
+      .then(({ listen }) => listen("helper-overlay:ready", () => syncOverlay(store.get(), true)))
       .then((unlisten) => {
         unsubOverlayReady = unlisten;
       })
-      .catch((error) => deps.log.warn("len_overlay_ready_listen_failed", { error: String(error) }));
+      .catch((error) =>
+        deps.log.warn("helper_overlay_ready_listen_failed", { error: String(error) }),
+      );
   }
 
   // Click-through off for as long as an L2 card or the plank shows; the user's switch comes back after.
@@ -361,7 +371,7 @@ export function wireLenUx(deps: {
     if (forced && !releaseCapture) {
       // Do not raise/focus the pet window here: the overlay is ordered above it (window_order_front),
       // and focusing the pet would put the avatar back over the card's buttons (run2, LUX-33).
-      releaseCapture = deps.hitTest.holdCapture("len-ux");
+      releaseCapture = deps.hitTest.holdCapture("helper-ux");
     } else if (!forced && releaseCapture) {
       releaseCapture();
       releaseCapture = null;
@@ -372,8 +382,8 @@ export function wireLenUx(deps: {
   });
 
   const unsubSocket = [
-    deps.socket?.onLen((frame) => {
-      if (frame.type === "len.thought") {
+    deps.socket?.onHelper((frame) => {
+      if (frame.type === "helper.thought") {
         thoughts.push(frame, now());
         layers.tick();
         return;
@@ -382,7 +392,7 @@ export function wireLenUx(deps: {
     }),
     deps.socket?.onTurnEnd(() => thoughts.turnEnded(now())),
     deps.socket?.onState((s) => {
-      // Ready = a new gateway epoch (a restarted gateway counts len.status seq from 1 again).
+      // Ready = a new gateway epoch (a restarted gateway counts helper.status seq from 1 again).
       if (s.kind === "ready") store.reconnected();
       else store.disconnected();
     }),
@@ -451,7 +461,7 @@ export function wireLenUx(deps: {
 
   const dancesWiring = wireDances({
     renderer: deps.renderer,
-    lenStore: store,
+    helperStore: store,
     log: deps.log,
     leavePerch: deps.leavePerch,
   });

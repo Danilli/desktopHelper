@@ -123,7 +123,7 @@ export function typedMention(text: string, cast: readonly PresetEntry[]): Mentio
 
 /** The length of the leading typed `@name` token, with one space after it when present; null when
  * the text names no one. */
-export function typedMentionLength(text: string, cast: readonly PresetEntry[]): number | null {
+export function typedMentionHelpergth(text: string, cast: readonly PresetEntry[]): number | null {
   const match = typedMentionMatch(text, cast);
   if (match === null) return null;
   const token = match.length + 1;

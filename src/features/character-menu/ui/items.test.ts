@@ -175,8 +175,16 @@ it.each([
 });
 
 it.each([
-  ["main", ["back", "len_actions", "threads", "unified", "terminal", "dances", "reset", "quit"], 2],
-  ["bound", ["back", "len_actions", "threads", "unified", "terminal", "dances", "reset", "turn-off"], undefined],
+  [
+    "main",
+    ["back", "helper_actions", "threads", "unified", "terminal", "dances", "reset", "quit"],
+    2,
+  ],
+  [
+    "bound",
+    ["back", "helper_actions", "threads", "unified", "terminal", "dances", "reset", "turn-off"],
+    undefined,
+  ],
 ] as const)("the %s window's More list holds %j", (kind, more, badge) => {
   const items = listItems("more", kind, state({ unified: true }));
 

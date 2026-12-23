@@ -83,7 +83,7 @@ export function createMenuWindowSession(deps: {
     clickThrough: (on) => send("clickThrough", on),
     listen: (on) => flip("listen", on),
     settings: (page) => send("settings", page),
-    lenActions: () => send("lenActions"),
+    helperActions: () => send("helperActions"),
     body: (id) => send("body", id),
     voice: (id) => send("voice", id),
     pace: (pace) => send("pace", pace),

@@ -16,13 +16,13 @@ The settings window opens from **Settings…** in the tray menu or from **Settin
 | Permissions | What she may see of your screen; both switches are off by default, and screen watch sends no pixels without Attach screenshot |
 | Plugins | MCP servers and skills for every character's backend; install from the catalog, then Allow each one before it runs ([Plugins](plugins.md)) |
 | Proactive | When she speaks first, and the workflows she fires on demand ([Features](features.md#proactive-and-context)) |
-| Motion and desktop | How she enters on launch, moves, climbs, falls, and spends power; a motion you turn off drops out of her vocabulary. Also holds the **Window push-back** switch (`yui.window-sugar`) for a window that covers her seat |
-| Лен | Answers on touch and buttons, base phrases, and Len's size. Three segments: **Фразы**, **Реакции**, and **Аватар** ([Len UX](len-ux.md)) |
+| Desktop | How she enters on launch, moves, climbs, falls, and spends power; a motion you turn off drops out of her vocabulary. Also holds the **Window push-back** switch (`yui.window-sugar`) for a window that covers her seat |
+| Движения | Answers on touch and buttons, base phrases, and her size. Three segments: **Фразы**, **Реакции**, and **Аватар** ([Helper UX](len-ux.md)) |
 | General | Language, Appearance, Text size, Your name, Developer Tools with the context inspector and the motion preview, and Help with its guides and First conversation Replay, for this device |
 
-## Len
+## Motions
 
-The **Лен** page edits `user.json` overrides for this character's Len layer; the shipped files never change ([Len user overrides](../reference/configuration.md#len-user-overrides)).
+The **Движения** page edits `user.json` overrides for this character's helper layer; the shipped files never change ([Helper user overrides](../reference/configuration.md#helper-user-overrides)).
 
 **Фразы** lists the short bubble lines per reaction, up to 10 phrases of 80 characters each. An empty list keeps the rule silent. The greeting is not here; it lives on **Persona**.
 
@@ -32,9 +32,9 @@ The **Лен** page edits `user.json` overrides for this character's Len layer; 
 
 **Отмена** and **Сбросить всё к умолчанию…** each ask a second time. **Сохранить** is blocked while a phrase is empty or too long, a motion is unavailable, or the file has a newer version.
 
-## Hidden in the Len build
+## Hidden in the Helper build
 
-In the Len build some settings are hidden in the window, while their stored values and keys stay live.
+In the Helper build some settings are hidden in the window, while their stored values and keys stay live.
 
 - The **Together** tab is hidden.
 - On **Proactive**, Thread reactions, Thread turns, Screen changes, External signals and Workflows are hidden.

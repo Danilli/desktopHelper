@@ -95,7 +95,7 @@ export interface HitTestController {
   /** Hold passthrough while `holder` needs it; the returned release is idempotent. */
   holdPassthrough(holder: string): () => void;
   /**
-   * Force the window interactive (click-through off) while `holder` needs it (Len UX: pending L2
+   * Force the window interactive (click-through off) while `holder` needs it (Helper UX: pending L2
    * and panic). The user's own switch is not touched: when the last holder releases, the window
    * returns to what the user chose. The returned release is idempotent.
    */
@@ -160,7 +160,7 @@ export function createHitTestController(opts: HitTestOptions): HitTestController
   let passthrough = false;
   // Every caller that asked for passthrough; the window holds it while any of them does.
   const passthroughHolders = new Set<symbol>();
-  // Len UX: holders that force the window interactive (pending L2, panic) over every other rule.
+  // Helper UX: holders that force the window interactive (pending L2, panic) over every other rule.
   const captureHolders = new Set<symbol>();
   let unsubscribe: (() => void) | null = null;
   let ignoreChain = Promise.resolve();

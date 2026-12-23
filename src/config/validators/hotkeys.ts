@@ -7,12 +7,12 @@ export interface HotkeysConfig {
   summon_global: string;
   /** Global hold-to-record push-to-talk (e.g. "CmdOrCtrl+Shift+Space"). Empty string / no key = disabled. */
   push_to_talk: string;
-  /** Len UX emergency STOP (e.g. "Ctrl+Alt+Shift+S"). Present only when the file sets the key; empty = disabled. */
-  len_stop?: string;
+  /** Helper UX emergency STOP (e.g. "Ctrl+Alt+Shift+S"). Present only when the file sets the key; empty = disabled. */
+  helper_stop?: string;
   /** Dance window global summon. */
   dances_window?: string;
-  /** Len UX: brings the character windows back from Step aside (empty = disabled). */
-  len_step_aside_resume?: string;
+  /** Helper UX: brings the character windows back from Step aside (empty = disabled). */
+  step_aside_resume?: string;
 }
 
 function accelerator(raw: Record<string, unknown>, key: string, issues: string[]): string {
@@ -29,23 +29,42 @@ function accelerator(raw: Record<string, unknown>, key: string, issues: string[]
   return v;
 }
 
+/** Reads `key`, falling back to its legacy `legacy` alias; undefined when neither is present. */
+function pickAccelerator(
+  raw: Record<string, unknown>,
+  key: string,
+  legacy: string,
+  issues: string[],
+): string | undefined {
+  if (key in raw) return accelerator(raw, key, issues);
+  if (legacy in raw) return accelerator(raw, legacy, issues);
+  return undefined;
+}
+
 export function validateHotkeys(file: string, raw: unknown): HotkeysConfig {
   if (!isObject(raw)) throw new ConfigError(file, ["not an object"]);
   const issues: string[] = [];
 
   const summon_global = accelerator(raw, "summon_global", issues);
   const push_to_talk = accelerator(raw, "push_to_talk", issues);
-  const len_stop = "len_stop" in raw ? accelerator(raw, "len_stop", issues) : undefined;
-  const dances_window = "dances_window" in raw ? accelerator(raw, "dances_window", issues) : undefined;
-  const len_step_aside_resume =
-    "len_step_aside_resume" in raw ? accelerator(raw, "len_step_aside_resume", issues) : undefined;
+  // Legacy aliases: a hotkeys.json written before the helper namespace names these `len_stop` and
+  // `len_step_aside_resume`; the helper_* key wins when a file carries both.
+  const helper_stop = pickAccelerator(raw, "helper_stop", "len_stop", issues);
+  const dances_window =
+    "dances_window" in raw ? accelerator(raw, "dances_window", issues) : undefined;
+  const step_aside_resume = pickAccelerator(
+    raw,
+    "step_aside_resume",
+    "len_step_aside_resume",
+    issues,
+  );
 
   const configured = [
     summon_global,
     push_to_talk,
-    len_stop ?? "",
+    helper_stop ?? "",
     dances_window ?? "",
-    len_step_aside_resume ?? "",
+    step_aside_resume ?? "",
   ].filter(Boolean);
   const duplicates = configured.filter((key, i) => configured.indexOf(key) !== i);
   if (duplicates.length) issues.push(`hotkey_duplicate: ${[...new Set(duplicates)].join(", ")}`);
@@ -54,8 +73,8 @@ export function validateHotkeys(file: string, raw: unknown): HotkeysConfig {
   return {
     summon_global,
     push_to_talk,
-    ...(len_stop !== undefined ? { len_stop } : {}),
+    ...(helper_stop !== undefined ? { helper_stop } : {}),
     ...(dances_window !== undefined ? { dances_window } : {}),
-    ...(len_step_aside_resume !== undefined ? { len_step_aside_resume } : {}),
+    ...(step_aside_resume !== undefined ? { step_aside_resume } : {}),
   };
 }

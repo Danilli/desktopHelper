@@ -117,7 +117,7 @@ export function avatarFixture(): AvatarConfig {
       push_delay_ms: 500,
       auto_sit_ms: 150,
     },
-    len_ux: {
+    helper_ux: {
       status_peek_ms: 4000,
       step_aside_hint_ms: 1500,
     },

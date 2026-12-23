@@ -19,8 +19,8 @@ import {
 import {
   createQuickControls,
   createSettingsStage,
-  type LenSettingsPort,
   listOpenApps,
+  type MotionsSettingsPort,
 } from "../../features/quick-controls";
 import { createStepAsideClient } from "../../features/step-aside";
 import { createSettingsMotionsSection } from "../../features/user-motions/settings-window";
@@ -51,6 +51,7 @@ import { mergePushToTalk } from "../../settings/voice/push-to-talk-settings";
 import { currentOs, isTauri, isWindows } from "../../tauri-env";
 import { createVoiceInputStatus } from "../../ui/chips/voice-input-status";
 import { subscribe as subscribeLocale, t } from "../../ui/i18n";
+import { personaDisplayName } from "../../ui/preset-display-name";
 import { createImportGate } from "../card-io/import-gate";
 import { wireCardIo } from "../card-io/wire-card-io";
 import type { Disposers } from "../disposers";
@@ -235,11 +236,11 @@ export async function wireSettingsWindow(deps: {
 
   const cardImportGate = createImportGate();
 
-  // Len user settings port (83 §1/§9): reads/writes user.json through the native command, edits
+  // Motions settings port (83 §1/§9): reads/writes user.json through the native command, edits
   // against the shipped (unmerged) reactions base, lists the oneshot motions + user clips, and
   // previews the avatar scale on the docked pet window through a Tauri event.
   const userConfigIo = createUserConfigIo();
-  const lenSettings: LenSettingsPort = {
+  const motionsSettings: MotionsSettingsPort = {
     base: () => {
       try {
         const baseCfg = config.getBase();
@@ -276,9 +277,10 @@ export async function wireSettingsWindow(deps: {
     previewScale: (pct) => {
       if (!isTauri()) return;
       void import("@tauri-apps/api/event")
-        .then(({ emit }) => emit("len-scale-preview", { pct }))
+        .then(({ emit }) => emit("helper-scale-preview", { pct }))
         .catch(() => {});
     },
+    characterName: () => personaDisplayName(quickControlsConfigDefaults(config).getPersona()),
     log: (event, data) => log.info(event, data),
   };
 
@@ -467,9 +469,9 @@ export async function wireSettingsWindow(deps: {
       motionsSection,
       pushToTalkRow,
       clearLocalAccess: () => localAccess.clearPreset(presetIdForWindow()),
-      // Len build (86 §B / 87) + the «Лен» tab (83/82).
+      // Helper build (86 §B / 87) + the «Движения» tab (83/82).
       hideSettings: true,
-      lenSettings,
+      motionsSettings,
     });
   };
 

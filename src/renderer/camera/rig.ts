@@ -40,7 +40,7 @@ export interface CameraRig {
   /** Eases her framing from her own (0) to the stage's (1): fit by her height, head-on, no zoom. */
   setStageFraming(k: number): void;
   setZoom(z: number): void;
-  /** Len avatar scale (60..120 % user setting): multiplier over the fit distance that keeps the feet fixed. */
+  /** Avatar scale (60..120 % user setting): multiplier over the fit distance that keeps the feet fixed. */
   setAvatarScale(scale: number): void;
   setOrbit(angles: OrbitAngles): void;
 }
@@ -59,7 +59,7 @@ export function createCameraRig(deps: CameraRigDeps): CameraRig {
   // Mouse-wheel zoom factor on top of the fit distance: >1 ⇒ closer ⇒ bigger.
   // Bounds/persistence live in src/io + main.ts (setZoom just applies). Default 1 = exact fit.
   let zoom = 1;
-  // Len user avatar scale (pct/100, 0.6..1.2): a relative multiplier over the fit distance. The
+  // Helper user avatar scale (pct/100, 0.6..1.2): a relative multiplier over the fit distance. The
   // camera target shifts up so her FEET stay on the same screen point (83 §4.3): with distance
   // d/s and target y += (h/2)(1/s - 1), the feet projection -(h/2)/(d/s) equals -(h/2)/d before.
   let avatarScale = 1;
@@ -177,7 +177,7 @@ export function createCameraRig(deps: CameraRigDeps): CameraRig {
     fitCamera();
   }
 
-  /** Len avatar scale 0.6..1.2 (default 1): non-finite ignored, clamped, no-op when unchanged. */
+  /** Avatar scale 0.6..1.2 (default 1): non-finite ignored, clamped, no-op when unchanged. */
   function setAvatarScale(scale: number): void {
     if (!Number.isFinite(scale)) return;
     const next = Math.min(1.2, Math.max(0.6, scale));

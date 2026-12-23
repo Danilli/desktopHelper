@@ -115,7 +115,7 @@ import { quickControlsConfigDefaults } from "./settings/config-defaults";
 import { wireMotionCatalog } from "./settings/wire-motion-catalog";
 import { claimEntranceLaunch, shouldAttemptEntrance, wireEntrance } from "./stage/wire-entrance";
 import { wireStageGestures } from "./stage/wire-gestures";
-import { wireLenUx } from "./stage/wire-len-ux";
+import { wireHelperUx } from "./stage/wire-helper-ux";
 import { wireLocomotion } from "./stage/wire-locomotion";
 import { wireMood } from "./stage/wire-mood";
 import { wireSettingsVisit } from "./stage/wire-settings-visit";
@@ -326,8 +326,8 @@ const realFactories: ConfiguredBootstrapFactories = {
       wireStepAsideHint({
         client: stepAside,
         surfaces,
-        hintMs: () => config.get().avatar.len_ux.step_aside_hint_ms,
-        accelerator: () => config.get().hotkeys.len_step_aside_resume ?? "",
+        hintMs: () => config.get().avatar.helper_ux.step_aside_hint_ms,
+        accelerator: () => config.get().hotkeys.step_aside_resume ?? "",
         log,
       }),
     );
@@ -755,10 +755,10 @@ const realFactories: ConfiguredBootstrapFactories = {
     });
     stateReader.bindPlace(settingsVisit.place);
 
-    // Len UX: layers, reaction engine and native LenExec calls. `stopTurn` exists only after
+    // Helper UX: layers, reaction engine and native HelperExec calls. `stopTurn` exists only after
     // core.connect(), so the rail reaches it through this holder.
-    const lenStopTurn: { fn: () => void } = { fn: () => {} };
-    const lenUx = wireLenUx({
+    const turnHolder: { fn: () => void } = { fn: () => {} };
+    const helperUx = wireHelperUx({
       root: surfaces.el,
       stage,
       config,
@@ -767,10 +767,11 @@ const realFactories: ConfiguredBootstrapFactories = {
       hitTest,
       speech: surfaces,
       host: {
-        stopTurn: () => lenStopTurn.fn(),
+        stopTurn: () => turnHolder.fn(),
         startRest: () => settings.restSettings.start("hour"),
       },
-      statusPeekMs: () => config.get().avatar.len_ux.status_peek_ms,
+      statusPeekMs: () => config.get().avatar.helper_ux.status_peek_ms,
+      characterName: () => phase1.menuHost.name(),
       masculineEnabled: () => settings.masculineSettings.get().enabled,
       isPerched: () => renderer.isPerched() || (peekState?.active() ?? false),
       isMasculine: () => masculineSettings.get().enabled,
@@ -788,11 +789,12 @@ const realFactories: ConfiguredBootstrapFactories = {
       }),
       log,
     });
-    register(lenUx.dispose);
+    register(helperUx.dispose);
     if (isTauri()) {
-      // Tray item «Лен: СТОП»: the Rust side only emits; the call to LenExec stays native.
+      // Tray STOP item: the Rust tray still labels it with the old persona name; the Rust side
+      // only emits, and the call to LenExec stays native.
       void import("@tauri-apps/api/event").then(({ listen }) =>
-        listen("len-stop", () => void lenUx.stop()).then((unlisten) => register(unlisten)),
+        listen("len-stop", () => void helperUx.stop()).then((unlisten) => register(unlisten)),
       );
     }
 
@@ -811,7 +813,7 @@ const realFactories: ConfiguredBootstrapFactories = {
       locomotion,
       cameraSettings: settings.cameraSettings,
       register,
-      reactions: lenUx.reactions,
+      reactions: helperUx.reactions,
       isMasculine: () => masculineSettings.get().enabled,
     });
     ensureActive();
@@ -843,9 +845,9 @@ const realFactories: ConfiguredBootstrapFactories = {
         exit: () => peekState?.exit() ?? Promise.resolve(),
       },
       summonAccelerator: cfg.hotkeys.summon_global,
-      lenStop: {
-        accelerator: cfg.hotkeys.len_stop ?? "",
-        onPress: () => void lenUx.stop(),
+      helperStop: {
+        accelerator: cfg.hotkeys.helper_stop ?? "",
+        onPress: () => void helperUx.stop(),
         onRegisterFailed: (accelerator) => {
           surfaces.beginSpeech();
           surfaces.pushSpeech(t("hotkey.register_failed", { accelerator }));
@@ -863,7 +865,7 @@ const realFactories: ConfiguredBootstrapFactories = {
         },
       },
       stepAsideResume: {
-        accelerator: cfg.hotkeys.len_step_aside_resume ?? "",
+        accelerator: cfg.hotkeys.step_aside_resume ?? "",
         onPress: () => {
           if (!stepAside.isAway()) {
             // AC-118 criterion event: warn so it is visible in the release (warn+) log too.
@@ -957,7 +959,7 @@ const realFactories: ConfiguredBootstrapFactories = {
       },
       motionCatalog,
     });
-    lenStopTurn.fn = () => void stopTurn();
+    turnHolder.fn = () => void stopTurn();
     // Away or locked: cut the turn, hold locomotion, fade out and suspend; Resume undoes each.
     register(
       createSuspension({
@@ -1019,7 +1021,7 @@ const realFactories: ConfiguredBootstrapFactories = {
           surfaces,
           voiceInputStatus: phase1.voiceInputStatus,
           openSettings: phase1.openSettings,
-          lenActions: () => lenUx.openActions(),
+          helperActions: () => helperUx.openActions(),
           openDances: () =>
             void import("../features/dances")
               .then(({ openDancesWindow }) => openDancesWindow())

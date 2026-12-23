@@ -192,7 +192,10 @@ export type CharacterMenuAction =
   | { action: "pace"; value: BasePace }
   | { action: "settings"; value?: "body" | "voice" }
   | { action: "threads"; value: ThreadsTab }
-  | { action: "stepAside" | "reset" | "turnOff" | "quit" | "lenActions" | "dances"; value?: undefined }
+  | {
+      action: "stepAside" | "reset" | "turnOff" | "quit" | "helperActions" | "dances";
+      value?: undefined;
+    }
   | { action: "take"; value: "left" | "right" }
   | { action: "putBack"; value?: undefined }
   | { action: "hover"; value: "slot" | "held" | null };
@@ -344,7 +347,7 @@ const MENU_ACTION_VALUES: Record<CharacterMenuAction["action"], (v: unknown) => 
   talk: isBool,
   rest: (v) => v === "end" || isRestChoice(v),
   stepAside: (v) => v === undefined,
-  lenActions: (v) => v === undefined,
+  helperActions: (v) => v === undefined,
   clickThrough: isBool,
   listen: isBool,
   unified: isBool,

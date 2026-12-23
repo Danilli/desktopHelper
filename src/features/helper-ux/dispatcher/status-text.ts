@@ -2,7 +2,7 @@
  * Status bubble text (spec 2.3): line 1 from the catalog, line 2 ≤ 60 chars cut in the middle,
  * tone and the seconds counter. Pure, so the timers are testable without a DOM.
  */
-import type { LenState, LenStatusFrame } from "../../../contract/len-events";
+import type { HelperState, HelperStatusFrame } from "../../../contract/helper-events";
 
 export type Tone = "calm" | "work" | "attention" | "alarm" | "offline";
 
@@ -11,7 +11,7 @@ export const COUNTER_FROM_S = 5;
 const LINE2_MAX = 60;
 export const STALLED_TEXT = "Ещё работаю…";
 
-const LINE1: Partial<Record<LenState, string>> = {
+const LINE1: Partial<Record<HelperState, string>> = {
   idle: "Свободен",
   thinking: "Думаю…",
   reading: "Читаю…",
@@ -21,10 +21,10 @@ const LINE1: Partial<Record<LenState, string>> = {
   success: "Готово ✓",
   error: "Не получилось",
   stopped: "СТОП: руки отключены",
-  offline: "Лен недоступен",
+  offline: "Нет связи",
 };
 
-const TONES: Partial<Record<LenState, Tone>> = {
+const TONES: Partial<Record<HelperState, Tone>> = {
   idle: "calm",
   success: "calm",
   thinking: "work",
@@ -37,9 +37,9 @@ const TONES: Partial<Record<LenState, Tone>> = {
   offline: "offline",
 };
 
-const WORK_STATES: ReadonlySet<LenState> = new Set(["thinking", "reading", "typing", "running"]);
+const WORK_STATES: ReadonlySet<HelperState> = new Set(["thinking", "reading", "typing", "running"]);
 
-export const tone = (s: LenState): Tone => TONES[s] ?? "calm";
+export const tone = (s: HelperState): Tone => TONES[s] ?? "calm";
 
 /** Cut in the middle to `max` chars: the start and the end (file name, domain) stay readable. */
 export function truncMiddle(text: string, max = LINE2_MAX): string {
@@ -58,7 +58,7 @@ export interface BubbleLines {
   dots: boolean;
 }
 
-export function bubbleLines(s: LenStatusFrame, now: number): BubbleLines {
+export function bubbleLines(s: HelperStatusFrame, now: number): BubbleLines {
   // `speaking`/`listening` are reserved and never drawn: they fall back to idle.
   const state = LINE1[s.state] ? s.state : "idle";
   const stalled = WORK_STATES.has(state) && s.turn_active && now - s.since >= STALLED_AFTER_MS;
@@ -73,7 +73,7 @@ export function bubbleLines(s: LenStatusFrame, now: number): BubbleLines {
 }
 
 /** Whole seconds in the current state, shown from the 5th; null when not counted. */
-export function counterSeconds(s: LenStatusFrame, now: number): number | null {
+export function counterSeconds(s: HelperStatusFrame, now: number): number | null {
   if (!WORK_STATES.has(s.state)) return null;
   const sec = Math.floor((now - s.since) / 1000);
   return sec >= COUNTER_FROM_S ? sec : null;

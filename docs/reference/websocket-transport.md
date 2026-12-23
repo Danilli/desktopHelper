@@ -177,7 +177,7 @@ A turn that has not rendered when the socket leaves `ready` also ends as a netwo
   "version": "0.8.2",
   "key": "<chat API key>",
   "chat_id": "yui-3f9a2c1d",
-  "accepts": ["error", "ask", "ask_end", "command_reply", "len"],
+  "accepts": ["error", "ask", "ask_end", "command_reply", "helper", "len"],
   "vocabulary": {
     "emotion_ids": ["neutral", "happy", "sad"],
     "motion_ids": ["idle", "happy"],
@@ -236,9 +236,11 @@ For `tools`:
 
 #### What `accepts` covers
 
-The base set is `ready`, `render`, `speech`, `turn_end`, `tool_status`, `tool_call`, `reasoning` and `delegations`. This client sends `["error", "ask", "ask_end", "command_reply", "len"]`, and absent means the base set only.
+The base set is `ready`, `render`, `speech`, `turn_end`, `tool_status`, `tool_call`, `reasoning` and `delegations`. This client sends `["error", "ask", "ask_end", "command_reply", "helper", "len"]`, and absent means the base set only.
 
-`len` covers the Len UX frames (`len.status`, `len.pending`, `len.thought`, `len.result`, see [Len UX frames](#len-ux-frames)). A backend never sends them to a client that did not list `len`.
+`helper` covers the Helper UX frames (`helper.status`, `helper.pending`, `helper.thought`, `helper.result`, see [Helper UX frames](#helper-ux-frames)). `len` is the legacy name of the same family, and the client still declares it.
+
+A backend that predates the helper namespace may still send `len.*`; the client maps every such frame onto its `helper.*` name. Neither family is sent to a client that listed neither `helper` nor `len`.
 
 `command_reply` also covers the `commands` field of `ready`.
 
@@ -901,22 +903,24 @@ The app log carries `ws_open`, `ws_ready`, `ws_close` with the close code, and `
 
 When the trace is enabled, a turn's spans carry the turn's `trace_id`, and an RDP step is tagged through the `rdpqa` `--trace-id` flag or `RDPQA_TRACE_ID`. See [Trace](trace.md).
 
-## Len UX frames
+## Helper UX frames
 
-Declared by `"len"` in `hello.accepts`. They are additive: no base frame changes, and a client without `len` sees none of them. The gateway sends a snapshot (`len.status` then `len.pending`) right after `ready`, again on every reconnect, and then on every change and at least every 5 s.
+Declared by `"helper"` in `hello.accepts`. The client also lists the legacy `"len"` family, and a backend may still send the frames named `len.*`; the client maps those to `helper.*`. They are additive: no base frame changes, and a client listing neither sees none of them.
+
+The gateway sends a snapshot (`helper.status` then `helper.pending`) right after `ready`, again on every reconnect, and then on every change and at least every 5 s.
 
 | Frame | Direction | Fields |
 | --- | --- | --- |
-| `len.status` | backend → client | `seq`, `state`, `context` (≤ 60 chars or `null`), `since` (epoch ms), `turn_active`, `pending`, `panic`, `hub`, `offline_reason`, optional `updated_at` |
-| `len.pending` | backend → client | `items[]`: `action_id`, `what`, optional `where[]`, `risk` (`L1`/`L2`/`L3`), optional `risk_text`, `expires_at` (epoch ms), oldest first |
-| `len.thought` | backend → client | `id`, `text` (≤ 60 chars), optional `full`, `kind` (`tool`/`idle`), optional `tool`, `ts` |
-| `len.result` | backend → client | `req_id`, `ok`, `error`, optional `action_id`, optional `status` (`confirmed`/`denied`/`expired`/`error`) |
-| `len.confirm`, `len.panic` | client → backend | not handled by the gateway: it answers `len.result` with `ok: false`, `error: "not_supported_via_gateway"` |
+| `helper.status` | backend → client | `seq`, `state`, `context` (≤ 60 chars or `null`), `since` (epoch ms), `turn_active`, `pending`, `panic`, `hub`, `offline_reason`, optional `updated_at` |
+| `helper.pending` | backend → client | `items[]`: `action_id`, `what`, optional `where[]`, `risk` (`L1`/`L2`/`L3`), optional `risk_text`, `expires_at` (epoch ms), oldest first |
+| `helper.thought` | backend → client | `id`, `text` (≤ 60 chars), optional `full`, `kind` (`tool`/`idle`), optional `tool`, `ts` |
+| `helper.result` | backend → client | `req_id`, `ok`, `error`, optional `action_id`, optional `status` (`confirmed`/`denied`/`expired`/`error`) |
+| `helper.confirm`, `helper.panic` | client → backend | not handled by the gateway: it answers `helper.result` with `ok: false`, `error: "not_supported_via_gateway"` |
 
 - `state` is one of `idle`, `thinking`, `reading`, `typing`, `running`, `waiting_confirmation`, `success`, `error`, `stopped`, `offline`. The gateway resolves it as `panic` > `pending` > `offline` (no LenHub frame for 15 s, or LenExec unreachable for 15 s) > the LenHub state. `speaking` and `listening` are reserved and never arrive.
-- A LenHub `stalled` flag (120 s without events) becomes the context «Ещё работаю…» with `since` unchanged.
-- A `len.status` whose `seq` is not above the last one is stale and dropped. After a reconnect, the first status sets a new sequence base.
-- An L2 confirmation and the STOP switch never travel over this socket. The client calls LenExec itself through the native `lenexec_confirm` / `lenexec_panic` commands, which read the keys from the Windows Credential Manager entry `yui.lenexec`. The webview never holds a key.
-- `len.thought` text is built by LenHub from `configs/thoughts.json`, a fixed phrase dictionary. A path or URL that matches a secret pattern becomes «работаю с файлом». No model writes it.
+- A LenHub `stalled` flag (120 s without events) becomes «Ещё работаю…» with `since` unchanged.
+- A `helper.status` whose `seq` is not above the last one is dropped as stale. After a reconnect, the first status sets a new base.
+- An L2 confirmation and the STOP switch never travel over this socket. The client calls LenExec through the native `lenexec_confirm` / `lenexec_panic` commands, which read keys from the Windows Credential Manager entry `yui.lenexec`. A webview never holds a key.
+- `helper.thought` text is built by LenHub from `configs/thoughts.json`, a fixed phrase dictionary. A path or URL that matches a secret pattern becomes «работаю с файлом». No model writes it.
 
 `configs/reactions.json` (zones, rules, `random`, `condition`, hidden `charge`) is read from the config store and hot-reloaded; its keys, card layout, and condition grammar are in [Reactions](reactions.md).

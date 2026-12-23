@@ -33,6 +33,11 @@ export function presetDisplayName(
   return displayName(resolveCardName(entry, opts), entry, t("character.unnamed"));
 }
 
+/** The default persona's name in the current UI language: the persona card's name, else `character.unnamed`. */
+export function personaDisplayName(persona?: PersonaConfig): string {
+  return persona?.cards[getLocale()]?.name.trim() || t("character.unnamed");
+}
+
 /** Raw name of `entry`: resolves unnamed default's card name when non-blank, else keeps raw `entry.name`. */
 export function rawCharacterName(
   entry: Pick<PresetEntry, "id" | "name">,

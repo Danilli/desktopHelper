@@ -4,7 +4,8 @@
  * The pet window stays 400×600 for the avatar; this window is shown only while `pending` > 0, the
  * expired stamp is up or `panic` is on.
  *
- * Input: `len-overlay:state` {snapshot, rect} from the pet window (wire-len-ux). Clicks: the card
+ * Input: `helper-overlay:state` {snapshot, rect, name} from the pet window (wire-helper-ux): the
+ * character's display name travels with the snapshot so the card copy names it. Clicks: the card
  * is modal (the dim takes everything); with the plank the window passes clicks through everywhere
  * except over the plank itself.
  */
@@ -13,12 +14,12 @@ import { emit, listen } from "@tauri-apps/api/event";
 import { getCurrentWindow } from "@tauri-apps/api/window";
 import "./len-overlay.css";
 import {
-  createLenModal,
+  createHelperModal,
   createPlankHitGate,
-  type LenModalMode,
-  type LenSnapshot,
+  type HelperModalMode,
+  type HelperSnapshot,
   overlayNeedsOrderFront,
-} from "../features/len-ux";
+} from "../features/helper-ux";
 import { screenCursor, screenWindow } from "../io/window/geometry/tauri-frame-window";
 import { lenexecConfirm, lenexecErrorText, lenexecPanic } from "../io/window/lenexec";
 import { createLogger, initLogger } from "../logger";
@@ -26,9 +27,11 @@ import { createLogger, initLogger } from "../logger";
 const log = createLogger("len-overlay-main");
 
 interface OverlayState {
-  snapshot: LenSnapshot;
+  snapshot: HelperSnapshot;
   /** Work area of the monitor the pet window is on (screen points). */
   rect: { x: number; y: number; width: number; height: number } | null;
+  /** The character's display name (persona card) for the card's copy; empty when unknown. */
+  name?: string;
 }
 
 async function bootstrap(): Promise<void> {
@@ -36,7 +39,7 @@ async function bootstrap(): Promise<void> {
   const app = document.querySelector<HTMLDivElement>("#app");
   if (!app) throw new Error("#app mount point not found");
   const win = getCurrentWindow();
-  const modal = createLenModal({
+  const modal = createHelperModal({
     root: app,
     actions: {
       async onConfirm(actionId, decision) {
@@ -50,7 +53,7 @@ async function bootstrap(): Promise<void> {
     },
   });
 
-  let mode: LenModalMode = "none";
+  let mode: HelperModalMode = "none";
   // A hidden fresh window has click-through off; matching it here lets the first card show without
   // an extra IPC round-trip before show().
   let passThrough = false;
@@ -123,7 +126,7 @@ async function bootstrap(): Promise<void> {
       if (!plankGate.cursorMoved(cursor)) return;
       const x = cursor.x - frameOrigin.x;
       const y = cursor.y - frameOrigin.y;
-      const r = modal.el.querySelector<HTMLElement>(".len-plank")?.getBoundingClientRect();
+      const r = modal.el.querySelector<HTMLElement>(".helper-plank")?.getBoundingClientRect();
       const over = r ? x >= r.left && x <= r.right && y >= r.top && y <= r.bottom : false;
       if (!plankGate.overChanged(over)) return;
       await setPassthrough(!over);
@@ -146,7 +149,7 @@ async function bootstrap(): Promise<void> {
 
   async function apply(state: OverlayState): Promise<void> {
     const next = modal.mode(state.snapshot);
-    // The 5 s len.status/len.pending heartbeat re-sends an unchanged snapshot: while nothing modal
+    // The 5 s helper.status/helper.pending heartbeat re-sends an unchanged snapshot: while nothing modal
     // is up there is nothing to draw, move or show.
     if (next === "none" && mode === "none") return;
     const wasHidden = mode === "none";
@@ -154,6 +157,7 @@ async function bootstrap(): Promise<void> {
       ? `${state.rect.x},${state.rect.y},${state.rect.width},${state.rect.height}`
       : shownRectKey;
     const orderNow = overlayNeedsOrderFront(mode, next, shownRectKey, rectKey);
+    modal.setName(state.name ?? "");
     modal.render(state.snapshot);
     if (next === "none") {
       stopCursor();
@@ -191,7 +195,7 @@ async function bootstrap(): Promise<void> {
 
   // Serialize: two quick snapshots must not interleave their place/show calls.
   let chain: Promise<void> = Promise.resolve();
-  void listen<OverlayState>("len-overlay:state", (event) => {
+  void listen<OverlayState>("helper-overlay:state", (event) => {
     const state = event.payload;
     chain = chain
       .then(() => apply(state))
@@ -204,7 +208,7 @@ async function bootstrap(): Promise<void> {
   });
   await win.hide();
   // A snapshot emitted while this page was still booting must not wait for the next heartbeat.
-  void emit("len-overlay:ready");
+  void emit("helper-overlay:ready");
 }
 
 void bootstrap().catch((error) => {

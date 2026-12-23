@@ -385,7 +385,7 @@ async function bootstrap(): Promise<BootstrapHandle> {
         if (changed.has("observability")) configureTrace(next.observability.trace);
       }),
     );
-    // Len user avatar scale (83 §4): apply the saved percentage as soon as the config is loaded
+    // Helper user avatar scale (83 §4): apply the saved percentage as soon as the config is loaded
     // (before the VRM's first fit) and follow saves; a live preview from the settings tab wins
     // until it sends null (save/cancel/close).
     let scalePreviewPct: number | null = null;
@@ -409,7 +409,7 @@ async function bootstrap(): Promise<BootstrapHandle> {
     if (isTauri()) {
       void import("@tauri-apps/api/event")
         .then(({ listen }) =>
-          listen<{ pct: number | null }>("len-scale-preview", (event) => {
+          listen<{ pct: number | null }>("helper-scale-preview", (event) => {
             const pct = event.payload?.pct;
             scalePreviewPct = typeof pct === "number" && Number.isFinite(pct) ? pct : null;
             applyAvatarScale();
@@ -419,7 +419,7 @@ async function bootstrap(): Promise<BootstrapHandle> {
           if (isDisposed()) unlisten();
           else register(unlisten);
         })
-        .catch((error) => log.warn("len_scale_preview_listen_failed", { error: String(error) }));
+        .catch((error) => log.warn("helper_scale_preview_listen_failed", { error: String(error) }));
     }
     ambient.setConfig(cfg.avatar.liveliness);
     characterName.setPersona(cfg.persona);

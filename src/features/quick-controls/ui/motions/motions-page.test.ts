@@ -8,7 +8,7 @@ import {
   type UserConfig,
 } from "../../../../config/user-config";
 import { validateReactions } from "../../../../config/validators/reactions/reactions";
-import { createLenPageCore, type LenSettingsPort } from "./len-page";
+import { createMotionsPageCore, type MotionsSettingsPort } from "./motions-page";
 
 const shipped = (): any =>
   JSON.parse(readFileSync(resolve(process.cwd(), "configs/reactions.json"), "utf-8"));
@@ -24,7 +24,7 @@ function harness(initial: {
   const base = validateReactions("reactions.json", shipped());
   let stored = initial.raw;
   const previews: Array<number | null> = [];
-  const port: LenSettingsPort = {
+  const port: MotionsSettingsPort = {
     base: () => ({ reactions: base, motions: motions() }),
     loadUser: async () => {
       if (initial.status && initial.status !== "ok" && initial.status !== "missing") {
@@ -42,11 +42,11 @@ function harness(initial: {
     previewScale: (pct) => previews.push(pct),
     log: () => {},
   };
-  const page = createLenPageCore(port);
+  const page = createMotionsPageCore(port);
   return { page, port, previews, stored: () => stored };
 }
 
-describe("len-page controller", () => {
+describe("motions-page controller", () => {
   it("loads the shipped base on a missing user.json: 13 cards, no changes, avatar 100%", async () => {
     const { page } = harness({ raw: null });
     await page.refresh();

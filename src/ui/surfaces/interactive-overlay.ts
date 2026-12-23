@@ -44,11 +44,11 @@ export const INTERACTIVE_OVERLAY_SELECTORS = [
   `${CHIP_COLUMN} .yui-threadchip:not([hidden])`,
   `${CHIP_COLUMN} .yui-chip-column__fold:not([hidden])`,
   ASK_CHIP,
-  // Len UX: the rail takes clicks; the L2 dim, card and STOP plank are modal; the MMB actions panel
+  // Helper UX: the rail takes clicks; the L2 dim, card and STOP plank are modal; the MMB actions panel
   // takes clicks while shown (and holds capture through the wiring).
-  ".len-layer:not([hidden]) .len-rail:not([hidden])",
-  ".len-layer:not([hidden]) .len-actions:not([hidden])",
-  ".len-layer:not([hidden]) .len-dim:not([hidden])",
-  ".len-layer:not([hidden]) .len-l2:not([hidden])",
-  ".len-layer:not([hidden]) .len-plank:not([hidden])",
+  ".helper-layer:not([hidden]) .helper-rail:not([hidden])",
+  ".helper-layer:not([hidden]) .helper-actions:not([hidden])",
+  ".helper-layer:not([hidden]) .helper-dim:not([hidden])",
+  ".helper-layer:not([hidden]) .helper-l2:not([hidden])",
+  ".helper-layer:not([hidden]) .helper-plank:not([hidden])",
 ] as const;

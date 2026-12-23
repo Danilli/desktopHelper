@@ -271,9 +271,9 @@ Then set `vrm_url` to `/vrms/<file>.vrm` and add a matching `available` entry.
 
 The **Window push-back** switch on **Motion and desktop** is the per-device switch `yui.window-sugar`, on by default. The rescue runs on Windows only.
 
-### Len user overrides
+### Helper user overrides
 
-The Лен page and the Len build store their differences in `<app data>/configs/user.json` (`%APPDATA%\com.yui.desktop\configs\user.json` on Windows). Shipped `configs/*.json` are never rewritten.
+The Движения page and the Helper build store their differences in `<app data>/configs/user.json` (`%APPDATA%\com.yui.desktop\configs\user.json` on Windows). Shipped `configs/*.json` are never rewritten.
 
 | Key | Meaning |
 | --- | --- |
@@ -289,7 +289,7 @@ The file is written atomically through a temporary file and capped at 64 KiB. Th
 
 ## Reactions
 
-`configs/reactions.json` defines the six click zones, the reaction rules, their conditions, and the hidden pat charge. Its keys, grammar, and the cards on Settings › Лен are in [Reactions](reactions.md).
+`configs/reactions.json` defines the six click zones, the reaction rules, their conditions, and the hidden pat charge. Its keys, grammar, and the cards on Settings › Движения are in [Reactions](reactions.md).
 
 ## Hotkeys
 
@@ -299,7 +299,7 @@ The file is written atomically through a temporary file and capped at 64 KiB. Th
 | --- | --- | --- |
 | `summon_global` | `CmdOrCtrl+Shift+Y` | OS-wide: brings the window forward and opens the text input from any app |
 | `push_to_talk` | `""` (off) | OS-wide, requires `stt_base_url`: hold to record speech, release to submit; holds under 200 ms are ignored and a 60 s hold auto-submits |
-| `len_stop` | `Ctrl+Alt+Shift+S` | OS-wide Len UX emergency STOP: presses STOP (LenExec panic on) even under Click-through or with the window hidden. Key absent or `""` disables it |
+| `helper_stop` | `Ctrl+Alt+Shift+S` | OS-wide Helper UX emergency STOP: presses STOP (LenExec panic on) even under Click-through or with the window hidden. Key absent or `""` disables it. A file that still names the key `len_stop` is read as this alias |
 | `dances_window` | `Ctrl+Alt+Shift+D` | OS-wide: opens the Dances window, or raises it when it is already open. Key absent or `""` disables it |
 
 An empty string disables a shortcut. Duplicate accelerators in the file are refused by the validator. If the system refuses a shortcut, registration fails and a notice names it.

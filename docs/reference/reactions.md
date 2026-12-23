@@ -2,7 +2,7 @@
 
 `configs/reactions.json` defines what a click, a pat, or an action button does to her face, motion, and speech bubble, locally and without a backend turn.
 
-The file is validated at load and hot-reloaded. A file with any error is refused and the previous valid version stays live. The Settings › Лен page edits the same rules through `user.json` ([Len user overrides](configuration.md#len-user-overrides)).
+The file is validated at load and hot-reloaded. A file with any error is refused and the previous valid version stays live. The Settings › Движения page edits the same rules through `user.json` ([Helper user overrides](configuration.md#helper-user-overrides)).
 
 ## File shape
 

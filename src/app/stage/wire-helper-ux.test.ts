@@ -1,10 +1,10 @@
 // @vitest-environment jsdom
 import { afterEach, describe, expect, it, vi } from "vitest";
 import { validateReactions } from "../../config/validators/reactions/reactions";
-import type { LenServerFrame, LenStatusFrame } from "../../contract/len-events";
-import { type LenSnapshot, viewOf } from "../../features/len-ux/dispatcher/store";
+import type { HelperServerFrame, HelperStatusFrame } from "../../contract/helper-events";
+import { type HelperSnapshot, viewOf } from "../../features/helper-ux/dispatcher/store";
 import type { WebSocketClientState } from "../../io/chat/websocket/websocket-client";
-import { type LenUxWiring, overlayStateKey, wireLenUx } from "./wire-len-ux";
+import { type HelperUxWiring, overlayStateKey, wireHelperUx } from "./wire-helper-ux";
 
 const reactions = validateReactions("reactions.json", {
   version: 1,
@@ -12,8 +12,8 @@ const reactions = validateReactions("reactions.json", {
   rules: [{ id: "tap.head", when: { trigger: "tap" }, do: { emotion: { id: "happy" } } }],
 });
 
-const status = (over: Partial<LenStatusFrame> = {}): LenStatusFrame => ({
-  type: "len.status",
+const status = (over: Partial<HelperStatusFrame> = {}): HelperStatusFrame => ({
+  type: "helper.status",
   seq: 1,
   state: "idle",
   context: null,
@@ -29,14 +29,14 @@ const status = (over: Partial<LenStatusFrame> = {}): LenStatusFrame => ({
 const log = { debug: vi.fn(), info: vi.fn(), warn: vi.fn(), error: vi.fn() };
 
 function harness(): {
-  wiring: LenUxWiring;
-  len: (frame: LenServerFrame) => void;
+  wiring: HelperUxWiring;
+  len: (frame: HelperServerFrame) => void;
   state: (s: WebSocketClientState) => void;
 } {
-  let lenCb: ((f: LenServerFrame) => void) | undefined;
+  let lenCb: ((f: HelperServerFrame) => void) | undefined;
   let stateCb: ((s: WebSocketClientState) => void) | undefined;
   const root = document.createElement("div");
-  const wiring = wireLenUx({
+  const wiring = wireHelperUx({
     root,
     config: {
       get: () => ({ reactions }) as never,
@@ -52,7 +52,7 @@ function harness(): {
       onMotionChange: () => () => {},
     },
     socket: {
-      onLen: (cb: (f: LenServerFrame) => void) => {
+      onHelper: (cb: (f: HelperServerFrame) => void) => {
         lenCb = cb;
         return () => {};
       },
@@ -75,8 +75,8 @@ function harness(): {
   };
 }
 
-describe("wireLenUx — BUG-LUX-09 gateway restart", () => {
-  let wiring: LenUxWiring | null = null;
+describe("wireHelperUx — BUG-LUX-09 gateway restart", () => {
+  let wiring: HelperUxWiring | null = null;
   afterEach(() => {
     wiring?.dispose();
     wiring = null;
@@ -98,15 +98,19 @@ describe("wireLenUx — BUG-LUX-09 gateway restart", () => {
   });
 });
 
-describe("wireLenUx — overlayStateKey", () => {
-  const snapshot = (st: LenStatusFrame, pending: LenSnapshot["pending"] = [], expired = false) =>
+describe("wireHelperUx — overlayStateKey", () => {
+  const snapshot = (
+    st: HelperStatusFrame,
+    pending: HelperSnapshot["pending"] = [],
+    expired = false,
+  ) =>
     ({
       known: true,
       status: st,
       pending,
       expired: expired ? { action_id: "x", until: 5 } : null,
       lastResult: null,
-    }) as LenSnapshot;
+    }) as HelperSnapshot;
 
   it("ignores status heartbeats but changes on panic, pending and expired", () => {
     const base = snapshot(status({ seq: 1, state: "idle" }));

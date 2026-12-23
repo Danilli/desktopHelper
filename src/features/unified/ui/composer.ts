@@ -13,7 +13,7 @@ import { t } from "../../../ui/i18n";
 import { createTextInput } from "../../../ui/input/text-input";
 import "../../../ui/surfaces/surfaces.css";
 import { createMentionPicker } from "./mention-picker";
-import { countedMention, type Mention, typedMention, typedMentionLength } from "./targets";
+import { countedMention, type Mention, typedMention, typedMentionHelpergth } from "./targets";
 
 export interface Composer {
   setCommands(commands: BackendCommand[], name?: string): void;
@@ -149,7 +149,7 @@ export function createComposer(deps: {
       field.dispatchEvent(new Event("input", { bubbles: true }));
     },
     consumeMentionToken() {
-      const length = typedMentionLength(field.value, deps.cast());
+      const length = typedMentionHelpergth(field.value, deps.cast());
       if (length === null) return;
       field.value = field.value.slice(length);
       field.dispatchEvent(new Event("input", { bubbles: true }));

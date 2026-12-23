@@ -43,7 +43,7 @@ With a Len backend connected, a status bubble above her head shows what Len is d
 
 Middle-click opens a small actions panel: encourage, pat, praise, stop the turn, call, rest, dances, and an emergency STOP. Hold СТОП for 1.5 seconds, or press `Ctrl+Alt+Shift+S` from any app, to cut Len's hands off; hold **Вернуть руки** to resume.
 
-The phrases, reactions, and her avatar scale are on Settings › **Лен** ([Len UX](len-ux.md)). The **Танцы** entry opens a window that plays the built-in dance clips and your own `.vrma` files with matching music ([Dances](dances.md)).
+The phrases, reactions, and her avatar scale are on Settings › **Движения** ([Helper UX](len-ux.md)). The **Танцы** entry opens a window that plays the built-in dance clips and your own `.vrma` files with matching music ([Dances](dances.md)).
 
 ## Your coding agents
 
