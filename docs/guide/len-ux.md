@@ -57,7 +57,7 @@ To resume, hold «Вернуть руки» for 1.5 seconds. The panel says «у
 
 ## Actions panel
 
-Middle-click the character, or choose «Действия Лена…» in the Character menu, to open a small panel at her chest.
+Middle-click the character, or choose «Действия Лена…» in the Character menu, to open a small panel at her chest. The panel holds six tiles in a 2×3 grid, with the СТОП button beside them.
 
 | Tile | What it does |
 | --- | --- |
@@ -65,7 +65,6 @@ Middle-click the character, or choose «Действия Лена…» in the Ch
 | Погладить | Sends the `pat` reaction |
 | Похвалить | Sends the `praise` reaction |
 | Остановить ход | Stops Len's current turn; disabled when no turn is active |
-| Позвать | Opens the text input |
 | Отдохнуть | Starts Rest |
 | Танцы | Opens the [Dances](dances.md) window |
 | СТОП | Hold 1.5 s to run the emergency STOP |
