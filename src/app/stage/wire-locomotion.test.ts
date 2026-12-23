@@ -315,6 +315,7 @@ describe("wireLocomotion", () => {
         contentOrigin: async () => ({ ...position }),
       }),
       getConfig: () => opts.config ?? config,
+      getSeatLiftPx: () => 0,
       dispatcher: {
         getPosture: () => "standing",
         noteAvatarMoved: () => {},
@@ -326,6 +327,10 @@ describe("wireLocomotion", () => {
       peekActive: () => false,
       fallSettings: { get: () => ({ enabled: opts.fallEnabled ?? true }) } as never,
       skipInitialPlace: opts.skipInitialPlace,
+      windowSugarSettings: {
+        get: () => ({ enabled: false }),
+        subscribe: () => () => {},
+      } as never,
       climbSettings: {
         get: () => ({ enabled: true }),
         subscribe: (cb: (state: { enabled: boolean }) => void) => {

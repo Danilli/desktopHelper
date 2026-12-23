@@ -5,6 +5,18 @@ import type { WindowSitConfig } from "./types";
 
 const KEYS = ["seat_lift_px"] as const;
 
+/**
+ * The AC-138 seat lift in stage px: `seat_lift_px` scaled by the avatar's size, the same
+ * amount the pin target subtracts from the host edge. One owner for the formula — the pin
+ * target, the sit window fit and the auto-sit preview all read it here.
+ */
+export function seatLiftPx(
+  windowSit: Pick<WindowSitConfig, "seat_lift_px">,
+  avatarScalePct: number,
+): number {
+  return windowSit.seat_lift_px * (avatarScalePct / 100);
+}
+
 // window_sit — how far above the window's top edge the hip pin sits, so the contact rests on it.
 export function validateWindowSit(
   raw: Record<string, unknown>,

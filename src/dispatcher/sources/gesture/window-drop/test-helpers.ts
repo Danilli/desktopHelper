@@ -65,18 +65,21 @@ export function makeFootprint(
     charHpx?: number;
     charWpx?: number | null;
     anchorPx?: { x: number; y: number };
+    headroomPx?: number;
   } = {},
 ): Footprint | null {
   const seatPx = opts.seatPx ?? { x: 40, y: 30 };
   const charHpx = opts.charHpx ?? 200;
   const charWpx = opts.charWpx === undefined ? 160 : opts.charWpx;
   const anchorPx = opts.anchorPx ?? { x: 200, y: 420 };
+  const headroomPx = opts.headroomPx ?? 0;
   if (charWpx === null) return null;
   const feet = { x: origin.x + anchorPx.x, y: origin.y + anchorPx.y };
   return {
     feet,
     box: { x: feet.x - charWpx / 2, y: feet.y - charHpx, width: charWpx, height: charHpx },
     seat: { x: origin.x + seatPx.x, y: origin.y + seatPx.y },
+    headroomPx,
   };
 }
 

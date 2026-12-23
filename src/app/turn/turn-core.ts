@@ -1,6 +1,7 @@
 /** The chat turn every backend-facing window runs: voice, dispatcher, STT, VRM load, vocabulary, WebSocket transport, stop, and submit. */
 import type { AppConfig } from "../../config/load";
 import type { ConfigStore } from "../../config/store";
+import { seatLiftPx as seatLiftPxFor } from "../../config/validators/avatar/window-sit";
 import type { EndpointsConfig, SkillCall, Usage } from "../../contract";
 import type { CandidateRecorder } from "../../dispatcher/backend/candidate-recorder";
 import type { EventBus } from "../../dispatcher/core/event-bus";
@@ -293,7 +294,7 @@ export async function wireTurnCore(
     getGuardrails,
     getConfig: () => config.get(),
     seatLiftPx: () =>
-      config.get().avatar.window_sit.seat_lift_px * (config.getUserConfig().avatar_scale_pct / 100),
+      seatLiftPxFor(config.get().avatar.window_sit, config.getUserConfig().avatar_scale_pct),
     getSecret: (name) => config.secrets.get(name),
     getFetch: () => selectFetch(),
     onUsage,

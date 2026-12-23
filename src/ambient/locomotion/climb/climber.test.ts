@@ -420,6 +420,7 @@ function makeHarness(
         feet,
         box: { x: feet.x - charWpx / 2, y: feet.y - charHpx, width: charWpx, height: charHpx },
         seat: { x: feet.x, y: feet.y - 120 },
+        headroomPx: 0,
       };
     },
     travel: fakeTravel,

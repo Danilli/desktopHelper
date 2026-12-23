@@ -38,7 +38,7 @@ import type {
   PlacementRequest,
   PlacementResult,
 } from "../../../../io/window/geometry/perch";
-import { containsSeat } from "../../../../io/window/geometry/perch";
+import { containsSeat, fitSitWindow } from "../../../../io/window/geometry/perch";
 import type { ScreenMonitor } from "../../../../io/window/geometry/screen-geometry";
 import { THREADS_WINDOW_LABEL } from "../../../../io/window/openers/threads-window";
 import { createLogger } from "../../../../logger";
@@ -117,6 +117,8 @@ export interface WindowDropSourceDeps {
   isFallEnabled?: () => boolean;
   /** Auto-sit hold time over a top catch zone while dragging (105 S16); absent disables auto-sit. */
   getAutoSitMs?: () => number;
+  /** The AC-138 seat lift in stage px (`seat_lift_px` scaled by the avatar's size); 0 when absent. */
+  getSeatLiftPx?: () => number;
   /** Plays a motion locally (auto-sit arm/cancel) — the renderer's playMotion. */
   playMotion?: (signal: { id: string; fade_ms?: number }) => unknown;
   /** Wall clock (fake timers in tests). */
@@ -349,14 +351,14 @@ export function createWindowDropSource(deps: WindowDropSourceDeps): WindowDropSo
 
   /**
    * Commit a sit on `target`: cue (unless suppressed) → crossfade → local edge → tier1 drop
-   * → arm. `pos` is the pet window's frame origin in screen points when it commits; the
-   * window stays there, so the crossfade runs in place. The host can move or close
-   * while it runs, so the edge and the arm read the stack again once it lands, and
-   * a host that has gone is a miss.
+   * → arm. A drop leaves the pet window where the user put it, so the crossfade runs in
+   * place; then the window is given the headroom the seated figure needs over the host edge
+   * (see {@link fitSitWindow}) so her torso is not clipped by the stage's top. The host can
+   * move or close while the crossfade runs, so the edge and the arm read the stack again
+   * once it lands, and a host that has gone is a miss.
    */
   async function commitSit(
     dropped: WindowRect,
-    pos: { x: number; y: number },
     charHpx: number,
     suppressCue: boolean,
   ): Promise<SettleOutcome> {
@@ -372,8 +374,13 @@ export function createWindowDropSource(deps: WindowDropSourceDeps): WindowDropSo
       perch.pushExit();
       return { kind: "none", surface: "air" };
     }
-    // Global top edge → pet-window-local px.
-    const edgeLocalYpx = target.y - pos.y;
+    // Global top edge → pet-window-local px, from the frame the fit settles on.
+    const frame = await fitSitWindow(getWindow(), {
+      hostEdgeY: target.y,
+      headroomPx: (await deps.footprint())?.headroomPx ?? 0,
+      liftPx: deps.getSeatLiftPx?.() ?? 0,
+    });
+    const edgeLocalYpx = target.y - frame.y;
     bus.push({
       source: "os_event_watcher",
       event_name: "user.window_sit_drop",
@@ -499,7 +506,7 @@ export function createWindowDropSource(deps: WindowDropSourceDeps): WindowDropSo
       return miss();
     }
 
-    return commitSit(target, origin, charHpx, false);
+    return commitSit(target, charHpx, false);
   }
 
   /**
@@ -627,7 +634,13 @@ export function createWindowDropSource(deps: WindowDropSourceDeps): WindowDropSo
       (w) => w.windowNumber === armed.windowNumber,
     );
     if (!target) return { kind: "none", surface: "air" };
-    const frame = await getWindow().frame();
+    // An armed drag moves the window with the cursor while the seat stays glued to the host
+    // edge, so its top can end up anywhere: give it the seated figure's headroom first.
+    const frame = await fitSitWindow(getWindow(), {
+      hostEdgeY: target.y,
+      headroomPx: (await deps.footprint())?.headroomPx ?? 0,
+      liftPx: deps.getSeatLiftPx?.() ?? 0,
+    });
     const edgeLocalYpx = target.y - frame.y;
     bus.push({
       source: "os_event_watcher",

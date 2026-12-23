@@ -18,6 +18,8 @@ interface ScreenProbeDeps {
   mountHeight: () => number;
   hipsBone: () => THREE.Object3D | null;
   seatDrop: number;
+  /** How far the visible top of the head sits over the head joint, world units (rest pose, hair included). */
+  headTopOffsetY: () => number;
   /** The camera fit to a window of `aspect` at stage framing `k`, null with nothing to fit. */
   cameraAt: (aspect: number, k: number) => THREE.PerspectiveCamera | null;
 }
@@ -44,6 +46,7 @@ export function createScreenProbes(deps: ScreenProbeDeps): ScreenProbes {
   const pxPerMetreForward = new THREE.Vector3();
   const bodyFeetScratch = new THREE.Vector3();
   const headScratch = new THREE.Vector3();
+  const headTopScratch = new THREE.Vector3();
   const floorSeamScratch = new THREE.Vector3();
 
   /** Her rest-pose load box carried by the scene's x and z — the peek pin, not the perch pin. */
@@ -132,7 +135,15 @@ export function createScreenProbes(deps: ScreenProbeDeps): ScreenProbes {
       const charHpx = characterHeight(head, w, h);
       if (charHpx === null) return null;
 
-      return { seatPx: { x: seatPx.x, y: seatPx.y }, charHpx };
+      // The visible top of the head — the head bone plus the rest-pose hair offset — not the
+      // neck joint the bone sits at: a seated figure's clearance inside the stage is measured
+      // to the top of her head, which is what the canvas clips.
+      head.getWorldPosition(headTopScratch);
+      headTopScratch.y += deps.headTopOffsetY();
+      const headTopPx = projectToScreen(headTopScratch, camera, w, h);
+      const headroomPx = headTopPx ? Math.max(0, seatPx.y - headTopPx.y) : 0;
+
+      return { seatPx: { x: seatPx.x, y: seatPx.y }, charHpx, headroomPx };
     },
     getTapPoints() {
       const currentVrm = getVrm();

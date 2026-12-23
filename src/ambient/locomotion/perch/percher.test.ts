@@ -416,6 +416,7 @@ function makeHarness(
         feet,
         box: { x: feet.x - charWpx / 2, y: feet.y - charHpx, width: charWpx, height: charHpx },
         seat: { x: pos.x + 200, y: pos.y + 300 },
+        headroomPx: 0,
       };
     },
     listWindows: over.windows ?? (async () => [HOST]),

@@ -71,7 +71,6 @@ describe("placement", () => {
     expect(moveTo).toHaveBeenCalledWith(520, 370);
     expect(deps.commitSit).toHaveBeenCalledWith(
       expect.objectContaining({ windowNumber: 7 }),
-      { x: 520, y: 370 },
       200,
       true,
     );

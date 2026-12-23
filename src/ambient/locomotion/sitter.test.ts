@@ -63,6 +63,7 @@ function makeHarness(over: { probe?: null } = {}) {
             feet: { x: ANCHOR.x + 1000, y: ANCHOR.y + 600 },
             box: { x: ANCHOR.x + 1000 - 80, y: ANCHOR.y + 600 - 500, width: 160, height: 500 },
             seat: { x: SEAT.x + 1000, y: SEAT.y + 600 },
+            headroomPx: 0,
           },
     doc,
   };

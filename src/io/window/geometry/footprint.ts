@@ -9,6 +9,11 @@ export interface Footprint {
   /** Her body box: width at the feet (getCharacterWidthPx) centred on feet.x, height charHpx standing on feet.y. */
   box: ScreenRect;
   seat: ScreenPoint;
+  /**
+   * How far the live pose reaches above her seat, in the stage's CSS px (seat to the top of
+   * the head). A sit that pins the seat to a host edge needs this much stage above that edge.
+   */
+  headroomPx: number;
 }
 
 export type ReadFootprint = () => Promise<Footprint | null>;
@@ -42,6 +47,7 @@ export function createFootprintReader(deps: {
         height: probe.charHpx,
       },
       seat: { x: origin.x + probe.seatPx.x, y: origin.y + probe.seatPx.y },
+      headroomPx: probe.headroomPx,
     };
   };
 }
