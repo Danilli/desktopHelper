@@ -243,11 +243,16 @@ impl Host {
                         return;
                     }
                 }
-                server::connect(spawned, STARTUP_DEADLINE, client, move |reason, detected_at| {
-                    if let Some(host) = host.upgrade() {
-                        host.exited(&plugin_id, &server_id, epoch, reason, detected_at);
-                    }
-                })
+                server::connect(
+                    spawned,
+                    STARTUP_DEADLINE,
+                    client,
+                    move |reason, detected_at| {
+                        if let Some(host) = host.upgrade() {
+                            host.exited(&plugin_id, &server_id, epoch, reason, detected_at);
+                        }
+                    },
+                )
                 .await
             }
             Err(failure) => Err(failure),

@@ -538,8 +538,7 @@ mod tests {
         assert!(TRACE_NAMES.contains(&"mcp.exit"));
         assert!(TRACE_ATTR_KEYS.contains(&"result_bytes"));
 
-        let span = TraceSpan::new("mcp.exit", "mcp", "ok", 500, 515)
-            .with_attr("plugin", "browser");
+        let span = TraceSpan::new("mcp.exit", "mcp", "ok", 500, 515).with_attr("plugin", "browser");
         let v: serde_json::Value = serde_json::from_str(&serialize_span(&span)).unwrap();
         assert_eq!(v["name"], "mcp.exit");
         assert_eq!(v["route"], "mcp");

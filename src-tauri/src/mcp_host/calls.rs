@@ -494,7 +494,17 @@ mod tests {
             input_schema: json!({}),
             meta: Some(json!({"io.github.yw0nam.yui/wait_ms": 1500})),
         };
-        record_call_span(&log, Some("9c1f0a7b32e4d518"), &tool, 100, 175, "ok", None, 1500, 7);
+        record_call_span(
+            &log,
+            Some("9c1f0a7b32e4d518"),
+            &tool,
+            100,
+            175,
+            "ok",
+            None,
+            1500,
+            7,
+        );
 
         let files: Vec<_> = std::fs::read_dir(&dir).unwrap().collect();
         assert_eq!(files.len(), 1);
