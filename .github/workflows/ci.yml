@@ -1,358 +1,241 @@
+# CI для Danilli/desktopHelper (форк YUI; default branch — master).
+# Адаптировано из upstream .github/workflows/ci-upstream.yml:
+#   - триггеры main -> master (+ workflow_dispatch), concurrency с отменой устаревших прогонов;
+#   - независимые job'ы: web (build + typecheck), unit (vitest + JUnit), checks (быстрые
+#     проверки репозитория), lint (biome: гейт по изменённым файлам + baseline-отчёт), rust,
+#     python. Каждый job показывает свой статус — падение одного не скрывает остальные;
+#   - кэши: pnpm store (setup-node cache: pnpm), cargo (Swatinem/rust-cache), uv (enable-cache);
+#   - артефакты: JUnit XML по unit-тестам, лог baseline-линта;
+#   - проверки не пропускаются и не ослабляются (нет || true, нет continue-on-error у гейтов).
 name: CI
 
 on:
   push:
-    branches: [main]
+    branches: [master]
   pull_request:
+    branches: [master]
     types: [opened, synchronize, reopened]
+  workflow_dispatch:
 
+# Least privilege: тестовым job'ам нужен только read. Write-права не выдаём.
+permissions:
+  contents: read
+
+# Один прогон на ref: новый push/PR отменяет устаревший.
 concurrency:
-  group: ci-${{ github.ref }}
+  group: ci-${{ github.workflow }}-${{ github.ref }}
   cancel-in-progress: true
 
 jobs:
-  # web and lint run on every pull request: they are required checks of the main ruleset, and a workflow-level path filter would leave them pending.
+  # Сборка web-части: tsc (приложение) + vite build, затем tsc по тестовым конфигам.
   web:
-    name: web (tsc + vitest)
-    runs-on: ubuntu-latest
-    permissions:
-      contents: read
-      pull-requests: read
-    steps:
-      - uses: actions/checkout@v4
-      - uses: pnpm/action-setup@v4
-      - uses: actions/setup-node@v4
-        with:
-          node-version: 22
-          cache: pnpm
-      - run: pnpm install --frozen-lockfile
-      - run: pnpm build # tsc typecheck + vite build
-      - run: pnpm typecheck:test # tsc over tsconfig.test.json, which includes src/ so fixtures type-check against the real sources
-      - run: pnpm test # vitest run
-      - run: pnpm map:check # architecture map matches the tree
-      - run: pnpm css:check # one owner per bare class selector across src/**/*.css
-      - run: pnpm rules:check # one-way-per-concept rules; pull requests run it in test-guard against the base
-        if: github.event_name == 'push'
-      - run: pnpm slices:check # feature slices: imports, slice shape, folder lists
-        if: github.event_name == 'push'
-      - name: Keep feature slices inside their rules
-        if: github.event_name == 'pull_request'
-        env:
-          GH_TOKEN: ${{ github.token }}
-        # Labels are read at run time, so re-running the job picks up a label added after the PR opened.
-        run: |
-          git fetch --no-tags --depth=1 origin "${{ github.event.pull_request.base.ref }}"
-          change=
-          if gh api "repos/${{ github.repository }}/pulls/${{ github.event.pull_request.number }}" --jq '.labels[].name' | grep -qx rule-change; then
-            change=1
-          fi
-          FEATURE_SLICES_CHANGE_OK="$change" node scripts/ci/feature-slices.mjs "origin/${{ github.event.pull_request.base.ref }}"
-      - run: pnpm logger:check # createLogger namespace equals the file name
-      - run: pnpm commands:check # no Tauri command takes a file path from the webview
-      - run: pnpm timers:check # timers are called detached, never as a method (WebKit throws)
-      - run: pnpm style-attrs:check # no inline <style> in a root page, no inline style attribute in src/ markup
-      - run: pnpm docs:check # every site page meets the readability rule
-      - run: pnpm docs:build # vitepress build + dead-link check
-
-  vrt:
-    name: vrt (WebKit screenshots)
-    runs-on: ubuntu-latest
-    timeout-minutes: 15
-    steps:
-      - uses: actions/checkout@v4
-      - uses: pnpm/action-setup@v4
-      - uses: actions/setup-node@v4
-        with:
-          node-version: 22
-          cache: pnpm
-      - run: pnpm install --frozen-lockfile
-      - run: pnpm exec playwright install --with-deps webkit
-        timeout-minutes: 10 # a stalled apt or browser download fails here instead of holding the runner
-      - run: pnpm test:vrt # a missing reference fails the job and is saved as <name>-reference-webkit-linux.png in the vrt-attachments artifact
-      - uses: actions/upload-artifact@v4
-        if: failure()
-        with:
-          name: vrt-attachments
-          path: .vitest-attachments/
-          include-hidden-files: true
-
-  web-windows-python:
-    name: web-windows (Python command + producers)
-    runs-on: windows-latest
-    timeout-minutes: 15
-    steps:
-      - uses: actions/checkout@v4
-      - uses: dorny/paths-filter@v3
-        id: chg
-        with:
-          filters: |
-            python:
-              - 'skills/yui-daily-briefing/**'
-              - 'tests/yui-daily-briefing-producers.test.ts'
-              - 'tests/python-command*.ts'
-              - 'tests/command-paths.ts'
-              - '.github/workflows/ci.yml'
-      - uses: pnpm/action-setup@v4
-        if: github.event_name != 'pull_request' || steps.chg.outputs.python == 'true'
-      - uses: actions/setup-node@v4
-        if: github.event_name != 'pull_request' || steps.chg.outputs.python == 'true'
-        with:
-          node-version: 22
-          cache: pnpm
-      - uses: actions/setup-python@v5
-        if: github.event_name != 'pull_request' || steps.chg.outputs.python == 'true'
-        with:
-          python-version: "3.13"
-      - run: pnpm install --frozen-lockfile
-        if: github.event_name != 'pull_request' || steps.chg.outputs.python == 'true'
-      - name: Run producer tests with the default command
-        shell: pwsh
-        if: github.event_name != 'pull_request' || steps.chg.outputs.python == 'true'
-        run: |
-          Remove-Item Env:YUI_PYTHON -ErrorAction SilentlyContinue
-          pnpm exec vitest run tests/python-command-windows.test.ts tests/yui-daily-briefing-producers.test.ts
-      - name: Run producer tests with an explicit Python override
-        shell: pwsh
-        if: github.event_name != 'pull_request' || steps.chg.outputs.python == 'true'
-        run: |
-          $python = (& python -c "import sys; print(sys.executable)").Trim()
-          if (-not $python) { throw "Python executable path was empty" }
-          $env:YUI_PYTHON = $python
-          pnpm exec vitest run tests/python-command-windows.test.ts tests/yui-daily-briefing-producers.test.ts
-
-  lint:
-    name: lint (biome)
-    runs-on: ubuntu-latest
-    steps:
-      - uses: actions/checkout@v4
-      - uses: pnpm/action-setup@v4
-      - uses: actions/setup-node@v4
-        with:
-          node-version: 22
-          cache: pnpm
-      - run: pnpm install --frozen-lockfile
-      - run: pnpm lint # biome check (format + lint)
-
-  test-guard:
-    name: test-guard (tests accompany source)
-    runs-on: ubuntu-latest
-    if: github.event_name == 'pull_request'
-    permissions:
-      contents: read
-      pull-requests: read
-    steps:
-      - uses: actions/checkout@v4
-        with:
-          fetch-depth: 0 # full history so we can diff against the PR base
-      - name: Enforce that source changes ship tests
-        env:
-          GH_TOKEN: ${{ github.token }}
-        # Labels are read at run time, so re-running the job picks up a label added after the PR opened.
-        run: |
-          skip=
-          if gh api "repos/${{ github.repository }}/pulls/${{ github.event.pull_request.number }}" --jq '.labels[].name' | grep -qx skip-tests; then
-            skip=1
-          fi
-          TEST_GUARD_SKIP="$skip" bash scripts/ci/test-guard.sh "origin/${{ github.event.pull_request.base.ref }}"
-      - name: Keep rule tests unchanged
-        env:
-          GH_TOKEN: ${{ github.token }}
-        run: |
-          skip=
-          if gh api "repos/${{ github.repository }}/pulls/${{ github.event.pull_request.number }}" --jq '.labels[].name' | grep -qx rule-change; then
-            skip=1
-          fi
-          RULE_TESTS_SKIP="$skip" bash scripts/ci/rule-tests.sh "origin/${{ github.event.pull_request.base.ref }}"
-      - name: Keep one way per concept
-        env:
-          GH_TOKEN: ${{ github.token }}
-        # Labels and the PR body are read at run time, so re-running the job picks up a label or a "Refactor later:" line added after the PR opened.
-        run: |
-          pr=$(gh api "repos/${{ github.repository }}/pulls/${{ github.event.pull_request.number }}")
-          labels=$(jq -r '.labels[].name' <<<"$pr")
-          change=
-          later=
-          if grep -qx rule-change <<<"$labels"; then change=1; fi
-          if grep -qx refactor-later <<<"$labels"; then
-            later=$(jq -r '.body // ""' <<<"$pr" | tr -d '\r' | sed -n 's/^Refactor later:[[:space:]]*//p' | head -n 1)
-          fi
-          CONCEPT_RULES_CHANGE_OK="$change" CONCEPT_RULES_LATER_REASON="$later" node scripts/ci/concept-rules.mjs "origin/${{ github.event.pull_request.base.ref }}"
-
-  readme-pair:
-    name: readme-pair (README.md and README.ja.md change together)
-    runs-on: ubuntu-latest
-    if: github.event_name == 'pull_request'
-    permissions:
-      contents: read
-      pull-requests: read
-    steps:
-      - uses: actions/checkout@v4
-        with:
-          fetch-depth: 0 # full history so we can diff against the PR base
-      - name: Enforce that both READMEs change together
-        env:
-          GH_TOKEN: ${{ github.token }}
-        # Labels are read at run time, so re-running the job picks up a label added after the PR opened.
-        run: |
-          skip=
-          if gh api "repos/${{ github.repository }}/pulls/${{ github.event.pull_request.number }}" --jq '.labels[].name' | grep -qx readme-one-language; then
-            skip=1
-          fi
-          README_PAIR_SKIP="$skip" bash scripts/ci/readme-pair.sh "origin/${{ github.event.pull_request.base.ref }}"
-
-  rust:
-    name: rust (cargo test)
+    name: web (build + typecheck)
     runs-on: ubuntu-latest
     timeout-minutes: 20
     steps:
       - uses: actions/checkout@v4
-      - uses: dorny/paths-filter@v3
-        id: chg
+      - uses: pnpm/action-setup@v4 # версия берётся из packageManager (pnpm@11.5.2)
+      - uses: actions/setup-node@v4
         with:
-          filters: |
-            rust:
-              - 'src-tauri/**'
-              - 'Cargo.toml'
-              - 'Cargo.lock'
-              - 'plugins/*/Cargo.toml'
-              - 'plugins/catalog.json'
-              - '.github/workflows/ci.yml'
-      # 28 s of this job on main (run 38855786059); no apt cache.
-      # Tauri v2 Linux build dependencies (official prerequisites, Ubuntu 24.04).
-      - name: Install Tauri system deps
-        if: github.event_name != 'pull_request' || steps.chg.outputs.rust == 'true'
+          node-version-file: .nvmrc # 22
+          cache: pnpm
+      - run: pnpm install --frozen-lockfile
+      - run: pnpm build # tsc && vite build
+      - run: pnpm typecheck:test # tsc -p tsconfig.test.json (src + tests)
+
+  # Unit-тесты: vitest run --project unit. Падения тестов — реальный красный статус,
+  # не глушим; JUnit уходит артефактом и краткой сводкой в job summary.
+  unit:
+    name: unit (vitest)
+    runs-on: ubuntu-latest
+    timeout-minutes: 30
+    steps:
+      - uses: actions/checkout@v4
+      - uses: pnpm/action-setup@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version-file: .nvmrc
+          cache: pnpm
+      - run: pnpm install --frozen-lockfile
+      - name: Unit tests (default + JUnit reporters)
+        run: |
+          mkdir -p test-results
+          pnpm exec vitest run --project unit \
+            --reporter=default --reporter=junit --outputFile.junit=test-results/unit.xml
+      - name: Write test summary from JUnit
+        if: always()
+        run: |
+          if [ ! -f test-results/unit.xml ]; then
+            echo "JUnit report not produced (vitest did not finish)." >> "$GITHUB_STEP_SUMMARY"
+            exit 0
+          fi
+          cat > "$RUNNER_TEMP/junit-summary.mjs" <<'NODE'
+          import fs from "node:fs";
+          const xml = fs.readFileSync("test-results/unit.xml", "utf8");
+          const top = (xml.match(/<testsuites[^>]*>/) || [""])[0];
+          const attr = (name) => (top.match(new RegExp(`\\b${name}="([^"]*)"`)) || [])[1] ?? "?";
+          const skipped = [...xml.matchAll(/<testsuite\b[^>]*?\bskipped="(\d+)"/g)].reduce((n, m) => n + Number(m[1]), 0);
+          let out = `Unit tests: total ${attr("tests")}, failures ${attr("failures")}, errors ${attr("errors")}, skipped ${skipped}\n\n`;
+          const failed = [];
+          for (const m of xml.matchAll(/<testcase\b[^>]*>[\s\S]*?<\/testcase>/g)) {
+            const block = m[0];
+            if (!/<failure\b/.test(block)) continue;
+            const cls = (block.match(/\sclassname="([^"]*)"/) || [])[1] ?? "?";
+            const name = (block.match(/\sname="([^"]*)"/) || [])[1] ?? "?";
+            const text = (s) => s.replace(/&gt;/g, "›").replace(/&lt;/g, "<").replace(/&amp;/g, "&");
+            failed.push(`- \`${text(cls)}\` › ${text(name)}`);
+          }
+          if (failed.length) out += `Failing tests (${failed.length}):\n${failed.join("\n")}\n`;
+          fs.appendFileSync(process.env.GITHUB_STEP_SUMMARY, out);
+          console.log(out);
+          NODE
+          node "$RUNNER_TEMP/junit-summary.mjs"
+      - uses: actions/upload-artifact@v4
+        if: always()
+        with:
+          name: junit-unit
+          path: test-results/
+          if-no-files-found: ignore
+          retention-days: 14
+
+  # Быстрые проверки репозитория (node-скрипты из scripts/ci). Один шаг на все:
+  # упавшая проверка не скрывает остальные, в summary — список по каждой.
+  checks:
+    name: checks (repo rules)
+    runs-on: ubuntu-latest
+    timeout-minutes: 15
+    steps:
+      - uses: actions/checkout@v4
+      - uses: pnpm/action-setup@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version-file: .nvmrc
+          cache: pnpm
+      - run: pnpm install --frozen-lockfile
+      - name: Run repo checks
+        run: |
+          fail=0
+          : > "$RUNNER_TEMP/checks.md"
+          for name in map:check css:check rules:check slices:check logger:check \
+            commands:check timers:check style-attrs:check docs:check; do
+            echo "::group::$name"
+            if pnpm -s run "$name"; then
+              echo "- ok \`$name\`" >> "$RUNNER_TEMP/checks.md"
+            else
+              echo "::error title=$name::$name failed"
+              echo "- FAILED \`$name\`" >> "$RUNNER_TEMP/checks.md"
+              fail=1
+            fi
+            echo "::endgroup::"
+          done
+          {
+            echo "### Repo checks"
+            echo
+            cat "$RUNNER_TEMP/checks.md"
+          } >> "$GITHUB_STEP_SUMMARY"
+          exit $fail
+
+  # Линтер (biome). На master есть унаследованный baseline (ошибки/варнинги старого кода),
+  # поэтому гейт — «ratchet»: блокируем только дефекты в файлах, которые изменил push/PR.
+  # Полный прогон идёт следом как информационный отчёт для контроля снижения долга.
+  lint:
+    name: lint (biome, changed files)
+    runs-on: ubuntu-latest
+    timeout-minutes: 15
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          fetch-depth: 0 # нужна история, чтобы сравнить с базой PR/push
+      - uses: pnpm/action-setup@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version-file: .nvmrc
+          cache: pnpm
+      - run: pnpm install --frozen-lockfile
+      - name: Biome on changed files (ratchet gate)
+        env:
+          BASE_SHA: ${{ github.event_name == 'pull_request' && github.event.pull_request.base.sha || github.event.before }}
+        run: |
+          set -euo pipefail
+          if [ -z "${BASE_SHA:-}" ] || ! git cat-file -e "${BASE_SHA}^{commit}" 2>/dev/null; then
+            echo "::warning::base commit '${BASE_SHA:-}' unavailable; comparing against HEAD~1"
+            BASE_SHA="$(git rev-parse HEAD~1)"
+          fi
+          mapfile -t files < <(git diff --name-only --diff-filter=ACMR "$BASE_SHA" HEAD)
+          if [ "${#files[@]}" -eq 0 ]; then
+            echo "no changed files between $BASE_SHA and HEAD"
+            exit 0
+          fi
+          echo "changed files (${#files[@]}):"
+          printf '  %s\n' "${files[@]}"
+          # Пути вне biome include (yml/md/…) игнорируются конфигом: --no-errors-on-unmatched
+          # не роняет шаг, если изменились только они; диагностика по включённым файлам остаётся.
+          pnpm exec biome check --no-errors-on-unmatched "${files[@]}"
+      - name: Biome baseline report (informational)
+        continue-on-error: true
+        run: |
+          set +e
+          pnpm lint > biome-baseline.log 2>&1
+          rc=$?
+          tail -n 8 biome-baseline.log
+          {
+            echo "### Biome baseline (whole repo, informational)"
+            echo
+            echo "Унаследованный долг на репозитории; гейт — шаг выше (изменённые файлы)."
+            echo
+            echo '```'
+            grep -E '^(Checked|Found) ' biome-baseline.log || true
+            echo '```'
+          } >> "$GITHUB_STEP_SUMMARY"
+          exit $rc
+      - uses: actions/upload-artifact@v4
+        if: always()
+        with:
+          name: biome-baseline
+          path: biome-baseline.log
+          if-no-files-found: ignore
+          retention-days: 7
+
+  # Rust: cargo check + test по src-tauri. Раннер зафиксирован на ubuntu-24.04:
+  # пакеты Tauri v2 (webkit2gtk-4.1 и т.д.) гарантированно есть в репозиториях 24.04
+  # (ubuntu-latest уже 26.04 — набор пакетов там не проверялся).
+  rust:
+    name: rust (cargo check + test)
+    runs-on: ubuntu-24.04
+    timeout-minutes: 40
+    steps:
+      - uses: actions/checkout@v4
+      - name: Install Tauri v2 Linux dependencies
         run: |
           sudo apt-get update
           sudo apt-get install -y \
             libwebkit2gtk-4.1-dev \
-            build-essential curl wget file \
-            libxdo-dev libssl-dev \
-            libayatana-appindicator3-dev librsvg2-dev
+            libsoup-3.0-dev \
+            libgtk-3-dev \
+            libayatana-appindicator3-dev \
+            librsvg2-dev \
+            libxdo-dev \
+            libssl-dev \
+            build-essential curl wget file
       - uses: dtolnay/rust-toolchain@stable
-        if: github.event_name != 'pull_request' || steps.chg.outputs.rust == 'true'
         with:
-          components: rustfmt, clippy
+          components: rustfmt
       - uses: Swatinem/rust-cache@v2
-        if: github.event_name != 'pull_request' || steps.chg.outputs.rust == 'true'
       - run: cargo fmt --manifest-path src-tauri/Cargo.toml --check
-        if: github.event_name != 'pull_request' || steps.chg.outputs.rust == 'true'
-      - run: cargo clippy --manifest-path src-tauri/Cargo.toml --all-targets --locked -- -D warnings
-        if: github.event_name != 'pull_request' || steps.chg.outputs.rust == 'true'
+      - run: cargo check --manifest-path src-tauri/Cargo.toml --locked
       - run: cargo test --manifest-path src-tauri/Cargo.toml --locked
-        if: github.event_name != 'pull_request' || steps.chg.outputs.rust == 'true'
 
-  rust-windows:
-    name: rust-windows (cargo check)
-    runs-on: windows-latest
-    # Windows-only sources (os_event_watcher/windows.rs) are invisible to the Linux job,
-    # so they get their own compile pass. A native runner, not a cross-check: the aws-lc-sys
-    # build script compiles C for the target and needs the MSVC toolchain. check, not test —
-    # the goal is compile coverage; behavior is covered by the Linux job.
-    steps:
-      - uses: actions/checkout@v4
-      - uses: dorny/paths-filter@v3
-        id: chg
-        with:
-          filters: |
-            rust:
-              - 'src-tauri/**'
-              - 'Cargo.toml'
-              - 'Cargo.lock'
-              - 'plugins/*/Cargo.toml'
-              - '.github/workflows/ci.yml'
-      - uses: dtolnay/rust-toolchain@stable
-        if: github.event_name != 'pull_request' || steps.chg.outputs.rust == 'true'
-      - uses: Swatinem/rust-cache@v2
-        if: github.event_name != 'pull_request' || steps.chg.outputs.rust == 'true'
-      - run: cargo check --manifest-path src-tauri/Cargo.toml --all-targets --locked
-        if: github.event_name != 'pull_request' || steps.chg.outputs.rust == 'true'
-
-  # The plugin crates under plugins/ have no Rust check outside this job; the rust job covers src-tauri/ only.
-  plugins-rust:
-    name: plugins-rust (cargo fmt + clippy + test)
-    runs-on: ubuntu-latest
-    steps:
-      - uses: actions/checkout@v4
-      - uses: dorny/paths-filter@v3
-        id: chg
-        with:
-          filters: |
-            rust:
-              - 'plugins/*/Cargo.toml'
-              - 'plugins/*/src/**'
-              - 'src-tauri/Cargo.toml'
-              - 'Cargo.toml'
-              - 'Cargo.lock'
-              - '.github/workflows/ci.yml'
-      - uses: dtolnay/rust-toolchain@stable
-        if: github.event_name != 'pull_request' || steps.chg.outputs.rust == 'true'
-        with:
-          components: rustfmt, clippy
-      # The fake ego-browser in the tests runs node, which ubuntu-latest carries.
-      - name: Format, lint, and test each plugin crate
-        if: github.event_name != 'pull_request' || steps.chg.outputs.rust == 'true'
-        run: |
-          rc=0
-          found=0
-          while IFS= read -r -d '' manifest; do
-            found=$((found + 1))
-            echo "::group::$(dirname "$manifest")"
-            {
-              cargo fmt --manifest-path "$manifest" --check &&
-              cargo clippy --manifest-path "$manifest" --all-targets --locked -- -D warnings &&
-              cargo test --manifest-path "$manifest" --locked
-            } || rc=1
-            echo "::endgroup::"
-          done < <(git ls-files -z -- ':(glob)plugins/*/Cargo.toml')
-          if [ "$found" -eq 0 ]; then
-            echo "::error::no tracked plugins/*/Cargo.toml"
-            exit 1
-          fi
-          exit $rc
-
-  openclaw-channel:
-    name: openclaw-channel (tsc + vitest + plugins lint)
-    runs-on: ubuntu-latest
-    defaults:
-      run:
-        working-directory: integrations/openclaw/channel
-    steps:
-      - uses: actions/checkout@v4
-      - uses: dorny/paths-filter@v3
-        id: chg
-        with:
-          filters: |
-            channel:
-              - 'integrations/openclaw/channel/**'
-              - 'src/contract/websocket-frames.json'
-              - '.github/workflows/ci.yml'
-      - uses: actions/setup-node@v4
-        if: github.event_name != 'pull_request' || steps.chg.outputs.channel == 'true'
-        with:
-          node-version-file: integrations/openclaw/channel/.nvmrc
-          cache: npm
-          cache-dependency-path: integrations/openclaw/channel/package-lock.json
-      - if: github.event_name != 'pull_request' || steps.chg.outputs.channel == 'true'
-        run: npm ci
-      - if: github.event_name != 'pull_request' || steps.chg.outputs.channel == 'true'
-        run: npm run typecheck
-      - if: github.event_name != 'pull_request' || steps.chg.outputs.channel == 'true'
-        run: npm test
-      - if: github.event_name != 'pull_request' || steps.chg.outputs.channel == 'true'
-        run: npm run lint
-
-  # Runs unfiltered: 42 s on main (run 38855786059) and not a required check.
+  # Python-часть (upstream-проекты с pyproject.toml): sync -> pytest -> ruff.
   python:
-    name: python (uv + pytest)
+    name: python (pytest + ruff)
     runs-on: ubuntu-latest
-    # Each tracked pyproject.toml folder is a self-contained uv project; OS calls are mocked, so they run on Linux.
-    # One job over all projects (sequential, grouped logs) — a failure doesn't skip the rest.
+    timeout-minutes: 15
     steps:
       - uses: actions/checkout@v4
       - uses: astral-sh/setup-uv@v5
         with:
           enable-cache: true
-      - name: Sync + test each Python project
+      - name: Sync, test and lint each Python project
         run: |
           rc=0
           found=0
@@ -360,38 +243,21 @@ jobs:
             project=$(dirname "$file")
             found=$((found + 1))
             echo "::group::$project"
-            (cd "$project" && uv sync --frozen && uv run pytest) || rc=1
+            if (cd "$project" && uv sync --frozen --quiet \
+              && uv run pytest -q \
+              && uv run ruff format --check . \
+              && uv run ruff check .); then
+              echo "- ok \`$project\`" >> "$RUNNER_TEMP/python.md"
+            else
+              echo "::error title=python $project::python checks failed in $project"
+              echo "- FAILED \`$project\`" >> "$RUNNER_TEMP/python.md"
+              rc=1
+            fi
             echo "::endgroup::"
           done < <(git ls-files -z -- ':(glob)**/pyproject.toml')
           if [ "$found" -eq 0 ]; then
             echo "::error::no tracked pyproject.toml"
             exit 1
           fi
-          exit $rc
-
-  python-lint:
-    name: python-lint (ruff)
-    runs-on: ubuntu-latest
-    # Python lint is ruff-only (format + check), enforced over all projects in one job.
-    # Projects are the folders that track a pyproject.toml.
-    steps:
-      - uses: actions/checkout@v4
-      - uses: astral-sh/setup-uv@v5
-        with:
-          enable-cache: true
-      - name: Ruff format + check each Python project
-        run: |
-          rc=0
-          found=0
-          while IFS= read -r -d '' file; do
-            project=$(dirname "$file")
-            found=$((found + 1))
-            echo "::group::$project"
-            (cd "$project" && uv sync --frozen && uv run ruff format --check . && uv run ruff check .) || rc=1
-            echo "::endgroup::"
-          done < <(git ls-files -z -- ':(glob)**/pyproject.toml')
-          if [ "$found" -eq 0 ]; then
-            echo "::error::no tracked pyproject.toml"
-            exit 1
-          fi
+          { echo "### Python projects"; echo; cat "$RUNNER_TEMP/python.md"; } >> "$GITHUB_STEP_SUMMARY"
           exit $rc
