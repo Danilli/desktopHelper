@@ -53,14 +53,14 @@ function createMemoryStorage(): Storage & { __reset(): void } {
     has(target, prop) {
       return (typeof prop === "string" && data.has(prop)) || prop in target;
     },
-    deleteProperty(target, prop) {
+    deleteProperty(_target, prop) {
       if (typeof prop === "string") data.delete(prop);
       return true;
     },
     ownKeys() {
       return [...data.keys()];
     },
-    getOwnPropertyDescriptor(_target, prop) {
+    getOwnPropertyDescriptor(_target: unknown, prop: string | symbol) {
       if (typeof prop === "string" && data.has(prop)) {
         return { value: data.get(prop), enumerable: true, configurable: true, writable: true };
       }

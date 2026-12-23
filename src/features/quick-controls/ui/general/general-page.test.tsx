@@ -18,9 +18,9 @@ import type { GeneralPageViewProps } from "./general-page-view";
 (globalThis as { IS_REACT_ACT_ENVIRONMENT?: boolean }).IS_REACT_ACT_ENVIRONMENT = true;
 
 const persona: PersonaConfig = {
-  framing: { en: "f", ja: "f", ko: "f" },
-  user_fallback: { en: "User", ja: "ユーザー", ko: "사용자" },
-  cards: { en: EMPTY_CARD, ja: EMPTY_CARD, ko: EMPTY_CARD },
+  framing: { en: "f", ja: "f", ko: "f", ru: "f" },
+  user_fallback: { en: "User", ja: "ユーザー", ko: "사용자", ru: "User" },
+  cards: { en: EMPTY_CARD, ja: EMPTY_CARD, ko: EMPTY_CARD, ru: EMPTY_CARD },
 };
 
 const memory = () => ({ load: () => null, save: () => {} });

@@ -42,9 +42,9 @@ const yuiCard = (): Card => ({
 });
 
 const persona: PersonaConfig = {
-  framing: { en: "f", ja: "f", ko: "f" },
-  user_fallback: { en: "User", ja: "ユーザー", ko: "사용자" },
-  cards: { en: yuiCard(), ja: yuiCard(), ko: yuiCard() },
+  framing: { en: "f", ja: "f", ko: "f", ru: "f" },
+  user_fallback: { en: "User", ja: "ユーザー", ko: "사용자", ru: "User" },
+  cards: { en: yuiCard(), ja: yuiCard(), ko: yuiCard(), ru: yuiCard() },
 };
 
 function memoryStorage<T>(): PersistedStorage<T> {

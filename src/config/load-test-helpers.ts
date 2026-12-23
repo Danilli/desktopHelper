@@ -6,9 +6,11 @@
 import type { ConfigReader } from "./load";
 import type { AvatarConfig } from "./validators/avatar/types";
 import type { GuardrailsConfig } from "./validators/guardrails";
+import type { ObservabilityConfig } from "./validators/observability";
 import { TRACE_DEFAULTS } from "./validators/observability";
 import { validatePersona } from "./validators/persona/persona";
 import type { PersonaConfig } from "./validators/persona/types";
+import type { ReactionsConfig } from "./validators/reactions/types";
 
 // ── fixtures (mirror the real configs/*.json) ─────────────────────────────────
 
@@ -396,6 +398,33 @@ function reactionsFixture(): unknown {
     zones: [{ id: "head", shapes: [{ type: "circle", at: "head", r: 0.13 }] }],
     rules: [{ id: "tap.head", when: { trigger: "tap", zone: "head" }, do: { emotion: { id: "happy" } } }],
   };
+}
+
+/** Validated reactions config with the shipped defaults filled in (for AppConfig literals). */
+export function reactionsConfigFixture(): ReactionsConfig {
+  return {
+    version: 1,
+    limits: {
+      default_cooldown_ms: 250,
+      replica_cooldown_ms: 3000,
+      emotion_hold_ms: 2600,
+      max_counters: 32,
+    },
+    charge: {
+      enabled: true,
+      sources: ["pat", "action:pat"],
+      threshold: 3,
+      decay_ms: 60000,
+      reset_on: ["panic"],
+    },
+    zones: [{ id: "head", hit_priority: 50, shapes: [{ type: "circle", at: "head", r: 0.13 }] }],
+    rules: [{ id: "tap.head", when: { trigger: "tap", zone: "head" }, do: { emotion: { id: "happy" } } }],
+  };
+}
+
+/** Validated observability config with the shipped trace defaults. */
+export function observabilityFixture(): ObservabilityConfig {
+  return { trace: { ...TRACE_DEFAULTS } };
 }
 
 /** Reader over an in-memory map. Rejects when a file is absent (tests missing-file propagation). */

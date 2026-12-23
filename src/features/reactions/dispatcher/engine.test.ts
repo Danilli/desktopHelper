@@ -1,7 +1,11 @@
 import { readFileSync } from "node:fs";
 import { resolve } from "node:path";
 import { describe, expect, it } from "vitest";
-import type { ReactionsConfig } from "../../../config/validators/reactions/types";
+import type {
+  ReactionRule,
+  ReactionsConfig,
+  ReactionWhen,
+} from "../../../config/validators/reactions/types";
 import { validateReactions } from "../../../config/validators/reactions/reactions";
 import { createReactionEngine, pickWeighted, type ReactionLogEntry, type ReactionOutcome, type WorldState } from "./engine";
 
@@ -42,7 +46,12 @@ function make(config: ReactionsConfig, world: Partial<WorldState> = {}, rngValue
 }
 
 const tap = (ts: number, zone = "head") => ({ trigger: "tap" as const, zone, ts });
-const rule = (id: string, when: object, doo: object, extra: object = {}) => ({ id, when, do: doo, ...extra });
+const rule = (id: string, when: ReactionWhen, doo: ReactionRule["do"], extra: object = {}) => ({
+  id,
+  when,
+  do: doo,
+  ...extra,
+});
 
 describe("rule selection", () => {
   it("higher priority wins, a tie goes to the earlier rule in the file", () => {

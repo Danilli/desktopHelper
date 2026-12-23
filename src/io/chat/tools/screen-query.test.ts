@@ -29,6 +29,7 @@ describe("queryScreen", () => {
         feet: { x: 1050, y: 500 },
         box: { x: 990, y: 300, width: 120, height: 200 },
         seat: { x: 1050, y: 420 },
+        headroomPx: 0,
       }),
       floorTolerancePx: () => 24,
     };
@@ -63,6 +64,7 @@ describe("queryScreen", () => {
         feet: { x: 1050, y: 800 },
         box: { x: 990, y: 600, width: 120, height: 200 },
         seat: { x: 1050, y: 720 },
+        headroomPx: 0,
       }),
       floorTolerancePx: () => 24,
     };
@@ -90,6 +92,7 @@ describe("queryScreen", () => {
         feet: { x: 1050, y: 801.7 },
         box: { x: 1000, y: 601.7, width: 100, height: 200 },
         seat: { x: 1050, y: 700 },
+        headroomPx: 0,
       }),
       floorTolerancePx: () => 24,
     };

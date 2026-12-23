@@ -41,7 +41,7 @@ function installTrace() {
     for (const line of args?.lines ?? []) spans.push(JSON.parse(line));
   });
   const log = createTraceLog(
-    { invoke, now: () => Date.now(), random: () => 0.5 },
+    { invoke: invoke as never, now: () => Date.now(), random: () => 0.5 },
     { ...TRACE_DEFAULTS, enabled: true, flush_records: 1000 },
   );
   setTraceLogForTests(log);

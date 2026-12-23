@@ -29,7 +29,7 @@ function turnOf(id: number, event_name: string): Turn {
     event_name,
     ts: NOW,
   };
-  return { id, trigger };
+  return { id, trigger, traceId: "0123456789abcdef" };
 }
 
 function identityOf(turn: Turn) {

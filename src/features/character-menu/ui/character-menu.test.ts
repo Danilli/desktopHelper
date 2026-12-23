@@ -56,6 +56,7 @@ function build(over: Partial<TestState> = {}, opts: { fold?: "none" | "left" | "
     voice: vi.fn(),
     pace: vi.fn(),
     threads: vi.fn(),
+    dances: vi.fn(),
     unified: vi.fn(),
     reset: vi.fn(),
     turnOff: vi.fn(),
