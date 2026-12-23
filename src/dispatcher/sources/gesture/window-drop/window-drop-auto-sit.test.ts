@@ -246,9 +246,11 @@ describe("auto-sit headroom fit on release (BUG-FB-04)", () => {
     return { getWindow: () => ({ frame: async () => frame, moveTo }), moveTo };
   }
 
+  // Live seat→head-top probe values from the Windows stand (tester 55c, 23.12):
+  // ≈155 stage CSS px at avatar scale 75 % and ≈241 at 100 %.
   it.each([
-    { scalePct: 100, headroomPx: 140 },
-    { scalePct: 75, headroomPx: 105 },
+    { scalePct: 100, headroomPx: 241 },
+    { scalePct: 75, headroomPx: 155 },
   ])("an auto-sit commit lifts the window so the seated head fits (avatar scale $scalePct %)", async ({
     scalePct,
     headroomPx,

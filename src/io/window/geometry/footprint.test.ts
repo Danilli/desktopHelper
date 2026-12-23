@@ -7,7 +7,8 @@ type Probes = {
   perch: { seatPx: { x: number; y: number }; charHpx: number; headroomPx: number } | null;
 };
 
-/** A perch probe with the seat at (100, 150) and the live pose's seat-to-head-top height. */
+/** A perch probe with the seat at (100, 150) and the live pose's seat-to-head-top height.
+ * 140 is illustrative; the reader passes through whatever the probe measures. */
 const perchProbe = (headroomPx = 140) => ({
   seatPx: { x: 100, y: 150 },
   charHpx: 200,
