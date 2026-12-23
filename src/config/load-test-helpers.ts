@@ -396,7 +396,9 @@ function reactionsFixture(): unknown {
   return {
     version: 1,
     zones: [{ id: "head", shapes: [{ type: "circle", at: "head", r: 0.13 }] }],
-    rules: [{ id: "tap.head", when: { trigger: "tap", zone: "head" }, do: { emotion: { id: "happy" } } }],
+    rules: [
+      { id: "tap.head", when: { trigger: "tap", zone: "head" }, do: { emotion: { id: "happy" } } },
+    ],
   };
 }
 
@@ -418,7 +420,9 @@ export function reactionsConfigFixture(): ReactionsConfig {
       reset_on: ["panic"],
     },
     zones: [{ id: "head", hit_priority: 50, shapes: [{ type: "circle", at: "head", r: 0.13 }] }],
-    rules: [{ id: "tap.head", when: { trigger: "tap", zone: "head" }, do: { emotion: { id: "happy" } } }],
+    rules: [
+      { id: "tap.head", when: { trigger: "tap", zone: "head" }, do: { emotion: { id: "happy" } } },
+    ],
   };
 }
 

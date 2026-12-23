@@ -3,13 +3,17 @@
  * user's user.json, keeps one draft across the three segments (Фразы / Реакции / Аватар), and
  * saves the diff back to user.json only on «Сохранить». The React view is a thin renderer.
  */
+
+import { DEFAULT_POSE_RATE, type UserConfig } from "../../../../config/user-config";
+import type { ReactionsConfig } from "../../../../config/validators/reactions/types";
+import type { PageView } from "../page-view";
 import {
+  blockingIssues,
   buildCards,
   buildUserConfig,
-  blockingIssues,
+  type CardDraft,
   countChanges,
   createDraft,
-  type CardDraft,
   type LenCardDef,
   type LenDraft,
   type LenIssue,
@@ -18,9 +22,6 @@ import {
   updateCard,
   validateDraft,
 } from "./len-model";
-import { DEFAULT_POSE_RATE, type UserConfig } from "../../../../config/user-config";
-import type { ReactionsConfig } from "../../../../config/validators/reactions/types";
-import type { PageView } from "../page-view";
 
 export type LenSegment = "phrases" | "reactions" | "avatar";
 type LenUserStatus = "ok" | "missing" | "invalid" | "unsupported_version";
@@ -131,7 +132,10 @@ export function createLenPageCore(port: LenSettingsPort): LenPageCore {
     const seq = ++reloadSeq;
     const baseInfo = port.base();
     if (!baseInfo) {
-      set({ loaded: true, fatal: "Конфигурация ещё не загружена — откройте настройки чуть позже." });
+      set({
+        loaded: true,
+        fatal: "Конфигурация ещё не загружена — откройте настройки чуть позже.",
+      });
       return;
     }
     let user: { status: LenUserStatus; config: UserConfig; reason?: string };
@@ -253,7 +257,10 @@ export function createLenPageCore(port: LenSettingsPort): LenPageCore {
       const saved = state.savedDraft.cards[cardKey];
       const current = state.draft.cards[cardKey];
       if (!saved || !current) return;
-      const card: CardDraft = { ...saved, dirty: { emotion: false, motion: false, replica: false } };
+      const card: CardDraft = {
+        ...saved,
+        dirty: { emotion: false, motion: false, replica: false },
+      };
       withDraft({ ...state.draft, cards: { ...state.draft.cards, [cardKey]: card } });
     },
     armCancel() {

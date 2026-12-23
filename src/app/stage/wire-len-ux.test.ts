@@ -1,10 +1,10 @@
 // @vitest-environment jsdom
 import { afterEach, describe, expect, it, vi } from "vitest";
-import type { LenServerFrame, LenStatusFrame } from "../../contract/len-events";
 import { validateReactions } from "../../config/validators/reactions/reactions";
+import type { LenServerFrame, LenStatusFrame } from "../../contract/len-events";
 import { type LenSnapshot, viewOf } from "../../features/len-ux/dispatcher/store";
 import type { WebSocketClientState } from "../../io/chat/websocket/websocket-client";
-import { wireLenUx, type LenUxWiring, overlayStateKey } from "./wire-len-ux";
+import { type LenUxWiring, overlayStateKey, wireLenUx } from "./wire-len-ux";
 
 const reactions = validateReactions("reactions.json", {
   version: 1,

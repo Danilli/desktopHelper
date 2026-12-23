@@ -1,6 +1,11 @@
 import { describe, expect, it, vi } from "vitest";
 import type { AppConfig } from "../config/load";
-import { avatarFixture, guardrailsFixture, personaFixture, reactionsConfigFixture } from "../config/load-test-helpers";
+import {
+  avatarFixture,
+  guardrailsFixture,
+  personaFixture,
+  reactionsConfigFixture,
+} from "../config/load-test-helpers";
 import {
   type ConfiguredBootstrapFactories,
   createConfiguredBootstrap,
@@ -65,7 +70,16 @@ function validConfig(): AppConfig {
     },
     persona: personaFixture(),
     reactions: reactionsConfigFixture(),
-    observability: { trace: { enabled: false, sample_rate: 1, keep_days: 7, max_record_bytes: 2048, flush_ms: 500, flush_records: 50 } },
+    observability: {
+      trace: {
+        enabled: false,
+        sample_rate: 1,
+        keep_days: 7,
+        max_record_bytes: 2048,
+        flush_ms: 500,
+        flush_records: 50,
+      },
+    },
   };
 }
 

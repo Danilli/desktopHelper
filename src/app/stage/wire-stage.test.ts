@@ -57,9 +57,7 @@ const setupHitTest = (opts: {
     selector
       .split(",")
       .flatMap((part) => opts.overlays?.[part.trim()] ?? [])
-      .map(
-        (rect) => ({ getBoundingClientRect: () => rect }) as unknown as HTMLElement,
-      ),
+      .map((rect) => ({ getBoundingClientRect: () => rect }) as unknown as HTMLElement),
   );
   const hitTest = wireHitTest({
     root: { querySelectorAll } as unknown as HTMLElement,
