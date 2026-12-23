@@ -51,15 +51,6 @@ const baseLog = createLogger("backend-caller");
 
 /** At most one capture-failure WARN per minute (GR-P0-5 R4). */
 const CAPTURE_WARN_INTERVAL_MS = 60_000;
-let lastCaptureWarnAt = 0;
-
-/** Rate-limited local WARN for a failed screenshot capture: the code only, never pixels. */
-function warnCaptureFailed(log: Logger, reason: string): void {
-  const now = Date.now();
-  if (now - lastCaptureWarnAt < CAPTURE_WARN_INTERVAL_MS) return;
-  lastCaptureWarnAt = now;
-  log.warn("capture_failed", { reason });
-}
 
 /**
  * Whether a chat turn has an address to reach. `""` means not configured — a turn settles
@@ -117,6 +108,15 @@ export interface BackendCaller {
 
 export function createBackendCaller(deps: BackendCallerDeps): BackendCaller {
   const log = deps.logger ?? baseLog;
+  /** Last capture-failure WARN, per caller instance so tests and windows do not share it. */
+  let lastCaptureWarnAt = 0;
+  /** Rate-limited local WARN for a failed screenshot capture: the code only, never pixels. */
+  const warnCaptureFailed = (reason: string): void => {
+    const now = Date.now();
+    if (now - lastCaptureWarnAt < CAPTURE_WARN_INTERVAL_MS) return;
+    lastCaptureWarnAt = now;
+    log.warn("capture_failed", { reason });
+  };
   const stream = deps.stream ?? streamChat;
   const streamAttempt = createStreamAttempt(deps, log, stream);
   const webSocketCall = createWebSocketCall(deps, log);
@@ -195,11 +195,11 @@ export function createBackendCaller(deps: BackendCallerDeps): BackendCaller {
       const contextStart = Date.now();
       const { ctx, clientContext, overheard, screenshot } = await buildContext(env, {
         ...deps.contextProviders,
-        onScreenshotError: () => warnCaptureFailed(log, "capture_failed"),
       });
-      // GR-P0-5 R4: one rate-limited WARN per minute for a failed capture, the turn goes on.
+      // GR-P0-5 R4: one rate-limited WARN per minute for a failed capture (a null result or a
+      // thrown provider both land here), the turn goes on without an image.
       if (screenshot.outcome === "omitted:capture_error") {
-        warnCaptureFailed(log, screenshot.reason ?? "capture_failed");
+        warnCaptureFailed(screenshot.reason ?? "capture_failed");
       }
       // context.build ends when the context (and its screenshot attempt) is in hand.
       traceSpan({

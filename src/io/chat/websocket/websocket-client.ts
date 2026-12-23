@@ -8,7 +8,7 @@
 
 import { joinUrl } from "../../../config/server-url";
 import { TOOL_KINDS, type VoiceSchema } from "../../../contract";
-import type { LenServerFrame } from "../../../contract/len-events";
+import type { LenHelloResume, LenServerFrame } from "../../../contract/len-events";
 import { createLogger, type Logger } from "../../../logger";
 import { traceSpan } from "../record/trace";
 import type { ClientToolDefinition } from "../tools/client-tools";
@@ -92,6 +92,8 @@ export interface WebSocketClientDeps {
   tools: () => ClientToolDefinition[];
   /** The app's release, sent in `hello`. */
   version: () => string;
+  /** The `hello.resume` block (GR-P0-7 R3): absent or undefined keeps the pre-resume hello. */
+  helloResume?: () => LenHelloResume | undefined;
   WebSocketImpl?: typeof WebSocket;
   logger?: Logger;
 }
@@ -193,6 +195,8 @@ export function createWebSocketClient(deps: WebSocketClientDeps): WebSocketClien
   let maxTurnBytes: number | undefined;
   /** One info line per connection: the backend stated no image capability (GR-P0-5 R2). */
   let imagesUnsupportedLogged = false;
+  /** When this socket's `open` fired, for the `ws_close.dur_ms` log field (GR-P0-7 R2). */
+  let openedAt: number | null = null;
   let disposed = false;
   /** Between connect() and disconnect()/dispose() — only then does a close earn a reconnect. */
   let active = false;
@@ -571,6 +575,7 @@ export function createWebSocketClient(deps: WebSocketClientDeps): WebSocketClien
     // events on a later task, and must not touch the state of the one that replaced it.
     socket.onopen = () => {
       if (ws !== socket) return;
+      openedAt = Date.now();
       log.info("ws_open", { url });
       const vocabulary = deps.vocabulary();
       sentVocabulary = JSON.stringify(vocabulary);
@@ -582,6 +587,8 @@ export function createWebSocketClient(deps: WebSocketClientDeps): WebSocketClien
         accepts: ACCEPTED_FRAMES,
         vocabulary,
       };
+      const resume = deps.helloResume?.();
+      if (resume) hello.resume = resume;
       const tools = deps.tools();
       sentTools = JSON.stringify(tools);
       if (tools.length > 0) hello.tools = tools;
@@ -610,7 +617,12 @@ export function createWebSocketClient(deps: WebSocketClientDeps): WebSocketClien
       maxTurnBytes = undefined;
       sentVocabulary = null;
       sentTools = null;
-      log.info("ws_close", { code: ev.code });
+      log.info("ws_close", {
+        code: ev.code,
+        was_clean: ev.code === NORMAL_CLOSE_CODE,
+        dur_ms: openedAt === null ? 0 : Date.now() - openedAt,
+      });
+      openedAt = null;
       if (disposed || !active) {
         setState({ kind: "disconnected" });
         return;

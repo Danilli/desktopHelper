@@ -454,6 +454,77 @@ describe("backend_caller — WebSocket transport", () => {
     expect(records[0]).toMatchObject({ screenshot: { outcome: "omitted:no_capability" } });
   });
 
+  it("capture failure: omitted:capture_error, one WARN per minute, the turn still ends ok (AC-ARCH-54)", async () => {
+    const now = vi.spyOn(Date, "now").mockReturnValue(1_000_000);
+    try {
+      const caller = callerWith(true, WEBSOCKET_CONFIG, async () => ({
+        outcome: "omitted:capture_error" as const,
+        reason: "capture_failed",
+      }));
+
+      expect(await caller.call(turnOf(userEnv("a"), 1))).toBe("ok");
+      now.mockReturnValue(1_030_000); // 30 s later — same minute, no second WARN
+      expect(await caller.call(turnOf(userEnv("b"), 2))).toBe("ok");
+      now.mockReturnValue(1_060_000); // a minute after the first WARN — logs again
+      expect(await caller.call(turnOf(userEnv("c"), 3))).toBe("ok");
+
+      expect(records[0]).toMatchObject({
+        screenshot: { outcome: "omitted:capture_error", reason: "capture_failed" },
+      });
+      expect(logger.warn).toHaveBeenCalledTimes(2);
+      expect(logger.warn).toHaveBeenCalledWith("capture_failed", { reason: "capture_failed" });
+    } finally {
+      now.mockRestore();
+    }
+  });
+
+  it("logs a thrown screenshot provider once with the code and still sends the turn (AC-54)", async () => {
+    const caller = callerWith(true, WEBSOCKET_CONFIG, async () => {
+      throw new Error("xcap: denied /secret/path");
+    });
+
+    expect(await caller.call(turnOf(userEnv("a"), 1))).toBe("ok");
+    expect(sent).toHaveLength(1);
+    expect(records[0]).toMatchObject({
+      screenshot: { outcome: "omitted:capture_error", reason: "capture_failed" },
+    });
+    // Only the fixed code: the error text (and any path) never reaches the log.
+    expect(logger.warn).toHaveBeenCalledWith("capture_failed", { reason: "capture_failed" });
+    expect(JSON.stringify(vi.mocked(logger.warn).mock.calls)).not.toContain("/secret/path");
+  });
+
+  it("never writes pixels into the turn record, trace or log (AC-ARCH-57)", async () => {
+    const spans: Array<Record<string, unknown>> = [];
+    const trace = createTraceLog(
+      {
+        invoke: async <T = unknown>(_cmd: string, args?: Record<string, unknown>): Promise<T> => {
+          for (const line of (args as { lines: string[] }).lines) spans.push(JSON.parse(line));
+          return undefined as T;
+        },
+        now: () => Date.now(),
+        random: () => 0.5,
+      },
+      { ...TRACE_DEFAULTS, enabled: true, flush_records: 1000 },
+    );
+    setTraceLogForTests(trace);
+    try {
+      const pixel = "data:image/png;base64,AAECAwQFBgc=";
+      await callerWith(true, WEBSOCKET_CONFIG, async () => ({
+        outcome: "attached",
+        screenshot: { enabled: true, source: { kind: "monitor", index: 0 }, data_url: pixel },
+      })).call(turnOf(userEnv("look"), 7));
+      trace.flush();
+
+      expect(JSON.stringify(records)).not.toContain("data:image/");
+      expect(JSON.stringify(spans)).not.toContain("data:image/");
+      expect(JSON.stringify(vi.mocked(logger.info).mock.calls)).not.toContain("data:image/");
+      expect(JSON.stringify(vi.mocked(logger.warn).mock.calls)).not.toContain("data:image/");
+      expect(records[0]).toMatchObject({ screenshot: { outcome: "attached" } });
+    } finally {
+      setTraceLogForTests(null);
+    }
+  });
+
   it("reports the turn id the socket accepted", async () => {
     await callerWith(true).call(turnOf(userEnv(), 7));
 

@@ -6,6 +6,7 @@ import { validateAvatar } from "./validators/avatar";
 import { validateEndpoints } from "./validators/endpoints";
 import { validateGuardrails } from "./validators/guardrails";
 import { validateHotkeys } from "./validators/hotkeys";
+import { validateLen } from "./validators/len";
 import { validateMotions } from "./validators/motions";
 import { validateObservability } from "./validators/observability";
 import { validatePersona } from "./validators/persona/persona";
@@ -18,6 +19,7 @@ const SHIPPED: Array<[string, (file: string, raw: unknown) => unknown]> = [
   ["configs/avatar.json", validateAvatar],
   ["configs/guardrails.json", validateGuardrails],
   ["configs/screen.json", validateScreen],
+  ["configs/len.json", validateLen],
   ["configs/hotkeys.json", validateHotkeys],
   ["configs/motions.json", validateMotions],
   ["configs/persona.json", validatePersona],

@@ -29,6 +29,7 @@ import { validateEndpoints } from "./validators/endpoints";
 import { type FillerConfig, validateFiller } from "./validators/filler";
 import { type GuardrailsConfig, validateGuardrails } from "./validators/guardrails";
 import { type HotkeysConfig, validateHotkeys } from "./validators/hotkeys";
+import { type LenConfig, validateLen } from "./validators/len";
 import { validateMotions } from "./validators/motions";
 import { type ObservabilityConfig, validateObservability } from "./validators/observability";
 import { validatePersona } from "./validators/persona/persona";
@@ -55,6 +56,7 @@ export interface AppConfig {
   filler: FillerConfig;
   hotkeys: HotkeysConfig;
   screen: ScreenConfig;
+  len: LenConfig;
   persona: PersonaConfig;
   reactions: ReactionsConfig;
   observability: ObservabilityConfig;
@@ -73,6 +75,7 @@ export const CONFIG_FILES: Record<ConfigSection, string> = {
   filler: "filler.json",
   hotkeys: "hotkeys.json",
   screen: "screen.json",
+  len: "len.json",
   persona: "persona.json",
   reactions: "reactions.json",
   observability: "observability.json",
@@ -161,6 +164,7 @@ export async function loadConfig(opts: LoadConfigOptions = {}): Promise<AppConfi
     fillerRaw,
     hotkeysRaw,
     screenRaw,
+    lenRaw,
     personaRaw,
     reactionsRaw,
     observabilityRaw,
@@ -173,6 +177,7 @@ export async function loadConfig(opts: LoadConfigOptions = {}): Promise<AppConfi
     read(CONFIG_FILES.filler),
     read(CONFIG_FILES.hotkeys),
     read(CONFIG_FILES.screen),
+    read(CONFIG_FILES.len),
     read(CONFIG_FILES.persona),
     read(CONFIG_FILES.reactions),
     read(CONFIG_FILES.observability),
@@ -189,6 +194,7 @@ export async function loadConfig(opts: LoadConfigOptions = {}): Promise<AppConfi
     filler: validateFiller(CONFIG_FILES.filler, fillerRaw),
     hotkeys: validateHotkeys(CONFIG_FILES.hotkeys, hotkeysRaw),
     screen: validateScreen(CONFIG_FILES.screen, screenRaw),
+    len: validateLen(CONFIG_FILES.len, lenRaw),
     persona: validatePersona(CONFIG_FILES.persona, personaRaw),
     // A reaction may only play a motion that configs/motions.json really defines.
     reactions: validateReactions(CONFIG_FILES.reactions, reactionsRaw, {

@@ -106,6 +106,7 @@ describe("deriveExpressVocabulary", () => {
         long_session_ms: 2700000,
         capture: { on_unsupported: "omit" as const },
       },
+      len: { resume: true },
       persona: personaFixture(),
       reactions: reactionsConfigFixture(),
       observability: observabilityFixture(),

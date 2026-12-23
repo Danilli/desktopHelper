@@ -75,9 +75,9 @@ describe("context builder", () => {
     expect(built.clientContext.screenshot).toBeUndefined();
   });
 
-  it("omits screenshot when the switch is off (omitted:no_request)", async () => {
+  it("omits screenshot when the switch is off (omitted:disabled)", async () => {
     const built = await buildContext(ENV, {
-      getScreenshot: async () => ({ outcome: "omitted:no_request" }),
+      getScreenshot: async () => ({ outcome: "omitted:disabled" }),
     });
     expect(built.clientContext.screenshot).toBeUndefined();
   });
@@ -1335,9 +1335,9 @@ describe("context builder — capture.screen trace outcomes (AC-ARCH-14)", () =>
     setTraceLogForTests(null);
   });
 
-  it("switch off: skipped span, no err_code, attrs.screenshot omitted:no_request", async () => {
+  it("switch off: skipped span, no err_code, attrs.screenshot omitted:disabled", async () => {
     const trace = installTrace();
-    await buildContext(ENV, { getScreenshot: async () => ({ outcome: "omitted:no_request" }) });
+    await buildContext(ENV, { getScreenshot: async () => ({ outcome: "omitted:disabled" }) });
     trace.flush();
 
     expect(trace.spans).toHaveLength(1);
@@ -1345,7 +1345,7 @@ describe("context builder — capture.screen trace outcomes (AC-ARCH-14)", () =>
       name: "capture.screen",
       status: "skipped",
       err_code: null,
-      attrs: { screenshot: "omitted:no_request" },
+      attrs: { screenshot: "omitted:disabled" },
     });
   });
 
@@ -1381,8 +1381,8 @@ describe("context builder — capture.screen trace outcomes (AC-ARCH-14)", () =>
     const cases = [
       [{}, "omitted:no_capability"],
       [
-        { getScreenshot: async () => ({ outcome: "omitted:no_request" as const }) },
-        "omitted:no_request",
+        { getScreenshot: async () => ({ outcome: "omitted:disabled" as const }) },
+        "omitted:disabled",
       ],
       [
         { getScreenshot: async () => ({ outcome: "omitted:no_capability" as const }) },

@@ -330,6 +330,12 @@ The **Thinking interjections** section of the **Voice** page edits these lists p
 | `long_session_ms` | `2700000` (45 min) | One app held this long marks a long session, re-marked each period |
 | `capture.on_unsupported` | `"omit"` | What the context says when the backend stated no image capability: `omit` sends no `screenshot source:` line and skips capture; `legacy_source_line` keeps the old line without pixels |
 
+## Len UX
+
+| Key | Default | Meaning |
+|---|---|---|
+| `resume` | `true` | Send `hello.resume` (last `len.status` seq and applied `len.result` ids) and drop a repeated `len.result` by `result_id`. `false` keeps the pre-resume client behavior |
+
 ## Guardrails
 
 `configs/guardrails.json` holds the guardrails: per-source debounce, hourly caps and attachment limits. The hourly cap fields under **Advanced** on the **Proactive** page override the caps, and the chain cap is set on the **Together** page. An empty field uses the file.

@@ -17,7 +17,7 @@ const log = createLogger("turn-record-log");
 /** What happened to this turn's screenshot: attached pixels, or an omission with a reason code. */
 export type ScreenshotOutcome =
   | "attached"
-  | "omitted:no_request"
+  | "omitted:disabled"
   | "omitted:no_capability"
   | "omitted:capture_error"
   | "omitted:too_large";

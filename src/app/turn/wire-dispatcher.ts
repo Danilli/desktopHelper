@@ -7,6 +7,7 @@ import { createBackendCaller as createRealBackendCaller } from "../../dispatcher
 import type { CandidateRecorder } from "../../dispatcher/backend/candidate-recorder";
 import type { ContextProviders } from "../../dispatcher/backend/context-builder";
 import type { PreviousTurnSlot } from "../../dispatcher/backend/previous-turn";
+import { resolveTurnScreenshot } from "../../dispatcher/backend/turn-screenshot";
 import { createAddressedChain } from "../../dispatcher/core/addressed-chain";
 import type { EventBus } from "../../dispatcher/core/event-bus";
 import {
@@ -43,7 +44,6 @@ import type { ExpressVocabulary } from "../../io/chat/vocabulary/express-vocabul
 import type { WebSocketClient } from "../../io/chat/websocket/websocket-client";
 import { createPresence } from "../../io/presence/presence";
 import type { ScreenCapturer } from "../../io/window/capture/screen-source-provider";
-import { buildScreenshotBlock } from "../../io/window/capture/screenshot-context";
 import type { Renderer } from "../../renderer";
 import type { SettingsFocus, SettingsPage } from "../../settings/panels/settings-pages";
 import { presetIdForWindow, readPresetName } from "../../settings/preset/active-preset";
@@ -263,41 +263,16 @@ export function wireDispatcher(deps: {
     turnFeed,
     contextProviders: {
       ...contextProviders,
-      getScreenshot: async () => {
-        const screenshot = screenshotSettings.get();
-        // GR-P0-5 outcome matrix: switch off, backend without image capability, OS-blocked
-        // permission, real capture failure, or a frame too large for the stated byte room.
-        // Only a stated WS max_turn_bytes admits images; HTTP always does.
-        if (!screenshot.enabled) return { outcome: "omitted:no_request" } as const;
-        if (
-          isWebSocketApi(getEndpoints().chat_api) &&
-          webSocketClient?.getMaxTurnBytes() === undefined
-        ) {
-          // Default `omit`: no source line and no capture when the pixels cannot be accepted.
-          // `legacy_source_line` keeps the old line for an old backend (rollback switch).
-          if (getConfig().screen.capture.on_unsupported === "legacy_source_line") {
-            const block = buildScreenshotBlock(screenshot);
-            return block
-              ? { outcome: "omitted:no_capability" as const, screenshot: block }
-              : { outcome: "omitted:no_capability" as const };
-          }
-          return { outcome: "omitted:no_capability" as const };
-        }
-        const capture = await screenCapturer.capture(screenshot.source);
-        if (capture === "blocked") {
-          const block = buildScreenshotBlock(screenshot, "blocked");
-          return block
-            ? { outcome: "omitted:no_capability" as const, screenshot: block }
-            : { outcome: "omitted:no_capability" as const };
-        }
-        if (!capture) {
-          return { outcome: "omitted:capture_error" as const, reason: "capture_failed" };
-        }
-        const block = buildScreenshotBlock(screenshot, capture);
-        return block
-          ? { outcome: "attached" as const, screenshot: block }
-          : { outcome: "omitted:no_request" as const };
-      },
+      // GR-P0-5 outcome matrix: switch off, backend without image capability, OS-blocked
+      // permission, real capture failure; `omitted:too_large` is decided later on the WS path.
+      getScreenshot: () =>
+        resolveTurnScreenshot({
+          settings: screenshotSettings.get(),
+          onUnsupported: getConfig().screen.capture.on_unsupported,
+          isWebSocket: isWebSocketApi(getEndpoints().chat_api),
+          maxTurnBytes: webSocketClient?.getMaxTurnBytes(),
+          capture: (source) => screenCapturer.capture(source),
+        }),
       getPrevious: previousTurn.get,
       getToolSwitches: () => turnTools().switches(),
       getOverheard: overheard.read,

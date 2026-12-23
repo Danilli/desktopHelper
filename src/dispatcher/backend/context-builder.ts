@@ -26,7 +26,7 @@ import { localIso, resolveTimezone } from "./state-snapshot";
 
 /**
  * What the screenshot provider decided for this turn: `attached` carries the block; every
- * other outcome is an omission with no pixels. `omitted:no_request` is the "Attach screenshot"
+ * other outcome is an omission with no pixels. `omitted:disabled` is the "Attach screenshot"
  * switch off, `omitted:no_capability` the backend or OS permission cannot take an image,
  * `omitted:capture_error` a failed capture, `omitted:too_large` a frame the backend's stated
  * size limit cannot hold (decided later, on the WebSocket path). A blocked capture still

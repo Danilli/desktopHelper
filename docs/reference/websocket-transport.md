@@ -319,7 +319,7 @@ When the images would take the frame over the stated size, the client re-encodes
 
 When they still do not fit after re-encoding (and when the backend stated no `max_turn_bytes`), the turn goes without images and its turn record carries `screenshot.outcome = "omitted:too_large"` (or `omitted:no_capability`). A frame over the stated size after that is not sent, and its turn ends as a network failure.
 
-Each turn record in `turns_*.jsonl` carries `screenshot: { outcome, reason? }` with one of `attached`, `omitted:no_request`, `omitted:no_capability`, `omitted:capture_error`, `omitted:too_large`; it never carries pixels. A connection whose `ready` states no `max_turn_bytes` logs one `images_unsupported` info line, not a WARN per turn.
+Each turn record in `turns_*.jsonl` carries `screenshot: { outcome, reason? }` with one of `attached`, `omitted:disabled`, `omitted:no_capability`, `omitted:capture_error`, `omitted:too_large`; it never carries pixels. A connection whose `ready` states no `max_turn_bytes` logs one `images_unsupported` info line, not a WARN per turn.
 
 #### Turn ids
 
@@ -901,7 +901,7 @@ A frame over the size limit is never sent and is dropped unread on arrival. Eith
 
 ### Connection records
 
-The app log carries `ws_open`, `ws_ready`, `ws_close` with the close code, and `ws_reconnect` with the delay.
+The app log carries `ws_open`, `ws_ready`, `ws_close` with `code`, `was_clean` and `dur_ms`, and `ws_reconnect` with `delay_ms`. A first reconnect attempt follows 1 s after a close; the backoff doubles up to 30 s.
 
 When the trace is enabled, a turn's spans carry the turn's `trace_id`, and an RDP step is tagged through the `rdpqa` `--trace-id` flag or `RDPQA_TRACE_ID`. See [Trace](trace.md).
 
@@ -914,7 +914,7 @@ Declared by `"len"` in `hello.accepts`. They are additive: no base frame changes
 | `len.status` | backend → client | `seq`, `state`, `context` (≤ 60 chars or `null`), `since` (epoch ms), `turn_active`, `pending`, `panic`, `hub`, `offline_reason`, optional `updated_at` |
 | `len.pending` | backend → client | `items[]`: `action_id`, `what`, optional `where[]`, `risk` (`L1`/`L2`/`L3`), optional `risk_text`, `expires_at` (epoch ms), oldest first |
 | `len.thought` | backend → client | `id`, `text` (≤ 60 chars), optional `full`, `kind` (`tool`/`idle`), optional `tool`, `ts` |
-| `len.result` | backend → client | `req_id`, `ok`, `error`, optional `action_id`, optional `status` (`confirmed`/`denied`/`expired`/`error`) |
+| `len.result` | backend → client | `req_id`, `ok`, `error`, optional `action_id`, optional `status` (`confirmed`/`denied`/`expired`/`error`), optional `result_id` (stable per chat; a replay with an already applied id is dropped) |
 | `len.confirm`, `len.panic` | client → backend | not handled by the gateway: it answers `len.result` with `ok: false`, `error: "not_supported_via_gateway"` |
 
 - `state` is one of `idle`, `thinking`, `reading`, `typing`, `running`, `waiting_confirmation`, `success`, `error`, `stopped`, `offline`. The gateway resolves it as `panic` > `pending` > `offline` (no LenHub frame for 15 s, or LenExec unreachable for 15 s) > the LenHub state. `speaking` and `listening` are reserved and never arrive.
@@ -922,5 +922,18 @@ Declared by `"len"` in `hello.accepts`. They are additive: no base frame changes
 - A `len.status` whose `seq` is not above the last one is stale and dropped. After a reconnect, the first status sets a new sequence base.
 - An L2 confirmation and the STOP switch never travel over this socket. The client calls LenExec itself through the native `lenexec_confirm` / `lenexec_panic` commands, which read the keys from the Windows Credential Manager entry `yui.lenexec`. The webview never holds a key.
 - `len.thought` text is built by LenHub from `configs/thoughts.json`, a fixed phrase dictionary. A path or URL that matches a secret pattern becomes «работаю с файлом». No model writes it.
+
+### Resume after reconnect
+
+The client sends an optional `hello.resume` block when `configs/len.json` → `resume` is true:
+`{ "len_seq": <last len.status seq>, "seen_results": ["r-...", …≤64] }`. A gateway that knows
+the block skips replaying a `len.result` whose `result_id` already sits in `seen_results`.
+
+The client keeps applied `result_id` values for 5 minutes, at most 64, and drops a repeat without
+a second action. A gateway without `result_id` keeps the old path.
+
+The first `len.pending` after a reconnect is the truth for pending items. A locally decided item
+whose result is still in flight stays until that `len.result` or its deadline. The reconcile logs
+`pending_reconciled` with `removed` and `added`.
 
 `configs/reactions.json` (zones, rules, `random`, `condition`, hidden `charge`) is read from the config store and hot-reloaded; its keys, card layout, and condition grammar are in [Reactions](reactions.md).
