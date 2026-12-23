@@ -1,211 +1,158 @@
-<div align="center">
+# Лен
 
-# YUI
+**Десктопный компаньон: VRM-аватар поверх окон, который живёт на рабочем столе, говорит с агентом и реагирует на действия пользователя.**
 
-**Make your agent your waifu.**
-
-*YUI gives the agent you already run a body on your desktop. She stands on your windows, follows your cursor, and talks when she has something to say.*
+Форк [YUI](https://github.com/yw0nam/YUI) (upstream `yw0nam/YUI`, PolyForm Noncommercial 1.0.0): тело YUI 0.8.1, доработанное под агента Лен — Len UX, танцы, панель быстрых действий, отодвигание окон. Репозиторий приватный: `github.com/Danilli/yui`.
 
 [![License: PolyForm Noncommercial 1.0.0](https://img.shields.io/badge/license-PolyForm%20Noncommercial%201.0.0-blue)](LICENSE)
-[![Docs](https://img.shields.io/badge/docs-yw0nam.github.io%2FYUI-8A63D2)](https://yw0nam.github.io/YUI/docs/)
-[![Discussions](https://img.shields.io/github/discussions/yw0nam/YUI?logo=github)](https://github.com/yw0nam/YUI/discussions)
-[![CI](https://github.com/yw0nam/YUI/actions/workflows/ci.yml/badge.svg)](https://github.com/yw0nam/YUI/actions/workflows/ci.yml)
 
-[Try it in your browser](https://yw0nam.github.io/YUI/) · [Quickstart](#quickstart) · [Demo video](https://youtu.be/dIOQdoAp0GE) · [Docs](https://yw0nam.github.io/YUI/docs/) · [Discussions](https://github.com/yw0nam/YUI/discussions) · [日本語](README.ja.md)
-
-<a href="https://youtu.be/dIOQdoAp0GE"><img src="docs/public/yui-hero.gif" alt="YUI: a VRM character standing over a browser window as a transparent, always-on-top overlay. Her head and eyes follow the mouse cursor, then she answers a typed question about what is on screen in a speech bubble" width="820"></a>
-
-</div>
-
-_Named after [Yui from *Sword Art Online*](https://swordartonline.fandom.com/wiki/Yui): an AI who stopped being a program and became someone you come home to._
-
-## Quickstart
-
-You need a Mac with Apple Silicon or a Windows x64 PC. No terminal or coding agent is required.
-
-YUI connects to two kinds of backend: an agent over the `websocket` protocol (OpenClaw or Hermes Agent), or any server that speaks Chat Completions, which you type in by hand.
-
-1. Download the installer from the [Releases page](https://github.com/yw0nam/YUI/releases/latest). On a Mac, take the `.dmg`; it needs macOS 11 or later with Safari 16 or later, because the app's web view is the system WebKit. On Windows, take the `-setup.exe` or the `.msi`. The macOS build is signed ad hoc, so the first launch needs System Settings → Privacy & Security → Open Anyway.
-2. Open YUI. She appears on your screen and tells you she is not connected yet. Choose **Connect**.
-3. On the **Connection** page, pick the agent you already run, **OpenClaw** or **Hermes Agent**, and choose **Copy prompt**. Give the prompt to your agent and it sets up its side. When the agent asks, restart its gateway, run the command the page shows, and paste the key that command prints.
-   - No agent yet? Choose **No agent yet** and install one of the agents above first.
-4. Press `/` (or `Cmd/Ctrl+Shift+Y`) and say hello. Her persona lives in the agent, so she waits for you to speak first.
-
-An agent connected this way gives her the most: memory that lasts, background work, Ask cards, backend commands, and turns the agent starts on its own. A plain server that speaks Chat Completions, set by hand, is the lighter start. You get chat, plus expressions and YUI's tools when the model calls tools.
-
-To have a coding agent install YUI, or to build it from source, see [Install](docs/guide/installation.md).
-
-- To use another model or server, choose **Set it by hand** on the same page. You can reopen it any time: right-click her and choose **Settings**, then **Connection**.
-- To talk by voice, set up a voice server on the **Voice** page and a speech recognition server on **Listening and bubble**, then pick her voice in **Settings → Voice**.
-- On a Chat Completions server, pick a model that supports tool calling, such as `gpt-5-mini` or `llama-3.3-70b-versatile`.
-
-## What she does
-
-### She lives on your windows
-
-<img src="docs/public/yui-locomotion.gif" alt="YUI walking along the bottom of the screen, climbing the side of the screen, jumping onto a window top and sitting on its edge, and falling to the floor after being dropped in mid-air" width="720">
-
-She perches on a window top, peeks around a side edge, strolls the floor and window tops, and jumps between windows. Drop her in mid-air and she falls to the first surface below and lands.
-
-On Windows, when an active window covers her seat, she peeks out and nudges it aside once your input pauses. Settings › **Лен** edits the phrases, the six touch zones, and her avatar scale.
-
-### Len on your desktop
-
-A status bubble shows what Len is doing, a thought cloud shows his latest notes, and an L2 confirmation card asks before an action runs. An emergency STOP holds a button for 1.5 seconds or uses `Ctrl+Alt+Shift+S`; middle-click opens an actions panel.
-
-The **Танцы** entry opens a window of dance clips: thirteen built-in dances and your own `.vrma` files with music. See [Len UX](docs/guide/len-ux.md) and [Dances](docs/guide/dances.md).
-
-### She reacts with her face, body, and voice
-
-<img src="docs/public/yui-feature-cues.jpg" alt="YUI laughing with a hand raised to her mouth and her eyes closed in a happy expression, above a speech bubble that reads: The build passed. Want me to open the pull request for review?" width="360">
-
-Her brain picks an expression, a gesture, and a tone of voice for each reply, so she laughs, sulks, or gets embarrassed while she talks. Her mouth moves with her speech, and she reacts when you tap or pat her.
-
-### She speaks first, with restraint
-
-<img src="docs/public/yui-feature-proactive.png" alt="The Proactive settings page: How often she speaks up (Less, Normal, More) over What she reacts to, one switch per source: Quiet for a while, Scheduled greetings, Screen changes, Thread reactions, and External signals" width="400">
-
-She greets you at set times, checks in after you have been idle, and, if you turn it on, notices when you switch apps. You set how often she may speak up on her own, and she says nothing when nothing is worth saying.
-
-### Several characters, one conversation
-
-Each character keeps her own brain, persona, voice, VRM model, and history. Up to four can share your desktop.
-
-One chat window holds the conversation and shows one line at a time. Pick who you are talking to, everyone at once, or type `@name`. Your voice goes to the same pick. They can also pass your message on to each other.
-
-<a href="https://youtu.be/m8myp8pT4Yw"><img src="docs/public/yui-scenario-together.gif" alt="Yangyang and Suisui stand on the desktop beside a browser page; the user asks both of them to look themselves up, and each answers in turn in the chat window" width="400"></a> <a href="https://youtu.be/LQpZq9HcIuk"><img src="docs/public/yui-scenario-address.gif" alt="In the chat window, Yangyang passes the user's question to Suisui, and Suisui answers her" width="400"></a>
-
-### Plugins and skills
-
-Plugins give her new tools, such as a browser she looks things up in. Skills teach her brain new jobs, such as a daily briefing. Coding-agent plugins bring your coding agent's conversations into YUI as Threads you read, and teach a coding agent to build a plugin. See [Plugins](plugins/README.md), [Skills](skills/README.md), and [Coding agents](coding-agents/README.md).
-
-And more:
-
-- Characters: your own VRM model, Tavern Card import and export, how each feels about you and the others.
-- Chat: voice you can interrupt, image attachments, a chat history, a Character menu on right-click, Ask cards and `/` commands from an agent brain.
-- App: a terminal you share with your agent (its first read or write asks for your Allow), tools it can use on your computer, text size, Dawn and Hearth themes, English, Japanese and Korean UI.
-
-See the [full feature list](docs/guide/features.md).
-
-## How it works
-
-YUI is the body, and the model or agent you connect is the brain. YUI notices what happens, such as a message from you, a quiet stretch, or a switch to another app, and passes it to the brain. The brain decides whether to answer and what to say, and YUI gives that answer a face, a voice, and a gesture.
-
-YUI ships no model of its own, so pick the brain by what it can do. Her settings, your Threads, terminals and plugins all go through one tool, `yui_run`, where the brain writes a short script. Looking at the screen is a separate tool, `yui_look_screen`. Writing those scripts takes a model that is good at tool calling and code. Claude Sonnet 5.5 through Hermes Agent handled all 40 of our test turns. GPT-OSS-120B and Gemma-4-26B sometimes lost their results or made up calls, so these features are less reliable on them.
-
-### An open-source agent (recommended)
-
-The agent brings memory, its own persona, chat-history search and more, so it is the brain we recommend.
-
-YUI supports [OpenClaw](integrations/openclaw/README.md) and [Hermes Agent](integrations/hermes/README.md) today. Another agent can join by implementing the [WebSocket contract](docs/guide/write-a-backend.md) ([every frame](docs/reference/websocket-transport.md) is in the reference), as the OpenClaw channel plugin and the Hermes platform plugin do, or over Chat Completions if it only answers requests, set by hand.
-
-### Any OpenAI-compatible endpoint
-
-This is the quickest start. You get chat, persona text you write in the app, and expressions when the model calls tools. You type its address and model in by hand on the Connection page.
-
-Memory needs an agent. Turns the brain starts on its own, Ask cards and backend commands need an agent that speaks the WebSocket transport.
-
-### Providers
-
-Pick each provider in **Settings → Connection**.
-
-| | Providers |
-| --- | --- |
-| Chat | [OpenClaw](integrations/openclaw/README.md) · [Hermes Agent](integrations/hermes/README.md) · any OpenAI-compatible endpoint, set by hand on Chat Completions |
-| Voice (TTS) | [Irodori](https://github.com/Aratako/Irodori-TTS-Server) (Japanese) · OpenAI · [Fish Audio](https://fish.audio/) · [Qwen3-TTS](https://github.com/vllm-project/vllm-omni) · [Style-Bert-VITS2](https://github.com/litagin02/Style-Bert-VITS2) |
-| Speech recognition | Any OpenAI-compatible transcription endpoint · Groq |
-
-<details>
-<summary>Provider details</summary>
-
-#### Chat
-
-| Provider | Protocol (`chat_api`) | Hosting | Example model |
-| --- | --- | --- | --- |
-| [OpenClaw](integrations/openclaw/README.md) | `websocket` | Self-hosted | The model the agent runs |
-| [Hermes Agent](integrations/hermes/README.md) | `websocket` | Self-hosted | The model the agent runs |
-| Custom endpoint | `chat_completions`, `websocket` | Any server that speaks the protocol | Tool-calling model on `chat_completions` |
-
-#### TTS
-
-| Provider | Hosting | Default model | Voices |
-| --- | --- | --- | --- |
-| [Irodori](https://github.com/Aratako/Irodori-TTS-Server) | Self-hosted | `irodori-tts` | The server's voices and imported reference clips, Japanese only |
-| OpenAI | Hosted, API key | `gpt-4o-mini-tts` | 13 built-in voices |
-| [Fish Audio](https://fish.audio/) | Hosted, API key | `s2.1-pro-free` | Your account's voice models, imported clips, and any library voice id |
-| [Qwen3-TTS](https://github.com/vllm-project/vllm-omni) | Self-hosted, vLLM-Omni | `Qwen/Qwen3-TTS-12Hz-0.6B-Base` | Reference voices you add with consent ID |
-| [Style-Bert-VITS2](https://github.com/litagin02/Style-Bert-VITS2) | Self-hosted, FastAPI | `jvnv-F1-jp` | The model's speakers |
-
-#### STT
-
-| Provider | Hosting | Setup |
-| --- | --- | --- |
-| Any OpenAI-compatible transcription endpoint (`/audio/transcriptions`) | Local or hosted | `stt_base_url` |
-| Groq | Hosted, API key | `stt_base_url` and `stt_model`, for example `whisper-large-v3-turbo` |
-
-The [connection guide](docs/guide/connect-a-backend.md) covers each setup. Missing a provider? Ask in [Discussions](https://github.com/yw0nam/YUI/discussions) or send a PR.
-
-</details>
-
-## Privacy
-
-YUI has no telemetry, analytics, or crash reporting, and it does not update itself. New versions come from the Releases page.
-
-What you say goes only to the brain you connect, at the address you set on the Connection page. Each turn also tells the brain the time, the app in front with its window title, and a few state notes such as do not disturb. Your recorded speech goes only to the speech recognition server you set, and her replies go only to the voice server you set. A hosted service you connect, such as OpenAI, Groq or Fish Audio, handles what it receives under its own terms.
-
-She sees your screen only when you allow it. Both screen switches under **Permissions** are off by default, and screen watch sends no pixels unless **Attach screenshot** is on. Screenshots go to the brain you connect. On macOS, capture also needs the Screen Recording permission.
-
-On your computer, YUI keeps its settings and API keys in the app's local storage, in plain text. It keeps a 14-day log of the apps and window titles you have in front, and a 14-day record of each turn with the context sent to the brain. The local server that outside agents use to send her signals and Threads is off by default and listens only on 127.0.0.1.
-
-The app contacts GitHub only for plugins: to read the plugin catalog when you open it, and to download a plugin you install from it. A plugin you add runs as a local program with your user account's access, so add only plugins you trust.
-
-## Known limitations
-
-- Intel Macs and Linux are not officially supported.
-- Window push-back and the Len UX layer need Windows; LenExec and LenHub are local Windows services.
-- Climbing up window sides and onto the monitor above is marked as in development in the app.
-- Irodori TTS speaks Japanese only.
-- The Len page, the actions panel, and the Dances window keep Russian labels in every UI language.
-
-## Documentation
-
-- Getting started: [Install](docs/guide/installation.md) · [Install with a coding agent](docs/guide/install.md) · [Connect a backend](docs/guide/connect-a-backend.md) · [Voice in and out](docs/guide/voice.md)
-- Using YUI: [What she can do](docs/guide/capabilities.md) · [Features](docs/guide/features.md) · [Controls](docs/guide/controls.md) · [Settings](docs/guide/settings.md) · [Len UX](docs/guide/len-ux.md) · [Dances](docs/guide/dances.md) · [Cards](docs/guide/cards.md) · [Plugins](docs/guide/plugins.md)
-- Extending YUI: [Write a plugin](docs/guide/write-a-plugin.md) · [Contribute a plugin](docs/guide/contribute-a-plugin.md) · [Add a TTS provider](docs/guide/add-a-tts-provider.md) · [Send signals from a producer](docs/guide/signals-producer.md) · [Motions](docs/guide/motions.md) · [Voice direction](docs/guide/tts-emotion/)
-- Developing YUI: [Build, run, and logs](docs/agent-guide/build-run.md) · [Project structure](docs/agent-guide/project-structure.md) · [`CONTRIBUTING.md`](CONTRIBUTING.md) · [`AGENTS.md`](AGENTS.md) for coding agents · [`GLOSSARY.md`](GLOSSARY.md) glossary · [Backend contract](docs/reference/client-context.md)
-
-## Community
-
-- Feature ideas and requests: [Ideas](https://github.com/yw0nam/YUI/discussions/categories/ideas)
-- Questions and show-and-tell: [GitHub Discussions](https://github.com/yw0nam/YUI/discussions)
-- Bugs: [open an issue](https://github.com/yw0nam/YUI/issues/new?template=bug.md)
-- If YUI made your desktop a little warmer, a ⭐ helps others find her.
-
-## Credits
-
-Motions come from [Mate Engine](https://github.com/shinyflvre/Mate-Engine) by Shiny, necocoya's [EmoteSet_Free_v130](https://booth.pm/ja/items/1065089), [Mixamo](https://www.mixamo.com/), and clips made for YUI by AI. The default character is AvatarSample_A, a sample model of [VRoid Studio](https://vroid.com/en/studio) by pixiv Inc.
-
-The demo videos and GIFs use other VRM models and voices, which YUI does not include. You can load your own VRM.
-
-<details>
-<summary>Full asset credits and terms</summary>
-
-The motion assets (`public/motions/*.vrma`) come from three sources.
-
-Most clips are extracted from the [Mate Engine](https://github.com/shinyflvre/Mate-Engine) project by Shiny, used under Mate Engine's non-commercial terms: free for personal, study, and non-revenue use with attribution to Shiny; commercial use requires separate permission from Shiny.
-
-The necocoya clips are from `Emote詰め合わせ(無料版)` / EmoteSet_Free_v130 by the circle アンテナショップねここや ([https://necocoya.booth.pm/](https://necocoya.booth.pm/)): `suneru.vrma` as `sulk`, and sixteen more (`hi_01`, `hi_02`, `bow`, `excited`, `banzai`, `peace_01`, `peace_02`, `flustered`, `startled`, `stretch`, `gaow`, `peek_in`, `orz`, `shy_01`, `shy_02`, `sleep`). Distribution names the product, the circle and this Booth link. Modification, conversion and bundling with that credit are permitted; standalone resale of the raw file is prohibited.
-
-The locomotion clips `walk`, `jump`, `falling`, `landing` and the climb set (`climb_up`, `climb_up_done`, `climb_down`, `climb_down_landing`) are from [Mixamo](https://www.mixamo.com/), royalty-free under the Mixamo terms.
-
-The bundled default VRM model (`resources/vrms/AvatarSample_A.vrm`) is AvatarSample_A, a sample model of [VRoid Studio](https://vroid.com/en/studio) by pixiv Inc., distributed under pixiv's [AvatarSample conditions of use](https://vroid.pixiv.help/hc/ja/articles/4402394424089). It is not CC0; no credit is required. See [`resources/vrms/AvatarSample_A.PROVENANCE.md`](resources/vrms/AvatarSample_A.PROVENANCE.md) for the full notice.
-
-The voice-activity detection files in `public/vad/` come from [@ricky0123/vad-web](https://github.com/ricky0123/vad) (ISC License), the [Silero VAD](https://github.com/snakers4/silero-vad) model (MIT License), and [ONNX Runtime Web](https://www.npmjs.com/package/onnxruntime-web) (MIT License). Their copyright lines and license texts are in [`public/vad/LICENSE-VAD.txt`](public/vad/LICENSE-VAD.txt).
-
-</details>
-
-## License
-
-YUI is source-available. Its source code is licensed under the [PolyForm Noncommercial License 1.0.0](LICENSE): free for noncommercial use, modification, and redistribution with attribution. **Commercial use requires permission from the author** ([https://github.com/yw0nam](https://github.com/yw0nam)).
-
-The bundled motion assets (`public/motions/*.vrma`) are not covered by this license. Each follows its original author's terms. See [Credits](#credits) above. The voice-activity detection files in `public/vad/` are not covered either; each follows its original license, listed under [Credits](#credits).
+## Оглавление
+
+- [Что умеет](#что-умеет)
+  - [Окна и посадка](#окна-и-посадка)
+  - [Реакции на прикосновения](#реакции-на-прикосновения)
+  - [Len UX](#len-ux)
+  - [Танцы](#танцы)
+  - [Панель быстрых действий](#панель-быстрых-действий)
+  - [Настройки](#настройки)
+  - [Голос и слух](#голос-и-слух)
+  - [Наблюдаемость и стенд](#наблюдаемость-и-стенд)
+- [Как это устроено](#как-это-устроено)
+- [Структура репозитория](#структура-репозитория)
+- [Сборка и запуск](#сборка-и-запуск)
+- [Документация](#документация)
+- [Лицензия и атрибуция](#лицензия-и-атрибуция)
+- [English summary](#english-summary)
+
+## Что умеет
+
+### Окна и посадка
+
+- Прозрачное окно поверх всех окон (Tauri v2), в нём VRM-модель: дышит, моргает, смотрит за курсором.
+- Сидит на верхней кромке чужого окна (perch), выглядывает из-за боковой кромки (peek), ходит по полу и кромкам, прыгает между окнами; отпущенная в воздухе падает на первую поверхность ниже (когда «Оставаться где отпустил» выключено).
+- **Автопосадка (auto-sit):** если задержать её над верхней кромкой окна или панели задач дольше `auto_sit_ms` (в поставляемом `configs/avatar.json` — 150 мс), она садится, не дожидаясь отпускания. При посадке окно поднимается под рост сидящей фигуры.
+- **Отодвигание окон (Window push-back):** когда активное окно накрывает её место, она выглядывает и сдвигает окно в сторону, как только ввод пользователя затихает. Работает на Windows; выключатель «Отодвигание окон» в Настройках → Движения и рабочий стол.
+- «Оставаться где отпустил»: после перетаскивания остаётся там, где её отпустили, и не падает; включено по умолчанию (флаг `yui.drop-stay`). Когда выключено, работает «Падение» — падает на первую поверхность ниже.
+- Лазание по окнам помечено в приложении как «в разработке».
+
+### Реакции на прикосновения
+
+- Клик по телу попадает в одну из шести зон — голова, плечи, грудь, руки, бёдра, ноги — и играет локальную реакцию из `configs/reactions.json`: эмоция, движение, короткая реплика.
+- Удержание на голове — поглаживание (`head_pat`, не чаще раза в минуту). Четыре быстрых клика за три секунды — скука (`tap_bored`), а не реакция.
+- Пока она сидит или выглядывает, реакция играет только эмоцию и реплику, без движения; во время танца меняется только лицо.
+
+### Len UX
+
+Слой для агента Лен поверх WebSocket-бэкенда: пока с бэкенда не пришёл первый кадр `len.status`, ничего не показывается. Подробности — [Len UX](docs/guide/len-ux.md).
+
+- **Бабл статуса** над головой: «Свободен», «Думаю…», «Читаю…», «Пишу…», «Делаю…», «Нужно ваше решение», «Готово ✓», «Не получилось», «СТОП: руки отключены», «Лен недоступен». Вторая строка — контекст, сокращённый до 60 символов; с пятой секунды идёт счётчик, после 120 секунд без изменений — «Ещё работаю…».
+- **Облако мыслей** рядом с головой: последние `len.thought`, по одному, до 60 символов, от 1,2 до 8 секунд; в очереди ждут до пяти, лишние сворачиваются в «+N ещё».
+- **Карточка подтверждения L2:** окно 720 px поверх монитора, «🛡 Лен просит разрешение», «что / куда / риск» и кнопки «Разрешить один раз», «На задачу» («до конца хода · ≤ 30 мин»), «Отменить». Не закрывается кликом по затемнению или `Esc`.
+- **STOP:** удержание кнопки СТОП 1,5 с или `Ctrl+Alt+Shift+S` из любого приложения; работает и при Click-through, и со скрытым окном. Плашка «Руки отключены», снять — удержать «Вернуть руки» 1,5 с.
+- Карточка и STOP ходят в локальный LenExec (`127.0.0.1:8651`) через нативный мост Rust; ключи лежат в Windows Credential Manager (`yui.lenexec`), webview их не видит. На других ОС слой показывает только статус.
+
+### Танцы
+
+- Окно 440×620 (минимум 380×520) открывается из меню по правому клику (**Танцы**), плиткой «Танцы» в панели действий или по `Ctrl+Alt+Shift+D`.
+- 13 встроенных клипов `dance_01.vrma` … `dance_13.vrma` и свои `.vrma` из папки `dances` каталога данных приложения (`%APPDATA%\com.yui.desktop\dances`); музыка — `.mp3` или `.ogg` с тем же именем (`.mp3` приоритетнее).
+- Вкладка «Библиотека»: поиск, избранное ♥, длительность, пометка ♪ у танца с музыкой. Вкладка «Очередь»: до 200 танцев, число проигрываний 1–9, порядок ↑/↓.
+- Плеер: повтор `off` / `all` / `one`, перемешивание (shuffle), громкость 0–1, скорость 0,5–1,5×; `Space` — старт/стоп, `Enter` — старт, `Esc` — скрыть окно, танец продолжает играть.
+- Перед танцем она спрыгивает с окна (ждёт до 3 с), а сам клип идёт поверх `idle` с затуханием 400 мс. Свои файлы проверяются на GLB v2 с одной анимацией; битые пропускаются со списком. Подробности — [Dances](docs/guide/dances.md).
+
+### Панель быстрых действий
+
+- Средний клик по персонажу или «Действия Лена…» в меню по правому клику открывает панель у груди.
+- Шесть плиток 2×3: **Подбодрить**, **Погладить**, **Похвалить**, **Остановить ход**, **Отдохнуть**, **Танцы**; рядом **СТОП** (удержание 1,5 с).
+- «Остановить ход» неактивна, когда хода нет; пока Лен недоступен, плитки неактивны, а СТОП остаётся активной; при включённом «Мужском стиле движений» недоступна «Погладить». Закрывается повторным средним кликом, `Esc`, крестиком, правым кликом или кликом снаружи.
+
+### Настройки
+
+- **Лен** (Настройки → Лен): **Фразы** (до 10 реплик по 80 символов), **Реакции** (14 карточек: 8 зон клика и 6 действий), **Аватар** — масштаб 60–120% с шагом 5%, по умолчанию 100%.
+- **Смена поз:** скорость смены поз для «Стоя (idle)» и «Сидя (на окне)», 0,5–2,0× с шагом 0,1.
+- **«Оставаться где отпустил»** и **«Мужской стиль движений»** (Настройки → Движения и рабочий стол, оба включены по умолчанию): мужской стиль подменяет пулы `idle` (9 клипов `hus_idle_01…09`) и `dance` (4 клипа `hus_dance_01…04`), сидение не меняет и отключает поглаживание по голове.
+- **Язык реплик ожидания** (Настройки → Голос → Реплики ожидания): ja, en, ko, ru; язык интерфейса — ru, en, ja, ko.
+- Горячие клавиши в `configs/hotkeys.json`: `Ctrl+Alt+Shift+S` — STOP, `Ctrl+Alt+Shift+D` — Танцы, `CmdOrCtrl+Shift+Y` — ввод текста; пустое значение отключает клавишу.
+- В Len-сборке скрыты «Вместе», часть «Проактивности» (реакции и ходы Thread, смена экрана, внешние сигналы, workflows) и Developer Tools; сохранённые значения при этом остаются.
+
+### Голос и слух
+
+- Синтез речи (опционально) в Настройках → Голос: Irodori, OpenAI, Fish Audio, Qwen3-TTS, Style-Bert-VITS2 — со своими голосами, настройками и речью с направлением (эмоцией).
+- Распознавание речи (опционально) в Настройках → Слушание и облачко: любой OpenAI-совместимый `/audio/transcriptions` или Groq; детектор активности голоса — встроенный (vad-web / Silero, `public/vad/`).
+- Реплики ожидания — короткие фразы, пока она ждёт ответа.
+
+### Наблюдаемость и стенд
+
+- **Trace:** локальный таймлайн одного хода — спаны `context.build`, `transport.*`, `llm.*`, `tool_call`, `mcp.*`, `render.*`, `tts.first_audio`, `rdp.step`, `ws.reconnect` с общим `trace_id`. Настройки — в `configs/observability.json` (`trace.enabled` по умолчанию `false`, `sample_rate` 1.0, `keep_days` 7, `max_record_bytes` 2048, `flush_ms` 500, `flush_records` 50). Файл — `<app_data>/logs/trace_YYYY-MM-DD.jsonl`; текст сообщений, пути и секреты в него не пишутся, только id, длительности, статусы и белый список атрибутов. Спаны пишут и TypeScript, и Rust (`src-tauri/src/trace_log.rs`).
+- **Разбор trace:** `python3 scripts/trace_report.py <YYYY-MM-DD>` — p50/p95/max по именам спанов и ошибки по кодам; `python3 scripts/trace_join.py` — склейка с `rdpqa_trace.jsonl` по `trace_id`. Оба на стандартной библиотеке.
+- **RDP-стенд:** команды `rdpqa` (снимок экрана, `state`, `uia`, список окон, хеш) и протокол замера в [docs/reference/rdp-bench-protocol.md](docs/reference/rdp-bench-protocol.md): серии «до/после» сравниваются только при одинаковых `load_class` (`low`/`busy`) и `host_class` (`vps`/`dev-box`), по умолчанию `--n 25`, отчёт несёт `load_before/after`, `tool_sha256` и p50/p95 по каждой команде.
+
+## Как это устроено
+
+- **YUI — тело:** TypeScript-клиент в WebView2 (React 19, three.js и `@pixiv/three-vrm`), собранный в окно Tauri v2. Он рисует VRM, слушает ввод и решает, когда дать ход (firing), но не пишет за бэкенд ни слова.
+- **Rust-хост (`src-tauri/`):** окна и трей, захват экрана (`screenshot`), `os_event_watcher` (простой, активное окно, блокировка, режим презентации), MCP-хост (плагины и инструменты), `local_access` (файловый доступ сессии), `trace_log`, мост LenExec, loopback-приём сигналов.
+- **Мозг:** WebSocket-транспорт — **Len Gateway** (внешний сервис на Python, не в этом репозитории) держит сокет, шлёт кадры `len.*` и отдаёт ход в Hermes; LLM и tool-loop живут в Hermes, а не в gateway. Альтернатива — любая OpenAI-совместимая точка через Chat Completions.
+- **Связь YUI ↔ бэкенд:** контракт — [WebSocket transport](docs/reference/websocket-transport.md); каждый ход несёт [контекст клиента](docs/reference/client-context.md); бэкенд решает, говорить ли вообще, и присылает текст с подсказкой эмоции, движения и голоса.
+- Подробнее: [How YUI works](docs/guide/how-it-works.md), [Trace Log](docs/reference/trace.md), [Len UX](docs/guide/len-ux.md).
+
+## Структура репозитория
+
+```
+src/                # TS-клиент: contract, renderer (three.js/VRM), dispatcher, ambient,
+                    # settings, ui, features/* и windows/* (по окну на HTML-вход)
+src-tauri/          # Rust-хост Tauri v2: mcp_host, local_access, screenshot, os_event_watcher,
+                    # trace_log, lenexec, dances, threads, agent_ingress, окна и трей
+configs/            # Рантайм-конфиги: avatar.json, motions.json, reactions.json,
+                    # observability.json, hotkeys.json, filler.json, endpoints.json, …
+docs/               # guide (пользовательские гайды), reference (контракты и справочники),
+                    # agent-guide (структура, сборка, правила для агента)
+scripts/            # Дев-лаунчеры, CI-гейты (scripts/ci), trace_report.py и trace_join.py
+public/motions/     # .vrma-клипы (13 dance_NN, 13 hus_*, реакции и локомоция), public/vad/ — VAD
+resources/vrms/     # AvatarSample_A.vrm и его PROVENANCE.md
+plugins/            # Плагины (browser, herdr) и catalog.json
+integrations/       # Адаптеры бэкендов: hermes (плагин YUI для Hermes), openclaw
+skills/             # Скиллы агента: thread-producer, yui-daily-briefing, yui-control, …
+coding-agents/      # Плагины для кодовых агентов: yui-dev, yui-notify
+tests/              # Vitest-проверки вне src (манифест Tauri-команд, CSP, CI-скрипты) и setup
+```
+
+## Сборка и запуск
+
+Требования: Windows x64 или macOS на Apple Silicon (Intel Mac и Linux официально не поддерживаются); Node.js 22 и pnpm 11 (версия из `packageManager`), Rust 1.89+ с тулчейном [Tauri v2](https://v2.tauri.app/start/prerequisites/) — для `src-tauri/`. Len UX, отодвигание окон и LenExec работают только на Windows.
+
+```bash
+pnpm install
+pnpm exec tsc --noEmit    # проверка типов (tsconfig с noEmit)
+pnpm test                 # vitest, проект unit
+cargo check               # Rust-хост (workspace, default-member src-tauri)
+pnpm tauri dev            # окно-питомец с Tauri-оболочкой, порт 1420
+pnpm lint                 # biome check
+pnpm build                # tsc && vite build
+```
+
+Подробнее: [Install](docs/guide/installation.md), [`CONTRIBUTING.md`](CONTRIBUTING.md) (что нужно для PR, гейты CI), [Build, run and logs](docs/agent-guide/build-run.md).
+
+## Документация
+
+- Старт: [Install](docs/guide/installation.md) · [Connect a backend](docs/guide/connect-a-backend.md) · [Voice in and out](docs/guide/voice.md)
+- Использование: [Capabilities](docs/guide/capabilities.md) · [Features](docs/guide/features.md) · [Controls](docs/guide/controls.md) · [Settings](docs/guide/settings.md) · [Len UX](docs/guide/len-ux.md) · [Dances](docs/guide/dances.md) · [Motions](docs/guide/motions.md)
+- Справочники: [Configuration](docs/reference/configuration.md) · [Reactions](docs/reference/reactions.md) · [Client context](docs/reference/client-context.md) · [Client tools](docs/reference/client-tools.md) · [WebSocket transport](docs/reference/websocket-transport.md) · [Trace Log](docs/reference/trace.md) · [RDP bench protocol](docs/reference/rdp-bench-protocol.md)
+- Разработка: [`AGENTS.md`](AGENTS.md) · [`GLOSSARY.md`](GLOSSARY.md) · [Project structure](docs/agent-guide/project-structure.md) · [Testing](docs/agent-guide/testing.md) · [What's new](docs/guide/whats-new.md)
+
+## Лицензия и атрибуция
+
+Этот репозиторий — **производная работа от YUI** ([github.com/yw0nam/YUI](https://github.com/yw0nam/YUI), © 2026 YoungWoo Nam).
+
+- **Код** распространяется по [PolyForm Noncommercial License 1.0.0](LICENSE): бесплатно для некоммерческого использования, изменения и распространения с сохранением уведомления об авторстве. Коммерческое использование требует разрешения автора YUI. Файл `LICENSE` несёт `Required Notice` и не менялся.
+- **motion-ассеты** (`public/motions/*.vrma`) лицензией на код не покрыты и идут по условиям своих авторов: клипы из [Mate Engine](https://github.com/shinyflvre/Mate-Engine) by Shiny — некоммерческие, с атрибуцией (раздел HUSBANDO: `hus_idle_*`, `hus_dance_*`); набор [necocoya EmoteSet_Free_v130](https://necocoya.booth.pm/) (круг アンテナショップねここや); [Mixamo](https://www.mixamo.com/) (walk, jump, falling, landing, climb); клипы, сделанные для YUI.
+- **Модель по умолчанию** (`resources/vrms/AvatarSample_A.vrm`) — AvatarSample_A из [VRoid Studio](https://vroid.com/en/studio) (pixiv Inc.), по [условиям AvatarSample](https://vroid.pixiv.help/hc/ja/articles/4402394424089); не CC0.
+- **VAD** (`public/vad/`) — [@ricky0123/vad-web](https://github.com/ricky0123/vad) (ISC), модель [Silero VAD](https://github.com/snakers4/silero-vad) (MIT), [ONNX Runtime Web](https://www.npmjs.com/package/onnxruntime-web) (MIT).
+- Платный клип `thinking.vrma` (もいらんど) в репозиторий не входит.
+
+Полный перечень источников, авторов и условий — в [`THIRD_PARTY_NOTICES.md`](THIRD_PARTY_NOTICES.md).
+
+## English summary
+
+Len is a desktop companion built on YUI: a VRM avatar that lives above your windows, talks to an agent (Hermes through the Len Gateway WebSocket service) and reacts to what you do — perch and auto-sit on window edges, touch zones, a status bubble and thought cloud, L2 confirmation cards with an emergency STOP, a dance window, and a 2×3 actions panel.
+Stack: TypeScript/React UI in WebView2, three.js + `@pixiv/three-vrm`, Rust host on Tauri v2, Python Len Gateway and local LenExec (outside this repository).
+The code is a derivative of [YUI](https://github.com/yw0nam/YUI) by YoungWoo Nam, licensed under PolyForm Noncommercial 1.0.0: noncommercial use, modification and redistribution with attribution; commercial use needs the upstream author's permission.
+Bundled motions, the default VRM model and VAD files keep their own third-party terms — see [`THIRD_PARTY_NOTICES.md`](THIRD_PARTY_NOTICES.md).
