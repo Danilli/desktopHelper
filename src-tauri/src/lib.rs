@@ -69,6 +69,10 @@ mod process;
 #[cfg(desktop)]
 mod mcp_host;
 
+// OpenANI-1 producer host: process lifecycle, NDJSON stdio, timeouts, frame validation.
+#[cfg(desktop)]
+mod openani;
+
 // PTY terminals the user and the backend share.
 #[cfg(desktop)]
 mod terminal;
@@ -158,6 +162,8 @@ pub fn run() {
         #[cfg(desktop)]
         local_access::on_run_event(_app, &_event);
         #[cfg(desktop)]
-        terminal::on_run_event(_app, &_event);
+        crate::terminal::on_run_event(_app, &_event);
+        #[cfg(desktop)]
+        crate::openani::on_run_event(_app, &_event);
     });
 }

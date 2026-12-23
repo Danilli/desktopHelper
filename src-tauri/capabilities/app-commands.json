@@ -58,6 +58,13 @@
     "allow-window-dock-detach",
     "allow-threads-snapshot",
     "allow-thread-read",
-    "allow-terminal-snapshot"
+    "allow-terminal-snapshot",
+    "allow-openani-start",
+    "allow-openani-stop",
+    "allow-openani-status",
+    "allow-openani-sample",
+    "allow-openani-gesture",
+    "allow-openani-speech",
+    "allow-openani-clear-speech"
   ]
 }

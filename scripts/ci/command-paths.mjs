@@ -33,6 +33,14 @@ const ALLOWED_LOCAL_ACCESS_COMMANDS = new Map([
     "src-tauri/src/terminal/commands.rs:terminal_tool_open",
     "the folder only starts a shell; reading and writing that terminal gates through the terminal access request",
   ],
+  [
+    "src-tauri/src/openani.rs:openani_start",
+    "the path is the user's configured VRM resolved under app-data/vrms or resources; the program and args are user config, spawned without a shell and with an env allowlist",
+  ],
+  [
+    "src-tauri/src/openani.rs:openani_speech",
+    "the WAV path is forwarded as a producer protocol message; Rust never reads it and the producer owns the file",
+  ],
 ]);
 
 const files = [];

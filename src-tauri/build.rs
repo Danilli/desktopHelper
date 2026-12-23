@@ -112,6 +112,13 @@ const COMMANDS: &[&str] = &[
     "local_access_take_dropped",
     "local_access_activate_dropped",
     "local_access_discard_dropped",
+    "openani_start",
+    "openani_stop",
+    "openani_status",
+    "openani_sample",
+    "openani_gesture",
+    "openani_speech",
+    "openani_clear_speech",
 ];
 
 fn main() {

@@ -195,5 +195,19 @@ pub fn handler() -> impl Fn(Invoke) -> bool + Send + Sync + 'static {
         crate::dances::scan_dances,
         #[cfg(desktop)]
         crate::dances::open_dances_folder,
+        #[cfg(desktop)]
+        crate::openani::openani_start,
+        #[cfg(desktop)]
+        crate::openani::openani_stop,
+        #[cfg(desktop)]
+        crate::openani::openani_status,
+        #[cfg(desktop)]
+        crate::openani::openani_sample,
+        #[cfg(desktop)]
+        crate::openani::openani_gesture,
+        #[cfg(desktop)]
+        crate::openani::openani_speech,
+        #[cfg(desktop)]
+        crate::openani::openani_clear_speech,
     ]
 }
