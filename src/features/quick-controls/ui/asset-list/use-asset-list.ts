@@ -19,13 +19,13 @@ function resolveRovedId(roved: string | null, ids: string[], activeId: string): 
   return roved !== null && ids.includes(roved) ? roved : activeId;
 }
 
-export interface AssetOption {
+interface AssetOption {
   id: string;
   label?: string;
 }
 
 /** What the list reads from its selection store. */
-export interface AssetSelection<T extends AssetOption> {
+interface AssetSelection<T extends AssetOption> {
   list(): T[];
   getActiveId(): string;
   getActive(): T;
@@ -33,7 +33,7 @@ export interface AssetSelection<T extends AssetOption> {
   renameUserOption(id: string, label: string): void;
 }
 
-export interface AssetListDeps<T extends AssetOption> {
+interface AssetListDeps<T extends AssetOption> {
   selection: AssetSelection<T>;
   /** Load the option, then commit the selection. The list never selects on its own. */
   swap: (option: T) => Promise<void>;

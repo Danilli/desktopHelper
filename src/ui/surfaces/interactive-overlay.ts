@@ -2,7 +2,7 @@
 export const BUBBLE = ".yui-bubble.is-visible:not([data-cmd-aside])";
 
 /** The receded bubble's pill-only state, which also steps aside for the command list or a Command reply. */
-export const BUBBLE_RECEDED = ".yui-bubble.is-receded:not([data-cmd-aside])";
+const BUBBLE_RECEDED = ".yui-bubble.is-receded:not([data-cmd-aside])";
 
 /** The UI layer's attribute while the Character menu shows over her; the stylesheet fades the chip column on it. */
 export const MENU_OPEN_ATTR = "data-menu-open";

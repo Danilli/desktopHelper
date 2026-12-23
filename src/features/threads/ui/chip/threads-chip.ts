@@ -20,7 +20,7 @@ import { type ThreadsChipDraw, ThreadsChipView } from "./threads-chip-view";
 
 const MAX_MARKS = 3;
 
-export interface ThreadsChip {
+interface ThreadsChip {
   el: HTMLButtonElement;
   update(threads: Thread[]): void;
   /** The terminal store's pending access requests, counted as waiting. */

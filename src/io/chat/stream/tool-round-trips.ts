@@ -48,7 +48,7 @@ interface RoundContext {
   read<T>(frames: AsyncIterable<T>): AsyncIterable<T>;
 }
 
-export interface StreamWireAdapter<W> {
+interface StreamWireAdapter<W> {
   openRound(context: RoundContext): AsyncGenerator<WireRoundEvent<W>, void, unknown>;
   appendRoundTrip(round: {
     readonly roundText: string;

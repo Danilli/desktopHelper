@@ -21,7 +21,7 @@ export interface BlinkExpression {
   isBinary?: boolean;
 }
 
-export interface LidWeightInput {
+interface LidWeightInput {
   /** Lid weight the held face asks for, 0..1. */
   faceLid: number;
   /** Ambient blink pulse from Tier 1, 0..1. */
@@ -81,7 +81,7 @@ interface FaceBlinkDeps {
   sampleFace: (nowMs: number) => FaceSample;
 }
 
-export interface FaceBlink {
+interface FaceBlink {
   /** Write every lid expression the VRM has for this frame. */
   step(): void;
   /** Set the ambient blink pulse from Tier 1, 0..1. */

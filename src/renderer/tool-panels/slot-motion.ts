@@ -61,7 +61,7 @@ interface OrbitSlot {
   flight: ReturnFlight | null;
 }
 
-export interface SlotMotion {
+interface SlotMotion {
   activeKind(): ToolKind | null;
   beginPull(
     kind: ToolKind,

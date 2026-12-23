@@ -3,28 +3,28 @@
 import type { PlaybackOutcome } from "../../contract";
 import type { BubbleDisplay } from "../../settings/appearance/bubble-display-settings";
 
-export interface LineProgress {
+interface LineProgress {
   streaming: boolean;
   deferred: boolean;
   turnHeld: boolean;
   revealHeld: boolean;
 }
 
-export interface VoiceOnlyContext {
+interface VoiceOnlyContext {
   mode: BubbleDisplay;
   voiceAvailable: boolean;
 }
 
-export interface VoiceOnlyModeChangeInput extends VoiceOnlyContext {
+interface VoiceOnlyModeChangeInput extends VoiceOnlyContext {
   progress: LineProgress;
   hasActions: boolean;
   hasLinkOrBlock: boolean;
   backlogOpen: boolean;
 }
 
-export type VoiceOnlyDecision = "hide" | "reveal" | "none";
+type VoiceOnlyDecision = "hide" | "reveal" | "none";
 
-export interface VoiceOnlyVisibility {
+interface VoiceOnlyVisibility {
   /** True while the current turn or reply is visually suppressed by Voice only. */
   isHidden(): boolean;
   /** Starts a speech line, resetting the reveal guard, and returns whether it starts hidden. */

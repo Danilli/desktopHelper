@@ -11,7 +11,7 @@ export type TextSize = (typeof TEXT_SIZES)[number];
 export interface TextSizeSettings {
   scale: TextSize;
 }
-export type TextSizeStorage = PersistedStorage<TextSizeSettings>;
+type TextSizeStorage = PersistedStorage<TextSizeSettings>;
 
 export function createTextSizeSettings(opts?: { storage?: TextSizeStorage }) {
   const core = createPersistedStore<TextSizeSettings>({

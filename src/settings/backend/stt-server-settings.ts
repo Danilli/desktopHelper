@@ -18,7 +18,7 @@ export interface SttServerOverrides {
   stt_language: string;
 }
 
-export type SttServerStorage = PersistedStorage<SttServerOverrides>;
+type SttServerStorage = PersistedStorage<SttServerOverrides>;
 
 /** The text-input rows of the STT server, in the shape the endpoint form and its field table read. */
 export const STT_SERVER_FIELD_SPECS = [

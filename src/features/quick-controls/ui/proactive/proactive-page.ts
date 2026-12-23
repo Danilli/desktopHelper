@@ -60,7 +60,7 @@ export interface ProactivePageDeps {
   log: Logger;
 }
 
-export interface ProactivePage extends PageView {
+interface ProactivePage extends PageView {
   /** Re-reads the bundled defaults, the edited preset's face and name, and the clock. */
   refresh(): void;
 }

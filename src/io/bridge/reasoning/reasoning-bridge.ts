@@ -10,7 +10,7 @@ type ReasoningBridge = Pick<
 >;
 
 /** The reasoning state as another window sees it — the shape the bubble's reasoning disclosure reads. */
-export interface ReasoningMirror {
+interface ReasoningMirror {
   get(): ReasoningState;
   subscribe(cb: (s: ReasoningState) => void): () => void;
   /** Ask the owner again — for a window that opened before anything arrived. */

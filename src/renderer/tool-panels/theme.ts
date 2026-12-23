@@ -10,7 +10,7 @@ export interface ThemeSource {
 }
 
 /** Converts a browser CSS colour (including oklch()) into a three.js Color via a 1x1 canvas read-back. */
-export function cssColorToThreeColor(cssColor: string, out = new THREE.Color()): THREE.Color {
+function cssColorToThreeColor(cssColor: string, out = new THREE.Color()): THREE.Color {
   const probe = document.createElement("canvas");
   probe.width = 1;
   probe.height = 1;
@@ -28,9 +28,7 @@ export function cssColorToThreeColor(cssColor: string, out = new THREE.Color()):
 }
 
 /** Reads the active tool-panel palette from CSS theme tokens on `root`. */
-export function readToolPanelPalette(
-  root: HTMLElement = document.documentElement,
-): ToolPanelPalette {
+function readToolPanelPalette(root: HTMLElement = document.documentElement): ToolPanelPalette {
   const isHearth = root.dataset.theme === "hearth";
   const style = getComputedStyle(root);
   const readToken = (name: string): string => style.getPropertyValue(name).trim();

@@ -2,7 +2,7 @@
 
 import { type RefCallback, useLayoutEffect, useRef, useState } from "react";
 
-export interface AskHeight {
+interface AskHeight {
   readonly element: HTMLElement | null;
   /** The page's box. */
   el: RefCallback<HTMLElement>;

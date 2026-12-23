@@ -9,7 +9,7 @@ import type { Logger } from "../../../../../logger";
 import type { ApiKeySettingsStore } from "../../../../../settings/backend/api-key-settings";
 import type { EndpointOverrides } from "../../../../../settings/backend/endpoints-settings";
 
-export type EndpointKey = keyof EndpointOverrides;
+type EndpointKey = keyof EndpointOverrides;
 
 /** The store a form writes: a record of string fields (the endpoint overrides, or the STT server). */
 interface FieldStore<K extends string> {

@@ -11,10 +11,10 @@ import { SOURCES } from "./plugin-sources";
 const CHECK_RESULT_MS = 4000;
 
 /** "Check for updates": idle, the catalog reload in flight, or its result. */
-export type CheckState = null | "busy" | { updates: number };
+type CheckState = null | "busy" | { updates: number };
 
 /** The list's state and the entries whose id is not installed. */
-export interface CatalogList {
+interface CatalogList {
   state: "loading" | "error" | "ok";
   entries: CatalogEntry[];
   /** The host's rejection when `state` is `error`. */

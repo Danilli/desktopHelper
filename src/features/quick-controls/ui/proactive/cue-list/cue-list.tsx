@@ -6,7 +6,7 @@ import "./cue-list.css";
 import { PLUS_GLYPH } from "../../glyphs";
 import { CueRow, type CueStore, type CueTrigger } from "./cue-row";
 
-export interface CueListProps<C extends Cue> {
+interface CueListProps<C extends Cue> {
   /** The store's entries; the caller owns the subscription. */
   entries: C[];
   store: CueStore<C>;

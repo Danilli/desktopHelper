@@ -63,7 +63,7 @@ export function worldYAtCanvasBottom(
   return y;
 }
 
-export interface BottomEdgeIkParticipant extends VrmParticipant {
+interface BottomEdgeIkParticipant extends VrmParticipant {
   setEnabled(enabled: boolean): void;
 }
 

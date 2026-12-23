@@ -1,7 +1,7 @@
 /** Content-free typing state for the composer: true while the user is typing, false after idle. */
 
 /** Idle time after the last non-empty input before composing ends. */
-export const COMPOSING_IDLE_MS = 3000;
+const COMPOSING_IDLE_MS = 3000;
 
 export interface Composing {
   /** The field changed; non-empty text starts or extends a session. */

@@ -70,7 +70,7 @@ export function orderNeighbors(
   const i = Math.max(0, order.indexOf(id ?? ""));
   return order[(i + delta + order.length) % order.length] ?? null;
 }
-export interface TrackEndState {
+interface TrackEndState {
   index: number;
   itemPlay: number;
   stopped: boolean;

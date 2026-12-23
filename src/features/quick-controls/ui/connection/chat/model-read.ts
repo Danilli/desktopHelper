@@ -13,7 +13,7 @@ export type ModelReadPhase =
   | { phase: "done"; result: ModelListResult }
   | { phase: "cleared" };
 
-export type ModelReadAction = "read" | "clear" | "websocket";
+type ModelReadAction = "read" | "clear" | "websocket";
 
 /** One decision for the section's triggers: read, clear, or hand the line to the WebSocket state. */
 export function modelReadAction(input: {
@@ -29,7 +29,7 @@ export function modelReadAction(input: {
   return "read";
 }
 
-export interface ModelRead {
+interface ModelRead {
   /** Starts (or joins) the read for this URL; phases report through onPhase. */
   start(url: string): void;
   /** Silently drops the in-flight read — nothing is reported. */

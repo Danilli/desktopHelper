@@ -19,7 +19,7 @@ import { isTauri } from "../../../tauri-env";
 const log = createLogger("trace");
 
 /** Span names (R3 enum). Adding one is a contract change — trace_report.py groups by them. */
-export const TRACE_NAMES = [
+const TRACE_NAMES = [
   "turn.arrive",
   "context.build",
   "capture.screen",
@@ -38,13 +38,13 @@ export const TRACE_NAMES = [
   "ws.reconnect",
 ] as const;
 
-export type TraceName = (typeof TRACE_NAMES)[number];
+type TraceName = (typeof TRACE_NAMES)[number];
 
-export const TRACE_ROUTES = ["llm", "transport", "ttl", "mcp", "rdp", "render", "local"] as const;
-export type TraceRoute = (typeof TRACE_ROUTES)[number];
+const TRACE_ROUTES = ["llm", "transport", "ttl", "mcp", "rdp", "render", "local"] as const;
+type TraceRoute = (typeof TRACE_ROUTES)[number];
 
-export const TRACE_STATUSES = ["ok", "error", "cancelled", "timeout", "skipped"] as const;
-export type TraceStatus = (typeof TRACE_STATUSES)[number];
+const TRACE_STATUSES = ["ok", "error", "cancelled", "timeout", "skipped"] as const;
+type TraceStatus = (typeof TRACE_STATUSES)[number];
 
 /**
  * The only attr keys a record may carry (R3 white list + `delay_ms` from R4's ws.reconnect).
@@ -64,13 +64,13 @@ export const TRACE_ATTR_KEYS = [
   "delay_ms",
 ] as const;
 
-export type TraceAttrKey = (typeof TRACE_ATTR_KEYS)[number];
+type TraceAttrKey = (typeof TRACE_ATTR_KEYS)[number];
 
 /** Attr values are numbers, short ids or booleans — never free text. */
-export type TraceAttrValue = string | number | boolean;
-export type TraceAttrs = Partial<Record<TraceAttrKey, TraceAttrValue>>;
+type TraceAttrValue = string | number | boolean;
+type TraceAttrs = Partial<Record<TraceAttrKey, TraceAttrValue>>;
 
-export interface TraceRecord {
+interface TraceRecord {
   ts: number;
   trace_id: string;
   turn_id: string;
@@ -89,7 +89,7 @@ export interface TraceRecord {
 }
 
 /** A span before its ids and timestamps are filled in by the log. */
-export interface TraceSpanInput {
+interface TraceSpanInput {
   name: TraceName;
   route: TraceRoute;
   /** Absent: the ambient turn's id (set at turn.arrive), else "-". See setCurrentTurnTrace. */
@@ -197,7 +197,7 @@ export function byteLength(text: string): number {
 // buffered log
 // ─────────────────────────────────────────────────────────────────────────────
 
-export interface TraceLogDeps {
+interface TraceLogDeps {
   /** `@tauri-apps/api/core` invoke. */
   invoke<T = unknown>(cmd: string, args?: Record<string, unknown>): Promise<T>;
   /** Wall clock (ms). Injected in tests. */
@@ -206,7 +206,7 @@ export interface TraceLogDeps {
   random?: () => number;
 }
 
-export interface TraceLog {
+interface TraceLog {
   /** True when spans are kept — callers may skip building heavy attrs otherwise. */
   enabled(): boolean;
   /** Replaces the knobs (config load / hot reload). */
@@ -310,7 +310,7 @@ async function defaultDeps(): Promise<TraceLogDeps | undefined> {
 let singleton: TraceLog | null = null;
 
 /** The app-wide trace log. Created lazily; disabled until configureTrace runs. */
-export function traceLog(): TraceLog {
+function traceLog(): TraceLog {
   if (singleton) return singleton;
   // Until Tauri's invoke resolves, spans queue and are dropped on flush — a startup turn
   // before the module loads is never worth blocking; the buffer is empty anyway when disabled.

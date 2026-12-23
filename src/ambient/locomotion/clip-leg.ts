@@ -13,7 +13,7 @@ import { MAX_STEP_DT_S } from "./walk/walker";
 const log = createLogger("clip-leg");
 
 /** The window a leg moves: writes its origin. */
-export type LegWindow = Pick<ScreenWindow, "moveTo">;
+type LegWindow = Pick<ScreenWindow, "moveTo">;
 
 /** One leg: which clip paces it, and how far the window travels. */
 export interface ClipLeg {

@@ -3,7 +3,7 @@
 import { flushSync } from "react-dom";
 import type { AskWindowFrame } from "../../../../io/chat/tools/run/settings-request-frame";
 
-export interface AskWindowState {
+interface AskWindowState {
   /** The pages drawn, oldest first; they stay through the exit. */
   frames: AskWindowFrame[];
   /** Her name, the window's label. */

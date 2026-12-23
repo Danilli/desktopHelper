@@ -13,14 +13,14 @@ const MARKED_PANEL_ALPHA = 0.99;
 const DIMMED_UNMARKED_ALPHA = 0.72;
 export const VISIBLE_ALPHA_THRESHOLD = 0.012;
 
-export interface FadeStepResult {
+interface FadeStepResult {
   readonly ringAlpha: number;
   readonly ringVisible: boolean;
   readonly anyVisible: boolean;
   readonly exitCompleted: boolean;
 }
 
-export interface PanelFadeState {
+interface PanelFadeState {
   syncPresentation(presentation: ToolPanelsPresentation | null): {
     resumedFromExit: boolean;
     clearedImmediately: boolean;

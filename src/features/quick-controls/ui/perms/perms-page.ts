@@ -10,7 +10,7 @@ import { PermsPageView } from "./perms-page-view";
 
 type ScreenshotSettingsStore = ReturnType<typeof createScreenshotSettings>;
 
-export interface PermsPage extends PageView {
+interface PermsPage extends PageView {
   /** Loads the monitor list once, when screenshot attach is on. */
   refresh(): void;
 }

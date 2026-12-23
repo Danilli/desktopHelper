@@ -1,6 +1,6 @@
 /** The status label's failed-turn notice: the condition text and, for a keyed failure, its action, cleared by a timer. */
 
-export interface TurnNoticeAction {
+interface TurnNoticeAction {
   label: string;
   onClick(): void;
 }

@@ -15,7 +15,7 @@ export interface BasePaceSettings {
   pace: BasePace;
 }
 
-export type BasePaceStorage = PersistedStorage<BasePaceSettings>;
+type BasePaceStorage = PersistedStorage<BasePaceSettings>;
 
 export function createBasePaceSettings(opts?: { storage?: BasePaceStorage }) {
   const core = createPersistedStore<BasePaceSettings>({

@@ -10,13 +10,13 @@ import type { StatusSegmentDraw, ToolMark } from "./status-label-view";
 import type { TurnNotice } from "./turn-notice";
 import type { VoiceInputStatusSnapshot } from "./voice-input-status";
 
-export interface ActiveFailure {
+interface ActiveFailure {
   token: string | TurnNotice;
   message: string;
   action?: { label: string; onClick: () => void; glyph?: boolean };
 }
 
-export interface FailureInputs {
+interface FailureInputs {
   offErrNotice: TurnNotice | null;
   offErrId: number | null;
   clearOffErr: () => void;
@@ -26,7 +26,7 @@ export interface FailureInputs {
   onOpenMicSettings?: () => void;
 }
 
-export interface StatusSegmentsInput {
+interface StatusSegmentsInput {
   allCommandsOn: boolean;
   turnOffAllCommands: () => void;
   screenOn: boolean;
@@ -43,7 +43,7 @@ export interface StatusSegmentsInput {
   onEndRest?: () => void;
 }
 
-export interface StatusSegmentsOutput {
+interface StatusSegmentsOutput {
   segments: StatusSegmentDraw[];
   wrapFailure: boolean;
   messaged: boolean;

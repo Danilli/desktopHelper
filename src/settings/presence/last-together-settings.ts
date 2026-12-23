@@ -12,7 +12,7 @@ export interface LastTogetherSettings {
   at: number | null;
 }
 
-export type LastTogetherStorage = PersistedStorage<LastTogetherSettings>;
+type LastTogetherStorage = PersistedStorage<LastTogetherSettings>;
 
 export interface LastTogetherStore {
   get(): LastTogetherSettings;

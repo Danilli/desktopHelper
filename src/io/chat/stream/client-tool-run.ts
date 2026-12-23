@@ -16,7 +16,7 @@ export function ownsCall(tools: ClientToolRegistry, name: string): boolean {
   return isExpressTool(name) || tools.get(name) !== undefined;
 }
 
-export interface ClientCallOutcome {
+interface ClientCallOutcome {
   /** The express cue the call played. */
   cue?: ExpressArgs;
   /** Set when a registered tool ran: its result and whether the model needs it back. */

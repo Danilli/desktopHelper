@@ -11,7 +11,7 @@ export interface ReadingsSettings {
   text: string;
 }
 
-export type ReadingsStorage = PersistedStorage<ReadingsSettings>;
+type ReadingsStorage = PersistedStorage<ReadingsSettings>;
 
 export function createReadingsSettings(opts?: { storage?: ReadingsStorage }) {
   const core = createPersistedStore<ReadingsSettings>({

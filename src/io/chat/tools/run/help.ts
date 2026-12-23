@@ -4,7 +4,7 @@ import { getIn } from "../../../../settings/agent-access/paths";
 import { ROWS, type SettingRow, union } from "../../../../settings/agent-access/rows";
 
 /** What help() prints per row; the io selection rows satisfy it too. */
-export type HelpRow = Pick<
+type HelpRow = Pick<
   SettingRow,
   | "path"
   | "scope"

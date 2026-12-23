@@ -44,7 +44,7 @@ interface MilestoneSourceDeps {
   lastTogether: Pick<LastTogetherStore, "get" | "record">;
 }
 
-export interface FirstActivity {
+interface FirstActivity {
   name: typeof MILESTONE_NAME;
   local_time: string;
 }

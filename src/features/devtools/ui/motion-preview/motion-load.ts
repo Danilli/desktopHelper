@@ -7,7 +7,7 @@ const log = createLogger("motion-load");
 export type LoadMotionPreview = (view: MotionView) => Promise<{ dispose(): void }>;
 
 /** Nothing tried yet, an attempt pending, the preview loaded, or the last attempt failed. */
-export type MotionState = "idle" | "loading" | "loaded" | "failed";
+type MotionState = "idle" | "loading" | "loaded" | "failed";
 
 export interface MotionLoad {
   state(): MotionState;

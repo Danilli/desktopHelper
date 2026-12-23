@@ -5,7 +5,7 @@ import type { SessionDiagnostics } from "../../../../io/chat/conversation/sessio
 import type { SignalRecord } from "../../../../io/chat/conversation/signal-history-store";
 import type { WebSocketClientPanelPort } from "../connection/websocket-client-port";
 
-export interface Readable<T> {
+interface Readable<T> {
   current(): T;
   subscribe(cb: () => void): () => void;
 }

@@ -11,7 +11,7 @@ export type Theme = (typeof THEMES)[number];
 export interface ThemeSettings {
   theme: Theme;
 }
-export type ThemeStorage = PersistedStorage<ThemeSettings>;
+type ThemeStorage = PersistedStorage<ThemeSettings>;
 
 export function createThemeSettings(opts?: { storage?: ThemeStorage }) {
   const core = createPersistedStore<ThemeSettings>({

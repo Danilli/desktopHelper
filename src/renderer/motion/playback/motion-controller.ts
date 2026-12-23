@@ -196,7 +196,7 @@ const POSE_RATE_IDS = new Set(["idle", "window_sit"]);
 const MASCULINE_POOL_IDS = new Set(["idle", "dance"]);
 
 /** Random integer in [lo, hi], clamped against an rng() of exactly 1.0 (test stubs). */
-export function randomIntInRange(lo: number, hi: number, rng: () => number): number {
+function randomIntInRange(lo: number, hi: number, rng: () => number): number {
   return Math.min(hi, lo + Math.floor(rng() * (hi - lo + 1)));
 }
 

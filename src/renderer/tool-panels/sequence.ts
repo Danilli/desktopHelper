@@ -24,14 +24,14 @@ export type SequenceCommand =
   | { type: "finish"; id: ToolClipId; fadeMs?: number }
   | { type: "returnPanel"; kind: ToolKind };
 
-export interface ToolPanelSequenceState {
+interface ToolPanelSequenceState {
   readonly phase: ToolPanelPhase;
   readonly inHand: ToolKind | null;
   readonly clip: ToolClipId | null;
   readonly waitingForStable: boolean;
 }
 
-export interface ToolPanelSequence {
+interface ToolPanelSequence {
   setPresentation(presentation: ToolPanelsPresentation | null): SequenceCommand[];
   advance(frame: number | null): SequenceCommand[];
   onMotionEvent(event: MotionChangeEvent): SequenceCommand[];

@@ -12,7 +12,7 @@ import {
 import { t } from "../../../../../ui/i18n";
 import "./bubble-display-radio.css";
 
-export interface BubbleDisplayRadioProps {
+interface BubbleDisplayRadioProps {
   store: BubbleDisplaySettingsStore;
   log: Logger;
 }

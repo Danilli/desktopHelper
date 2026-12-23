@@ -5,7 +5,7 @@ import type { Dispatcher } from "../../dispatcher/dispatcher";
 import type { SignalsSource } from "../../features/signals";
 import type { WaitingItem } from "../../io/chat/tools/run/waiting-api";
 
-export interface WaitingSources {
+interface WaitingSources {
   dispatcher: Pick<Dispatcher, "waiting">;
   signals: Pick<SignalsSource, "peek">;
 }

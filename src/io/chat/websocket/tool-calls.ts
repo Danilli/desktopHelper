@@ -23,14 +23,14 @@ import { imageToolResult, textToolResult } from "./tool-results/encode";
 import { traceSpan } from "../record/trace";
 import type { ToolCallFrame, ToolResultFrame } from "./websocket-frames";
 
-export interface WebSocketToolCalls {
+interface WebSocketToolCalls {
   /** Takes one frame from the socket; answers it at once, queues it, or drops it. */
   handle(frame: ToolCallFrame): void;
   /** Aborts the signal of every held call of the named turns, or of every held call. */
   abort(turnIds?: readonly string[]): void;
 }
 
-export interface WebSocketToolCallsDeps {
+interface WebSocketToolCallsDeps {
   /** The tools the client declared on this connection; a call for any other name is refused. */
   tools: ClientToolRegistry;
   /** Whether the named turn is one the user stopped. */

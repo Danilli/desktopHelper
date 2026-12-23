@@ -3,7 +3,7 @@
 import { CROSS_SVG } from "../../../../ui/glyph/glyph-markup";
 import { t } from "../../../../ui/i18n";
 
-export interface CloseButtonProps {
+interface CloseButtonProps {
   onClose(): void;
 }
 

@@ -8,7 +8,7 @@ export type Tone = "calm" | "work" | "attention" | "alarm" | "offline";
 
 export const STALLED_AFTER_MS = 120_000;
 export const COUNTER_FROM_S = 5;
-export const LINE2_MAX = 60;
+const LINE2_MAX = 60;
 export const STALLED_TEXT = "Ещё работаю…";
 
 const LINE1: Partial<Record<LenState, string>> = {

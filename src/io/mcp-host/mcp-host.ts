@@ -41,7 +41,7 @@ export interface PluginHostSkill {
 }
 
 /** A tool or skill name another holder (`"builtin"` or a plugin id) keeps first. */
-export interface PluginHostHidden {
+interface PluginHostHidden {
   kind: "tool" | "skill";
   name: string;
   holder: string;

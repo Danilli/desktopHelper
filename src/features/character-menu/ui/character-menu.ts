@@ -19,7 +19,7 @@ import { MenuView } from "./menu-view";
 import { createMenuMotion, LIVE } from "./motion";
 
 /** Where the menu draws, in the mount's px. */
-export interface MenuPlacement {
+interface MenuPlacement {
   fold: Fold;
   /** The columns' shared top. */
   top: number;

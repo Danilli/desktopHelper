@@ -16,7 +16,7 @@ import {
 } from "./motion-places";
 import { CustomConversationRow, OneClipPlaceRow, VariantGroupBlock } from "./place-rows";
 
-export interface SituationGroupProps {
+interface SituationGroupProps {
   group: { id: SituationGroupId; labelKey: string };
   entries: readonly string[];
   customConversationClips: readonly UserMotionClip[];

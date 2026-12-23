@@ -5,7 +5,7 @@ import type { PresetEntry } from "../../settings/preset/active-preset";
 import type { PhotoCrop } from "../../settings/preset/photo-crop";
 
 /** djb2 over the id, mod 360. */
-export function hueOf(presetId: string): number {
+function hueOf(presetId: string): number {
   let h = 5381;
   for (const c of presetId) h = ((h << 5) + h + c.charCodeAt(0)) | 0;
   return (h >>> 0) % 360;

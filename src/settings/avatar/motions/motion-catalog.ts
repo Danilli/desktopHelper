@@ -7,7 +7,7 @@ import type { UserMotionClip } from "./user-motions";
 export type ResolvedClip = UserMotionClip & { url: string };
 
 /** One switchable clip of a variant group. */
-export interface VariantGroupMember {
+interface VariantGroupMember {
   ref: string;
   url: string;
   source: "builtin" | "custom";
@@ -28,10 +28,7 @@ export interface MotionCatalog {
 }
 
 /** The catalog side of the idle overlay — the `idle` entry of configs/motions.json. */
-export type IdleVariantPool = Pick<
-  MotionRegistryEntry,
-  "vrma_path" | "variants" | "closeness_variants"
->;
+type IdleVariantPool = Pick<MotionRegistryEntry, "vrma_path" | "variants" | "closeness_variants">;
 
 /** Motion keys the agent may trigger via generate_express/motion cues. */
 export function agentTriggerableMotionIds(motions: MotionRegistry): string[] {

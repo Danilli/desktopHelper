@@ -60,7 +60,7 @@ function createSnapshot(): CorrectionSnapshot {
   };
 }
 
-export interface ArmDriver {
+interface ArmDriver {
   startRelease(fadeMs: number): void;
   cancelRelease(): void;
   resetTapTracker(): void;

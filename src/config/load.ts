@@ -39,7 +39,7 @@ import { type ScreenConfig, validateScreen } from "./validators/screen";
 import { ConfigError } from "./validators/shared";
 
 /** Logical path → runtime URL resolver. dev = identity, Tauri = absolute bundled-resource URL. */
-export type AssetUrlResolver = (logicalPath: string) => Promise<string>;
+type AssetUrlResolver = (logicalPath: string) => Promise<string>;
 
 // ─────────────────────────────────────────────────────────────────────────────
 // Config types (contract-derived + loader-only)

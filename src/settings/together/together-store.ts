@@ -15,7 +15,7 @@ export interface TogetherReading {
   day: number;
 }
 
-export type TogetherStorage = PersistedStorage<TogetherRecord | null>;
+type TogetherStorage = PersistedStorage<TogetherRecord | null>;
 
 const DAY = 86_400_000;
 const DATE = /^(\d{4})-(\d{2})-(\d{2})$/;

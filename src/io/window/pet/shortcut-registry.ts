@@ -15,7 +15,7 @@ export interface ShortcutEvent {
 }
 
 export type ShortcutHandler = (event: ShortcutEvent) => void;
-export type ShortcutFailHandler = (accelerator: string) => void;
+type ShortcutFailHandler = (accelerator: string) => void;
 
 export interface ShortcutRegistryDeps {
   register(accelerator: string, handler: ShortcutHandler): Promise<void>;

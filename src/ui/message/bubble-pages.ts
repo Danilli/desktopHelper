@@ -24,9 +24,9 @@ export interface BubblePageState {
   readonly allTyped: boolean;
 }
 
-export type BubblePageClick = "complete" | "turn" | "none";
+type BubblePageClick = "complete" | "turn" | "none";
 
-export interface BubblePagesOptions {
+interface BubblePagesOptions {
   fits(raw: string, ctx: BubblePagesFitContext): boolean;
   scheduler: BubblePagesScheduler;
   onChange?: (state: BubblePageState) => void;

@@ -18,7 +18,7 @@ import type { ScreenMonitor, ScreenWindow } from "./screen-geometry";
 type Point = { x: number; y: number };
 
 /** A real Tauri window in screen points. */
-export interface TauriScreenWindow extends ScreenWindow {
+interface TauriScreenWindow extends ScreenWindow {
   /** The webview's content area. */
   contentFrame(): Promise<ScreenRect>;
   /** Sets the outer size and keeps the origin. */

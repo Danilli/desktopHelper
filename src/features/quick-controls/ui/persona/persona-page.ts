@@ -17,7 +17,7 @@ import type { CardIoPorts } from "./card/card-io";
 import { createCardIo } from "./card/card-io";
 import { PersonaPageView } from "./persona-page-view";
 
-export interface PersonaPage extends PageView {
+interface PersonaPage extends PageView {
   /** Repaints the page from its stores and the edit's own card. */
   refresh(): void;
 }

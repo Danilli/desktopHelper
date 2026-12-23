@@ -24,7 +24,7 @@ type WebSocketBridge = Pick<
 >;
 
 /** The socket as another window sees it — the shape the settings panel's port needs. */
-export interface WebSocketClientMirror {
+interface WebSocketClientMirror {
   getState(): WebSocketClientState;
   onState(cb: (state: WebSocketClientState) => void): () => void;
   sendReset(): boolean;

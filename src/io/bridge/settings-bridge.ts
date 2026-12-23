@@ -46,17 +46,17 @@ export interface MotionPreview {
 }
 
 /** A Help-section press: the guide asked for and the request text in the pressing window's language. */
-export interface HelpGuideRequest {
+interface HelpGuideRequest {
   guide: GuideKey;
   text: string;
 }
 
-export interface PresetChange {
+interface PresetChange {
   active: string;
 }
 
 /** A pet window asking the open settings window of `preset` (null: the main one) to show `page` and focus `focus`. */
-export interface SettingsPageRequest {
+interface SettingsPageRequest {
   preset: string | null;
   page?: SettingsPage;
   focus?: SettingsFocus;

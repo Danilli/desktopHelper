@@ -12,7 +12,7 @@
 // own fallbackMs instead of raising this default for everyone.
 const FADE_FALLBACK_MS = 400;
 
-export interface FadeOutOptions {
+interface FadeOutOptions {
   fallbackMs?: number;
   /** Ignore transitionend events bubbling from descendants. */
   selfOnly?: boolean;

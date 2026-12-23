@@ -10,7 +10,7 @@ import {
 } from "../../../ui/glyph/threads-glyphs";
 
 /** One `<svg>`: its attributes as React names them, and its inner markup. */
-export interface MenuGlyph {
+interface MenuGlyph {
   attrs: Readonly<Record<string, string>>;
   paths: string;
 }

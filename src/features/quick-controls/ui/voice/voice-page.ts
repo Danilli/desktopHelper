@@ -9,7 +9,7 @@ import type { VoiceServerDeps, VoiceServerHandle } from "./server/voice-server-s
 import { createAudition } from "./speaker/audition";
 import { VoicePageView, type VoicePageViewProps } from "./voice-page-view";
 
-export interface VoicePage extends PageView {
+interface VoicePage extends PageView {
   /** Re-reads every source and drops an armed remove. */
   refresh(): void;
   /** Runs the server line. */

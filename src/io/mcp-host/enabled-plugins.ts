@@ -14,7 +14,7 @@ const SUMMARY_MAX = 100;
 /** The Agent Skills specification's limit for a skill `description`. */
 const SKILL_DESCRIPTION_MAX = 1024;
 
-export interface PluginLines {
+interface PluginLines {
   tools: Array<{ name: string; summary: string; skills?: string[] }>;
   skills: Array<{ name: string; description: string }>;
 }

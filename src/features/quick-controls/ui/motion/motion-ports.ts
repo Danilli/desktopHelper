@@ -12,7 +12,7 @@ type Subscribe = (cb: () => void) => () => void;
 type LipsyncStore = ReturnType<typeof createLipsyncSettings>;
 
 /** The excluded-apps list the group reads, adds to and removes from. */
-export interface ExcludedAppsPort {
+interface ExcludedAppsPort {
   get(): string[];
   subscribe: Subscribe;
   add(app: string): void;

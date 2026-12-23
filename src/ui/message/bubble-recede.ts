@@ -11,13 +11,13 @@ export function clearBubbleClasses(el: HTMLElement): void {
 }
 
 /** Clears only recede/restore/dismiss classes, leaving visibility and streaming intact. */
-export function clearRecedeClasses(el: HTMLElement): void {
+function clearRecedeClasses(el: HTMLElement): void {
   el.classList.remove(...RECEDE_CLASSES);
 }
 
 type Phase = "idle" | "receding" | "caught" | "receded" | "restored-held" | "restored-dwelling";
 
-export interface BubbleRecede {
+interface BubbleRecede {
   /** Wires the Backlog check that decides whether a settled recede keeps the pill alone. */
   setHasBacklog(fn: () => boolean): void;
   /** True while the 700ms recede fade is in flight. */

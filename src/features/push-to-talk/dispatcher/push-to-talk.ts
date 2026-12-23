@@ -5,9 +5,9 @@ import { type MicErrorCode, micErrorCode } from "../../../io/voice/mic-error";
 import type { VoiceInputState } from "../../../io/voice/stt-vad";
 
 /** Shortest captured audio (ms) that counts as a spoken turn; a shorter tap posts nothing. */
-export const MIN_CAPTURED_MS = 200;
+const MIN_CAPTURED_MS = 200;
 /** Longest hold (ms); reaching it releases the hold and submits what was captured. */
-export const MAX_HOLD_MS = 60_000;
+const MAX_HOLD_MS = 60_000;
 
 /** Open-mic VAD owns the mic while it listens, posts, or delivers a segment; an error does not hold it. */
 export function openMicOwnsMic(state: VoiceInputState): boolean {

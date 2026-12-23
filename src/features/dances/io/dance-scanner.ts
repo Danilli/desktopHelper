@@ -2,7 +2,7 @@
 import { invoke } from "@tauri-apps/api/core";
 import type { DanceEntry } from "../dispatcher/dance-store";
 
-export interface DanceScanResult {
+interface DanceScanResult {
   folder: string;
   vrmaFiles: string[];
   audioFiles: string[];
@@ -12,7 +12,7 @@ export interface DanceScanResult {
 }
 
 /** §5.7 names (data labels; i18n mirrors them with `·` for i18n-wording). */
-export const BUILTIN_LABELS: Record<string, string> = {
+const BUILTIN_LABELS: Record<string, string> = {
   dance_01: "Танец 01 — Оборот",
   dance_02: "Танец 02 — Частый",
   dance_03: "Танец 03 — Спокойный",
@@ -29,7 +29,7 @@ export const BUILTIN_LABELS: Record<string, string> = {
 };
 
 /** §5.7 clip durations: fallback when the bundled VRMA has no accessor max. */
-export const BUILTIN_DURATIONS: Record<string, number> = {
+const BUILTIN_DURATIONS: Record<string, number> = {
   dance_01: 14.17,
   dance_02: 1.3,
   dance_03: 3.8,

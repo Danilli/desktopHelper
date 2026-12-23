@@ -7,11 +7,11 @@ import {
   type PersistedStorage,
 } from "../persisted-store";
 
-export interface PushToTalkSettings {
+interface PushToTalkSettings {
   accelerator: string | null;
 }
 
-export type PushToTalkStorage = PersistedStorage<PushToTalkSettings>;
+type PushToTalkStorage = PersistedStorage<PushToTalkSettings>;
 
 export function createPushToTalkSettings(opts?: { storage?: PushToTalkStorage }) {
   const core = createPersistedStore<PushToTalkSettings>({

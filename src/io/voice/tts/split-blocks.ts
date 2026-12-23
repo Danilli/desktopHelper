@@ -13,7 +13,7 @@ export interface BlockPart {
   spoken: boolean;
 }
 
-export interface BlockSplitter {
+interface BlockSplitter {
   push(text: string): BlockPart[];
   flush(): BlockPart[];
 }

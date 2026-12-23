@@ -101,7 +101,7 @@ export interface AvatarExecutor {
 }
 
 /** A command whose required field is absent or invalid, named so the tool layer can answer `error: missing field <name>` or `error: invalid field <name>`. */
-export interface AvatarCommandParse {
+interface AvatarCommandParse {
   error: string;
 }
 

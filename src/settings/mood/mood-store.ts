@@ -16,7 +16,7 @@ export type MoodEmotion = (typeof MOOD_EMOTIONS)[number];
 export const MOOD_INTENSITIES = ["low", "medium", "high"] as const;
 export type MoodIntensity = (typeof MOOD_INTENSITIES)[number];
 
-export type MoodBand = "low" | "medium" | "high";
+type MoodBand = "low" | "medium" | "high";
 
 const MOOD_KEY = "yui.mood";
 

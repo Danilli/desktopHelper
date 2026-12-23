@@ -18,7 +18,7 @@ const RING_UNDER_ALPHA = 0.34;
 const RING_MAIN_ALPHA = 0.62;
 const VISIBLE_ALPHA_THRESHOLD = 0.012;
 
-export interface RingVisuals {
+interface RingVisuals {
   artKit(): ToolPanelArtKit | null;
   build(placement: PanelPlacement): void;
   updateRing(origin: THREE.Vector3, restHipsY: number, alpha: number, visible: boolean): void;

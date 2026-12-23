@@ -6,12 +6,10 @@
 
 import { type InvokeFn, loadInvoke } from "../user-asset-import";
 
-export type PresetExportResult = "written" | "cancelled";
+type PresetExportResult = "written" | "cancelled";
 
 /** The VRM an export request names: a user file under app-data with its list name, or a bundled model. */
-export type PresetVrmRef =
-  | { kind: "user"; id: string; label: string }
-  | { kind: "bundled"; id: string };
+type PresetVrmRef = { kind: "user"; id: string; label: string } | { kind: "bundled"; id: string };
 
 /** The `.yui` export request; camelCase over the Rust `PresetFileExportRequest`. */
 export interface PresetExportRequest {
@@ -30,14 +28,14 @@ export interface VrmInspection {
 }
 
 /** A written preset file, without the always-true `saved` flag. */
-export interface PresetFileWritten {
+interface PresetFileWritten {
   vrmIncluded: boolean;
   bytes: number;
 }
 
 export type PresetFileExportResult = PresetFileWritten | "cancelled";
 
-export interface PresetFileExportDeps {
+interface PresetFileExportDeps {
   /** `@tauri-apps/api/core` invoke. */
   invoke: InvokeFn;
 }

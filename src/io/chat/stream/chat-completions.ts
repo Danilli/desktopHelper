@@ -14,7 +14,7 @@ type CCContentPart =
   | { type: "text"; text: string };
 
 /** One tool call as it rides on an assistant message. */
-export interface CCToolCall {
+interface CCToolCall {
   id: string;
   type: "function";
   function: { name: string; arguments: string };

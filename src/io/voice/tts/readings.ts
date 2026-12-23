@@ -1,5 +1,5 @@
 /** The `surface=reading` pronunciation list parser and its readings lookup. */
-export type ReadingPair = [surface: string, reading: string];
+type ReadingPair = [surface: string, reading: string];
 
 /** One `surface=reading` pair per line; later duplicates win, longest surface first, bad lines numbered in `skipped`. */
 export function parseReadings(text: string): { pairs: ReadingPair[]; skipped: number[] } {

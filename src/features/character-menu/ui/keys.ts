@@ -17,7 +17,7 @@ export interface KeyFocus {
   inConfirm: boolean;
 }
 
-export type KeyMove =
+type KeyMove =
   | { kind: "focus"; column: number; row: number }
   | { kind: "cancel"; to?: { column: number; row: number } }
   | { kind: "swap" }

@@ -10,7 +10,7 @@ export interface SelectionPort {
   swap(id: string): Promise<void>;
 }
 
-export type SelectionRow = PatchRow & Pick<SettingRow, "scope" | "type" | "note">;
+type SelectionRow = PatchRow & Pick<SettingRow, "scope" | "type" | "note">;
 
 const selectionRow = (
   path: string,

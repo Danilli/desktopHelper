@@ -14,7 +14,7 @@ import type { PresetRegistry } from "../../../settings/preset/preset-registry";
 import { presetDisplayName } from "../../../ui/preset-display-name";
 import { type ClipFetch, createMotionsSection } from "./motions-section";
 
-export interface StepAsideAwayPort {
+interface StepAsideAwayPort {
   isAway(): boolean;
   subscribe(cb: () => void): () => void;
 }

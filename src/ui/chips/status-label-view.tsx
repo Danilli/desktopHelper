@@ -10,7 +10,7 @@ import type { StatusDisclosureHandlers, StatusSegmentKey } from "./status-disclo
 
 export type ToolMark = "running" | "done" | "failed";
 
-export interface StatusSegmentAction {
+interface StatusSegmentAction {
   label: string;
   onClick: () => void;
   /** Small settings glyph beside Open mic settings on macOS. */

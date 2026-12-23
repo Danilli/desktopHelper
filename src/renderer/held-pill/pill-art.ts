@@ -35,7 +35,7 @@ const HEARTH_FALLBACK: PillPalette = {
   font: FALLBACK_FONT,
 };
 
-export interface HeldPillArt {
+interface HeldPillArt {
   readonly mesh: THREE.Mesh;
   readonly material: THREE.MeshBasicMaterial;
   setLabel(next: string): void;

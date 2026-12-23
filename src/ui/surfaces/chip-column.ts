@@ -14,9 +14,9 @@ const CLEARANCE_PX = 8;
 /** The class on a row the column hides for want of room. */
 export const CAPPED = "is-capped";
 
-export type RowKind = "urgent" | "signals" | "threads" | "delegation";
+type RowKind = "urgent" | "signals" | "threads" | "delegation";
 
-export interface ColumnRow {
+interface ColumnRow {
   top: number;
   bottom: number;
   kind: RowKind;
@@ -27,7 +27,7 @@ export interface ColumnRow {
   pinned: boolean;
 }
 
-export interface ColumnPlan {
+interface ColumnPlan {
   /** How far the column moves up, in px. */
   shift: number;
   /** The indexes of the rows that hide. */

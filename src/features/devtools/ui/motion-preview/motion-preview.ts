@@ -41,7 +41,7 @@ export interface MotionView {
   clip(clip: Clip | null): void;
 }
 
-export interface MotionPreviewDeps {
+interface MotionPreviewDeps {
   loadConfig?: () => Promise<{
     motions: MotionRegistry;
     emotionRegistry: EmotionRegistry;

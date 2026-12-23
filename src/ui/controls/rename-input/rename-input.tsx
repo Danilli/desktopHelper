@@ -3,7 +3,7 @@
 import { useLayoutEffect, useRef, useState } from "react";
 import { t } from "../../i18n";
 
-export interface RenameInputProps {
+interface RenameInputProps {
   label: string;
   /** The row's class prefix: `yui-vrm`. */
   classPrefix: string;

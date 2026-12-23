@@ -10,7 +10,7 @@ type DelegationsBridge = Pick<
 >;
 
 /** The delegations list as another window sees it — the shape the settings panel's section needs. */
-export interface DelegationsMirror {
+interface DelegationsMirror {
   get(): DelegationItem[];
   runningCount(): number;
   subscribe(cb: (items: DelegationItem[]) => void): () => void;

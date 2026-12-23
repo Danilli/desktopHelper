@@ -28,7 +28,7 @@ export interface PluginUi {
 }
 
 /** An install started from a catalog row: in flight, or the host's rejection. */
-export interface InstallUi {
+interface InstallUi {
   installing?: boolean;
   error?: Failure;
 }

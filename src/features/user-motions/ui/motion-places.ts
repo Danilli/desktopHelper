@@ -29,7 +29,7 @@ export const SITUATION_GROUPS: readonly { id: SituationGroupId; labelKey: string
   { id: "other", labelKey: "motions.group.other" },
 ];
 
-export const IDLE_CLOSENESS_GROUPS: readonly { groupKey: string; labelKey: string }[] = [
+const IDLE_CLOSENESS_GROUPS: readonly { groupKey: string; labelKey: string }[] = [
   { groupKey: "idle.closer", labelKey: "motions.closeness.closer" },
   { groupKey: "idle", labelKey: "motions.closeness.neutral" },
   { groupKey: "idle.distant", labelKey: "motions.closeness.distant" },

@@ -10,7 +10,7 @@ export interface Shift {
   steps: number;
 }
 
-export interface ShiftDetector {
+interface ShiftDetector {
   store(
     attitude: Attitude | "none",
     cause: ShiftCause,

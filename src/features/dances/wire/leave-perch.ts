@@ -8,7 +8,7 @@
  */
 import type { Logger } from "../../../logger";
 
-export interface LeavePerchDeps {
+interface LeavePerchDeps {
   /** A sit is armed on a window. */
   isSitting: () => boolean;
   /** A side peek is active. */
@@ -26,7 +26,7 @@ export interface LeavePerchDeps {
   clearTimeout?: (id: unknown) => void;
 }
 
-export const LEAVE_PERCH_MAX_WAIT_MS = 3000;
+const LEAVE_PERCH_MAX_WAIT_MS = 3000;
 
 /** Returns the function the dances wiring awaits before it starts a clip. */
 export function createLeavePerch(deps: LeavePerchDeps): () => Promise<void> {

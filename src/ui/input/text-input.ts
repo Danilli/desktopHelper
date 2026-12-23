@@ -79,7 +79,7 @@ interface TextInputOptions {
 }
 
 /** The input's elements its window wires; read-only. */
-export interface TextInputParts {
+interface TextInputParts {
   readonly form: HTMLFormElement;
   readonly field: HTMLTextAreaElement;
   /** Null without the pop-out option. */

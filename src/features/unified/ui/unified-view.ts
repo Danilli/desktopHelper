@@ -38,7 +38,7 @@ import {
 
 const log = createLogger("unified-view");
 
-export interface UnifiedView {
+interface UnifiedView {
   /** The window's column; the window takes its height. */
   readonly el: HTMLElement;
   refresh(): void;

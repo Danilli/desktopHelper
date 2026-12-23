@@ -3,7 +3,7 @@
 import { useSyncExternalStore } from "react";
 import type { DrawStore } from "../../../../ui/react-root/draw-store";
 
-export interface ThreadsChipMark {
+interface ThreadsChipMark {
   /** The Thread source, which keeps the mark's place across snapshots. */
   source: string;
   glyph: string;

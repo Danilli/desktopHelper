@@ -69,7 +69,7 @@ export function createApiKeySettings(opts: CreateApiKeySettingsOptions = {}) {
 export type ApiKeySettingsStore = ReturnType<typeof createApiKeySettings>;
 
 /** localStorage adapter for any api-key store. */
-export function localStorageApiKeyStorage(key: string): ApiKeyStorage {
+function localStorageApiKeyStorage(key: string): ApiKeyStorage {
   return localStorageStore<ApiKeySettings>(key);
 }
 

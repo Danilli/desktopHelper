@@ -27,7 +27,7 @@ export interface EffectiveHold {
 }
 
 /** The away kind in precedence order: manual Step aside, presentation, then the screen lock. */
-export function awayKindOf(away: AwayState, locked: boolean): AwayKind {
+function awayKindOf(away: AwayState, locked: boolean): AwayKind {
   if (away.manual) return "stepped_aside";
   if (away.presentation) return "presenting";
   return locked ? "screen_locked" : null;

@@ -14,7 +14,7 @@ export interface OverheardCursor {
 
 type Cursors = Record<string, OverheardCursor>;
 
-export type OverheardStorage = PersistedStorage<Cursors>;
+type OverheardStorage = PersistedStorage<Cursors>;
 
 const NOT_HEARD: OverheardCursor = { ts: 0, n: 0 };
 

@@ -21,7 +21,7 @@ import "../../../../../ui/controls/check-line/check-line.css";
 import "./key-entry.css";
 
 /** Why a pasted key was not confirmed; `keyLink` shows the key page link beside it. */
-export interface KeyError {
+interface KeyError {
   textKey: string;
   keyLink: boolean;
 }

@@ -2,7 +2,7 @@
 
 import type { PluginHostPlugin } from "../../../../io/mcp-host/mcp-host";
 
-export interface SourceInfo {
+interface SourceInfo {
   review: string;
   /** Step 1's warning under the shield line. */
   warning: { key: string; strong: boolean } | null;

@@ -11,7 +11,7 @@ export interface SettingsChange {
   to: unknown;
 }
 
-export interface PatchResult {
+interface PatchResult {
   direct: Record<string, "ok" | `error: ${string}`>;
   allow: SettingsChange[];
 }

@@ -12,7 +12,7 @@ import type { PlayfulGate } from "../dispatcher/playful-gate";
 
 const log = createLogger("quit-take");
 
-export interface QuitTakeDeps {
+interface QuitTakeDeps {
   gate: Pick<PlayfulGate, "etiquetteAllows">;
   availability: Pick<CharacterAvailability, "isStanding" | "isConversationFree" | "canClaimBody">;
   /** `setHeldPill` refuses a take (false) while a take is active, before the release beat of a return, and when the clips are not loaded; `contact`, `at_chest` and `release` always carry a rect; a beat that cannot be projected arrives as `dropped`. */

@@ -1,6 +1,6 @@
 /** Dotted-path reads and writes over the settings document. */
 
-export interface JsonLeaf {
+interface JsonLeaf {
   keys: readonly string[];
   value: unknown;
 }

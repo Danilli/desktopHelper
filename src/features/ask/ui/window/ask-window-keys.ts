@@ -6,7 +6,7 @@ import type { AskWindowFrame } from "../../../../io/chat/tools/run/settings-requ
 import type { AskCardHandle } from "../card/ask-card";
 import { waiting } from "./ask-window-store";
 
-export interface AskKeys {
+interface AskKeys {
   /** The shown page's frame. */
   frame: AskWindowFrame | undefined;
   /** The shown Ask's card handle as it stands at the key; absent on a request. */

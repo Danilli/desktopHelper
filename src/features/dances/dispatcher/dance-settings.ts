@@ -1,7 +1,8 @@
 /** Persisted dance settings, kept separate from playback source. */
 import { createPersistedStore, localStorageStore } from "../../../settings/persisted-store";
 import { normalizeQueue, type QueueItem, type RepeatMode } from "./queue";
-export interface DanceSettings {
+
+interface DanceSettings {
   volume: number;
   speed: number;
   repeat: RepeatMode;

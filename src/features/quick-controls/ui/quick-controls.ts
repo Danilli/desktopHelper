@@ -141,7 +141,7 @@ type ChatHistoryStore = ReturnType<typeof createChatHistoryStore>;
 type SignalHistoryStore = ReturnType<typeof createSignalHistoryStore>;
 
 /** The delegations list as the settings window sees it — mirrored over the bridge. */
-export interface DelegationsPanelPort {
+interface DelegationsPanelPort {
   get(): DelegationItem[];
   subscribe(cb: (items: DelegationItem[]) => void): () => void;
   /** Ask the owner again — a mirror's only way to re-filter past its TTL without a new frame. */

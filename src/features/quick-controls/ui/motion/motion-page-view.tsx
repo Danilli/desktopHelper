@@ -10,7 +10,7 @@ import { GainRow } from "./gain/gain-row";
 import type { MotionPorts } from "./motion-ports";
 import { ExcludedAppsGroup } from "./playful/excluded-apps-group";
 
-export interface MotionPageViewProps {
+interface MotionPageViewProps {
   ports: MotionPorts;
   preview: GainPreview;
   log: Logger;

@@ -41,7 +41,7 @@ const PILL_LOCAL_CORNERS: readonly THREE.Vector3[] = [
   new THREE.Vector3(-HALF_W, HALF_H, 0),
 ];
 
-export interface HeldPillDeps {
+interface HeldPillDeps {
   scene: THREE.Scene;
   camera: THREE.PerspectiveCamera;
   motion: Pick<

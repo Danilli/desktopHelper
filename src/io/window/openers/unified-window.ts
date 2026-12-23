@@ -19,7 +19,7 @@ import { createAppWindow } from "./create-app-window";
 
 const log = createLogger("unified-window");
 
-export const UNIFIED_WINDOW_LABEL = "unified";
+const UNIFIED_WINDOW_LABEL = "unified";
 
 interface UnifiedWindowEnv {
   isTauri: boolean;

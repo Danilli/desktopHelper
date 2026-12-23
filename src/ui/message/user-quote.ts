@@ -17,7 +17,7 @@ interface UserQuoteOptions {
   lead?: (quote: UserQuote) => string;
 }
 
-export interface UserQuoteLine {
+interface UserQuoteLine {
   /** A turn the user started was admitted: the line shows, the previous reply's text goes, the bubble holds. */
   show(quote: UserQuote): void;
   /** The quoted turn is over: the line stays, the hold drops, the bubble takes its dwell or hides when it shows nothing else. */

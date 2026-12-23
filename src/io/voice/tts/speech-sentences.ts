@@ -14,7 +14,7 @@ export interface SpeechSentence {
   spoken: string;
 }
 
-export interface SpeechSentences {
+interface SpeechSentences {
   /** One delta in; the sentences it closed, in order. */
   push(delta: string): SpeechSentence[];
   /** The line's end: the sentences its rest closes, in order. */

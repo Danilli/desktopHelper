@@ -11,7 +11,7 @@ import { PLUS_GLYPH } from "../../glyphs";
 import type { MotionPorts } from "../motion-ports";
 import "./playful-section.css";
 
-export interface ExcludedAppsGroupProps {
+interface ExcludedAppsGroupProps {
   excludedApps: MotionPorts["excludedApps"];
   listOpenApps: MotionPorts["listOpenApps"];
   /** Moves when Settings opens; the open-app list is read again. */

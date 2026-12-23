@@ -8,7 +8,7 @@ import { destroyAndWait } from "./ready-window";
 const log = createLogger("character-menu-window");
 
 /** The Character menu window's label. */
-export const CHARACTER_MENU_WINDOW_LABEL = "character-menu";
+const CHARACTER_MENU_WINDOW_LABEL = "character-menu";
 
 export async function createCharacterMenuWindow(): Promise<void> {
   if (!isTauri()) return;
