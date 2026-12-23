@@ -319,7 +319,14 @@ impl Host {
         enabled && inner.server_mut(plugin_id, server_id, epoch).is_some()
     }
 
-    fn exited(&self, plugin_id: &str, server_id: &str, epoch: u64, reason: String, detected_at: i64) {
+    fn exited(
+        &self,
+        plugin_id: &str,
+        server_id: &str,
+        epoch: u64,
+        reason: String,
+        detected_at: i64,
+    ) {
         {
             let mut inner = self.lock();
             let Some(ls) = inner.server_mut(plugin_id, server_id, epoch) else {
