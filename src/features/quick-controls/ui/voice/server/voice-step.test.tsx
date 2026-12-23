@@ -29,6 +29,7 @@ const VOICES = {
   en: { id: "c2536221a1c141ceae2d11fe15503858", name: "Shinobu" },
   ja: { id: "d1a1a920956c40c0bac4ef6a92c92a20", name: "Tokai Teio" },
   ko: { id: "79a8364e57844ba5a463dbf3d29ce99c", name: "Sylvia" },
+  ru: { id: "c2536221a1c141ceae2d11fe15503858", name: "Shinobu" },
 };
 const IRODORI_VOICE_ID = "irodori-tts";
 // The account's one own model, as Fish's /model?self=true lists it.

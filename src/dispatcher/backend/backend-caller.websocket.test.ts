@@ -12,7 +12,7 @@
 
 import { afterEach, beforeEach, describe, expect, it, type Mock, vi } from "vitest";
 import { TRACE_DEFAULTS } from "../../config/validators/observability";
-import type { EndpointsConfig, InputContext, StateCore } from "../../contract";
+import type { EndpointsConfig, StateCore } from "../../contract";
 import type { ChatHistoryEntry } from "../../io/chat/conversation/chat-history-store";
 import { createTraceLog, setTraceLogForTests } from "../../io/chat/record/trace";
 import type { fitTurnImages } from "../../io/chat/websocket/fit-turn-images";
@@ -946,8 +946,9 @@ describe("backend_caller — WebSocket trace flow (GR-P0-1)", () => {
     const spans: Array<Record<string, unknown>> = [];
     const trace = createTraceLog(
       {
-        invoke: async (_cmd, args) => {
+        invoke: async <T = unknown>(_cmd: string, args?: Record<string, unknown>): Promise<T> => {
           for (const line of (args as { lines: string[] }).lines) spans.push(JSON.parse(line));
+          return undefined as T;
         },
         now: () => Date.now(),
         random: () => 0.5,

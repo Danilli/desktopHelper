@@ -196,7 +196,11 @@ function harness(
     getPerchProbe: () =>
       opts.charHpx === null
         ? null
-        : { seatPx: { x: 200, y: 300 }, charHpx: charHpxAt(drawn, drawnK) },
+        : {
+            seatPx: { x: 200, y: 300 },
+            charHpx: charHpxAt(drawn, drawnK),
+            headroomPx: 140,
+          },
     getFrameFit: (width: number, height: number, k: number) =>
       opts.feet === null
         ? null
@@ -939,9 +943,9 @@ describe("createSettingsVisit", () => {
   });
 
   it("hands peek over to idle at its play_ms and eases the pin back", async () => {
-    // A neutral pick at 0.9 is plain's last clip, peek, pinned 0.12 × 500 px past the edge.
+    // A neutral pick at 0.9 is plain's last clip, peek, pinned 0.04 × 500 px past the edge.
     const h = await docked({ roll: 0.9 });
-    expect(h.setPeekTarget).toHaveBeenCalledWith(expect.objectContaining({ targetXpx: 460 }));
+    expect(h.setPeekTarget).toHaveBeenCalledWith(expect.objectContaining({ targetXpx: 420 }));
     h.playMotion.mockClear();
 
     h.setMotionTime(11.49);

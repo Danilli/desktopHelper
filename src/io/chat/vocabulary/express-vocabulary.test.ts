@@ -3,7 +3,9 @@ import type { AppConfig } from "../../../config/load";
 import {
   avatarFixture,
   guardrailsFixture,
+  observabilityFixture,
   personaFixture,
+  reactionsConfigFixture,
 } from "../../../config/load-test-helpers";
 import { deriveExpressVocabulary } from "./express-vocabulary";
 
@@ -104,6 +106,8 @@ describe("deriveExpressVocabulary", () => {
         long_session_ms: 2700000,
       },
       persona: personaFixture(),
+      reactions: reactionsConfigFixture(),
+      observability: observabilityFixture(),
     };
   }
 

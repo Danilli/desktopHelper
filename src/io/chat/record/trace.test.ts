@@ -132,7 +132,7 @@ describe("trace log buffering", () => {
     expect(() => {
       trace.record(base);
       trace.flush();
-      trace.record({ ...base, status: "error", err_code: "boom" });
+      trace.record({ ...base, status: "error", errCode: "boom" });
       trace.flush();
     }).not.toThrow();
     await Promise.resolve();
@@ -146,8 +146,8 @@ describe("trace log buffering", () => {
       { ...cfg, sample_rate: 0.1, flush_records: 100 },
     );
     trace.record({ ...base, status: "ok" });
-    trace.record({ ...base, status: "error", err_code: "e" });
-    trace.record({ ...base, status: "timeout", err_code: "t" });
+    trace.record({ ...base, status: "error", errCode: "e" });
+    trace.record({ ...base, status: "timeout", errCode: "t" });
     trace.record({ ...base, status: "cancelled" });
     trace.flush();
     const lines = invoke.mock.calls[0][1].lines as string[];

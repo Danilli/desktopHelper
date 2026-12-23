@@ -14,17 +14,17 @@ describe("listenDancesHide (BUG-133-01)", () => {
   });
 
   it("subscribes to dances:hide and invokes the hide callback", async () => {
-    let handler: (() => void) | null = null;
+    const handlers: Array<() => void> = [];
     const unlisten = vi.fn();
     mocks.listen.mockImplementation((event: string, cb: () => void) => {
       expect(event).toBe("dances:hide");
-      handler = cb;
+      handlers.push(cb);
       return Promise.resolve(unlisten);
     });
     const hide = vi.fn();
     const off = await listenDancesHide(hide);
-    expect(handler).not.toBeNull();
-    handler?.();
+    expect(handlers).toHaveLength(1);
+    handlers[0]!();
     expect(hide).toHaveBeenCalledTimes(1);
     off();
     expect(unlisten).toHaveBeenCalledTimes(1);

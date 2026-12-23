@@ -46,6 +46,7 @@ const setupHitTest = (opts: {
     resume: vi.fn(),
     setPassthrough: vi.fn((on: boolean) => void order.push(`passthrough:${on}`)),
     holdPassthrough: vi.fn(() => () => {}),
+    holdCapture: vi.fn(() => () => {}),
     setMoving: vi.fn(),
   };
   const createHitTest = vi.fn<typeof createHitTestController>(() => controller);

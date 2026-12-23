@@ -387,6 +387,7 @@ function makeHarness(
           feet,
           box: { x: feet.x - charWpx / 2, y: feet.y - charHpx, width: charWpx, height: charHpx },
           seat: { x: origin.x + 200, y: origin.y + 300 },
+          headroomPx: 0,
         };
       }),
     listMonitors: async () => over.monitors ?? [over.monitor ?? MONITOR],
@@ -744,6 +745,7 @@ describe("createFaller", () => {
         height: CHAR_HPX,
       },
       seat: { x: WINDOW_POS.x + 200, y: WINDOW_POS.y + 300 },
+      headroomPx: 0,
     });
 
     await expect(first).resolves.toBe(false);
@@ -775,6 +777,7 @@ describe("createFaller", () => {
         height: CHAR_HPX,
       },
       seat: { x: WINDOW_POS.x + 200, y: WINDOW_POS.y + 300 },
+      headroomPx: 0,
     });
 
     await expect(first).resolves.toBe(false);
@@ -1118,6 +1121,7 @@ describe("createFaller", () => {
         height: CHAR_HPX,
       },
       seat: { x: WINDOW_POS.x + 200, y: WINDOW_POS.y + 300 },
+      headroomPx: 0,
     });
 
     await expect(pending).resolves.toBe(false);

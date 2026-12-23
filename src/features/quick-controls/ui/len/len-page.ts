@@ -58,6 +58,7 @@ interface LenPageState {
 }
 
 export interface LenPage extends PageView {
+  refresh(): void;
   getState(): LenPageState;
   subscribe(fn: () => void): () => void;
   issues(): LenIssue[];

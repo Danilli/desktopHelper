@@ -4,8 +4,8 @@
 import { afterEach, beforeEach, expect, it, vi } from "vitest";
 import { createSettingsBridge } from "../io/bridge/settings-bridge";
 
-// The first boot of the file transforms the whole pet window graph.
-vi.setConfig({ testTimeout: 15_000 });
+// The first boot of the file transforms the whole pet window graph (~15 s cold on a slow box).
+vi.setConfig({ testTimeout: 30_000 });
 
 const h = vi.hoisted(() => ({
   setTheme: vi.fn(async () => {}),
@@ -75,7 +75,7 @@ async function bootToErrorCard(): Promise<void> {
   await vi.waitFor(() => expect(document.querySelector("#app .yui-boot-error")).not.toBeNull());
 }
 
-it("opens Permissions settings from the action of the status label's capture detail", async () => {
+it("renders no capture segment even when screenshot settings are on (the cue is permanently hidden)", async () => {
   localStorage.setItem(
     "yui.screenshot",
     JSON.stringify({ enabled: true, source: { kind: "monitor", index: 0 } }),
@@ -83,17 +83,8 @@ it("opens Permissions settings from the action of the status label's capture det
   vi.stubGlobal("__TAURI_INTERNALS__", {});
   await bootToErrorCard();
 
-  document.querySelector<HTMLButtonElement>(".yui-status__capture")!.click();
-  expect(document.querySelector(".yui-status__detail .yui-status__label")?.textContent).toBe(
-    "Watching your screen",
-  );
-  document.querySelector<HTMLButtonElement>(".yui-status__detail .yui-status__action")?.click();
-
-  await vi.waitFor(() =>
-    expect(h.created.filter((w) => w.label === "settings")).toEqual([
-      { label: "settings", url: "settings.html?page=perms" },
-    ]),
-  );
+  expect(document.querySelector(".yui-status__capture")).toBeNull();
+  expect(document.querySelector('[data-status-seg="capture"]')).toBeNull();
 });
 
 it("opens Proactive settings from the action of the status label's screen-watch detail", async () => {

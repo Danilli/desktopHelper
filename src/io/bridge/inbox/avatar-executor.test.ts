@@ -123,6 +123,7 @@ function harness(over: Partial<AvatarExecutorDeps> & { snapshot?: StateSnapshot 
         height: FEET_OFFSET_PX,
       },
       seat: { x: WINDOW_POS.x + WINDOW_SIZE.width / 2, y: WINDOW_POS.y + 100 },
+      headroomPx: 0,
     }),
     floorTolerancePx: () => 24,
     state: { read: readSnapshot },
@@ -373,6 +374,7 @@ describe("avatar-executor — move_to", () => {
         feet: { x: 200, y: 420 },
         box: { x: 140, y: 200, width: 120, height: 220 },
         seat: { x: 200, y: 350 },
+        headroomPx: 0,
       }),
     });
 
@@ -413,6 +415,7 @@ describe("avatar-executor — move_to", () => {
         feet: { x: 200, y: 420 },
         box: { x: 0, y: 200, width: 400, height: 220 },
         seat: { x: 200, y: 350 },
+        headroomPx: 0,
       }),
     });
 
@@ -430,6 +433,7 @@ describe("avatar-executor — move_to", () => {
         feet: { x: 720, y: 840 },
         box: { x: 520, y: 640, width: 400, height: 200 },
         seat: { x: 720, y: 740 },
+        headroomPx: 0,
       }),
     });
 
@@ -445,6 +449,7 @@ describe("avatar-executor — move_to", () => {
         feet: { x: 720, y: 914.67 },
         box: { x: 520, y: 714.67, width: 400, height: 200 },
         seat: { x: 720, y: 814.67 },
+        headroomPx: 0,
       }),
     });
 
@@ -465,6 +470,7 @@ describe("avatar-executor — move_to", () => {
         feet: { x: 1700, y: -400 },
         box: { x: 1500, y: -600, width: 400, height: 200 },
         seat: { x: 1700, y: -500 },
+        headroomPx: 0,
       }),
     });
 

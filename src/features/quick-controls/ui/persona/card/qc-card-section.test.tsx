@@ -87,9 +87,6 @@ describe("createQuickControls — card section", () => {
     vi.restoreAllMocks();
   });
 
-  const visible = (sel: string) => !sec().querySelector<HTMLElement>(sel)!.hidden;
-  const enabled = (sel: string) =>
-    !sec().querySelector<HTMLInputElement | HTMLButtonElement>(sel)!.disabled;
   const ioButton = (label: string): HTMLButtonElement => {
     const btn = [...sec().querySelectorAll<HTMLButtonElement>(".yui-card__io button")].find(
       (b) => b.textContent === label,

@@ -49,6 +49,7 @@ function harness(): {
       playMotion: () => undefined as never,
       getCurrentMotion: () => null,
       onTick: () => () => {},
+      onMotionChange: () => () => {},
     },
     socket: {
       onLen: (cb: (f: LenServerFrame) => void) => {

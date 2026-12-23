@@ -74,7 +74,7 @@ describe("helpText", () => {
       },
       {
         path: "voice.filler.language",
-        type: '"ja" | "en" | "ko"',
+        type: '"ja" | "en" | "ko" | "ru"',
         comment:
           "L(filler.lang_label) [char, direct]; phrases below are for this language; [] uses the default; up to 10 lines of 80 characters each",
       },
@@ -207,6 +207,16 @@ describe("helpText", () => {
         path: "body.window_sugar",
         type: "boolean",
         comment: "L(window_sugar.label) [global, direct]",
+      },
+      {
+        path: "body.drop_stay",
+        type: "boolean",
+        comment: "L(drop_stay.label) [global, direct]",
+      },
+      {
+        path: "body.masculine",
+        type: "boolean",
+        comment: "L(masculine.label) [global, direct]",
       },
       {
         path: "body.mouth_gain",
@@ -429,7 +439,9 @@ describe("helpText", () => {
     );
   });
 
-  it("declares the yui API and nine rules in under 12,800 bytes", () => {
+  // Budget pins the generated doc's size: it was 12,800 before the ru locale and the drop_stay /
+  // masculine rows were exposed (56 rows now); the measured text is 12,864 bytes.
+  it("declares the yui API and nine rules in under 12,900 bytes", () => {
     expect(main).toContain("declare const yui:");
     expect(main).not.toContain("declare function help(): string;");
     expect(main).toContain("  waiting: {");
@@ -450,6 +462,6 @@ describe("helpText", () => {
       `9. Before calling a plugin tool, read each name in its skills with help("plugin:<name>"). To add a plugin, read help("plugin:add-plugin") first.`,
     );
     expect(main.match(/^\d\. /gm)).toHaveLength(9);
-    expect(new TextEncoder().encode(main).length).toBeLessThan(12800);
+    expect(new TextEncoder().encode(main).length).toBeLessThan(12900);
   });
 });

@@ -109,12 +109,13 @@ describe("createQuickControls — presets", () => {
   const headById = (id: string) => heads().find((b) => b.dataset.presetId === id)!;
 
   const persona: PersonaConfig = {
-    framing: { en: "f", ja: "f", ko: "f" },
-    user_fallback: { en: "User", ja: "ユーザー", ko: "사용자" },
+    framing: { en: "f", ja: "f", ko: "f", ru: "f" },
+    user_fallback: { en: "User", ja: "ユーザー", ko: "사용자", ru: "User" },
     cards: {
       en: { ...EMPTY_CARD, name: "Yui" },
       ja: { ...EMPTY_CARD, name: "Yui" },
       ko: { ...EMPTY_CARD, name: "Yui" },
+      ru: { ...EMPTY_CARD, name: "Yui" },
     },
   };
 

@@ -289,9 +289,9 @@ describe("createQuickControls — history tab", () => {
     localStorage.setItem("yui.presets", JSON.stringify({ active: preset.id, list: [preset] }));
     const card = { ...EMPTY_CARD, name: "Yui" };
     const persona: PersonaConfig = {
-      framing: { en: "f", ja: "f", ko: "f" },
-      user_fallback: { en: "User", ja: "User", ko: "User" },
-      cards: { en: card, ja: card, ko: card },
+      framing: { en: "f", ja: "f", ko: "f", ru: "f" },
+      user_fallback: { en: "User", ja: "User", ko: "User", ru: "User" },
+      cards: { en: card, ja: card, ko: card, ru: card },
     };
     const qc = buildQc({ transcript: seedStore(), getPersona: () => persona });
     act(() => qc.open());

@@ -6,6 +6,7 @@
 
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import type { BusEnvelope, EventBus } from "../../../core/event-bus";
+import type { CoverRescue } from "./cover-rescue";
 import { createPerchWatch } from "./perch-watch";
 import { makeBus, makePerchSource, tick, win } from "./test-helpers";
 
@@ -197,7 +198,7 @@ describe("perch-watch — covered seat and the rescue", () => {
           enabled: () => enabled,
           busy: () => false,
           // A switched-off rescue answers fall, as the real one does.
-          handle: vi.fn(async () => (enabled ? verdict : "fall")),
+          handle: vi.fn<CoverRescue["handle"]>(async () => (enabled ? verdict : "fall")),
           cancel: vi.fn(),
         }
       : undefined;
