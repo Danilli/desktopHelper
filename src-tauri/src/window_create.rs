@@ -32,7 +32,7 @@ pub(crate) fn with_no_activate(exstyle: u32) -> u32 {
 fn apply_no_activate<R: tauri::Runtime>(window: &tauri::WebviewWindow<R>) {
     use windows::Win32::Foundation::HWND;
     use windows::Win32::UI::WindowsAndMessaging::{
-        GetWindowLongPtrW, GWL_EXSTYLE, SetWindowLongPtrW,
+        GetWindowLongPtrW, SetWindowLongPtrW, GWL_EXSTYLE,
     };
 
     let Ok(hwnd) = window.hwnd() else { return };
