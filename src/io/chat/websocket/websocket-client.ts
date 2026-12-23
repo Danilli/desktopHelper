@@ -225,7 +225,7 @@ export function createWebSocketClient(deps: WebSocketClientDeps): WebSocketClien
     reconnectTimer = null;
   }
 
-  // BUG-LUX-10: браузер сообщил, что сеть вернулась — не ждём backoff-паузу, открываемся сразу.
+  // The browser reports the network came back — skip the backoff wait and open at once.
   let onlineAttached = false;
   function listenOnline(): void {
     if (onlineAttached || typeof window === "undefined" || typeof window.addEventListener !== "function") return;
@@ -241,7 +241,7 @@ export function createWebSocketClient(deps: WebSocketClientDeps): WebSocketClien
     onlineAttached = false;
   }
 
-  /** Открыть сокет сейчас, сбросив ожидание backoff; без активного connect() — no-op. */
+  /** Opens now, dropping any backoff wait; without an active connect() it is a no-op. */
   function reconnectNow(): void {
     if (disposed || !active) return;
     if (reconnectTimer) clearTimeout(reconnectTimer);
@@ -508,7 +508,7 @@ export function createWebSocketClient(deps: WebSocketClientDeps): WebSocketClien
     delayMs = Math.min(delayMs * 2, RECONNECT_MAX_MS);
     setState({ kind: "reconnecting", delay_ms: wait });
     log.info("ws_reconnect", { delay_ms: wait });
-    // GR-P0-1: one ws.reconnect span per scheduled retry, carrying the backoff delay.
+    // One ws.reconnect span per scheduled retry, carrying the backoff delay.
     const reconnectAt = Date.now();
     traceSpan({
       name: "ws.reconnect",

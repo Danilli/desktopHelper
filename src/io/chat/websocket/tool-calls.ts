@@ -116,7 +116,7 @@ export function createWebSocketToolCalls(deps: WebSocketToolCallsDeps): WebSocke
         frame.turn_id,
         report,
       );
-      // GR-P0-1: tool_call for the WebSocket path — tool name and outcome only.
+      // The span carries the tool name and outcome only.
       const wsFailed = toolFailed(tool, result);
       traceSpan({
         name: "tool_call",

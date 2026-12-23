@@ -120,7 +120,7 @@ export function createTtsPipeline(options: TtsPipelineOptions): TtsPipeline {
   let submitted = 0;
   let nextToPlay = 0;
   let pumping = false;
-  // GR-P0-1: tts.first_audio fires once per pipeline (the turn's first sounding clip).
+  // tts.first_audio fires once per pipeline (the turn's first sounding clip).
   let firstAudioNoted = false;
   let held = false;
   // A hold parks the pump at the next sentence boundary, so the rest of her speech waits.
@@ -262,7 +262,7 @@ export function createTtsPipeline(options: TtsPipelineOptions): TtsPipeline {
             // A disposed pipeline's clip no longer belongs to the line on screen.
             if (disposed) return;
             if (entry) entry.started = true;
-            // GR-P0-1: tts.first_audio — the first clip of this turn actually started sounding.
+            // The first clip of this turn actually started sounding.
             if (!firstAudioNoted) {
               firstAudioNoted = true;
               const at = Date.now();
