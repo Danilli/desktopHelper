@@ -2,6 +2,7 @@
 //! cancels that arrived before their call registered.
 
 use super::snapshot::ToolEntry;
+use crate::os_event_watcher::epoch_ms;
 use crate::trace_log::{TraceLog, TraceSpan};
 use rmcp::model::{
     CallToolRequestParams, CancelledNotification, CancelledNotificationParam, ClientRequest,
@@ -24,6 +25,10 @@ const EARLY_CANCEL_CAP: usize = 64;
 /// Fixed error strings of `Calls::call`, matched by `outcome_of` for the `mcp.call` span.
 pub(super) const TOOL_CANCELLED: &str = "plugin tool cancelled";
 pub(super) const TOOL_TIMEOUT_PREFIX: &str = "plugin tool timed out after ";
+/// A tool whose `wait_ms` meta is non-integer or outside `(0, MAX_WAIT_MS]` is refused before
+/// the call registers or reaches the server (R6/AC-ARCH-85); this is the returned error and
+/// the `mcp.call` span's `err_code`.
+pub(super) const BAD_ARGS: &str = "bad_args";
 
 type Key = (String, String);
 
@@ -93,13 +98,15 @@ impl Calls {
         tool: &ToolEntry,
         arguments: Value,
         preset_id: &str,
+        wait_ms: u64,
+        trace: &TraceLog,
+        trace_id: Option<&str>,
     ) -> Result<Value, String> {
         let Call {
             key,
             token,
             cancel_rx,
         } = call;
-        let wait_ms = wait_ms_of(tool);
         let mut params = CallToolRequestParams::new(tool.name.clone());
         params.arguments = arguments.as_object().filter(|a| !a.is_empty()).cloned();
         let mut meta = MetaObject::new();
@@ -120,8 +127,10 @@ impl Calls {
             response = handle.await_response() => Some(response),
             _ = tokio::time::sleep(Duration::from_millis(wait_ms)) => None,
             Ok(sent) = cancel_rx => {
+                let cancel_at = epoch_ms();
                 notify_cancelled(&cancel_peer, request_id, "stopped by client").await;
                 let _ = sent.send(());
+                record_cancel_span(trace, trace_id, tool, cancel_at, epoch_ms());
                 return Err(TOOL_CANCELLED.into());
             }
         };
@@ -201,15 +210,17 @@ impl State {
     }
 }
 
-/// The tool's deadline in ms (30 s default, 120 s cap); also the span's `attrs.wait_ms`.
-pub(super) fn wait_ms_of(tool: &ToolEntry) -> u64 {
-    tool.meta
-        .as_ref()
-        .and_then(|m| m.get(WAIT_MS_META_KEY))
-        .and_then(Value::as_u64)
-        .filter(|&ms| ms > 0)
-        .unwrap_or(DEFAULT_WAIT_MS)
-        .min(MAX_WAIT_MS)
+/// The tool's deadline in ms: the meta's `wait_ms` when a valid integer in `(0, MAX_WAIT_MS]`,
+/// the 30 s default when the meta is absent, and `Err(BAD_ARGS)` otherwise. The caller refuses
+/// the call before it registers or reaches the server (R6/AC-ARCH-85).
+pub(super) fn parse_wait_ms(tool: &ToolEntry) -> Result<u64, String> {
+    let Some(value) = tool.meta.as_ref().and_then(|m| m.get(WAIT_MS_META_KEY)) else {
+        return Ok(DEFAULT_WAIT_MS);
+    };
+    match value.as_u64() {
+        Some(ms) if ms > 0 && ms <= MAX_WAIT_MS => Ok(ms),
+        _ => Err(BAD_ARGS.to_string()),
+    }
 }
 
 /// Maps a call's result to the `mcp.call` span's fixed `status` and `err_code` words (R3/R4).
@@ -230,8 +241,9 @@ pub(super) fn outcome_of(
     }
 }
 
-/// Records the `mcp.call` span (R4): tool name, wait and outcome word only — never arguments
-/// or result text. A missing `trace_id` from the caller records `-`.
+/// Records the `mcp.call` span (R4/R1): plugin, tool name, the validated wait and the serialized
+/// response size (bytes, never the contents) with the outcome word — never arguments or result
+/// text. A missing `trace_id` from the caller records `-`.
 pub(super) fn record_call_span(
     trace: &TraceLog,
     trace_id: Option<&str>,
@@ -240,14 +252,42 @@ pub(super) fn record_call_span(
     t_end: i64,
     status: &'static str,
     err_code: Option<&'static str>,
+    wait_ms: u64,
+    result_bytes: u64,
 ) {
+    let plugin = tool
+        .server
+        .split_once('/')
+        .map_or(tool.server.as_str(), |(id, _)| id);
     let mut span = TraceSpan::new("mcp.call", "mcp", status, t_start, t_end)
         .with_trace_id(trace_id)
+        .with_attr("plugin", plugin.to_string())
         .with_attr("tool", tool.name.clone())
-        .with_attr("wait_ms", wait_ms_of(tool));
+        .with_attr("wait_ms", wait_ms)
+        .with_attr("result_bytes", result_bytes);
     if let Some(code) = err_code {
         span = span.with_err_code(code);
     }
+    trace.record_span(span);
+}
+
+/// Records the `mcp.cancel` span (R1): plugin, tool and the cancel latency — from the cancel
+/// request reaching the call to its `notifications/cancelled` being sent.
+pub(super) fn record_cancel_span(
+    trace: &TraceLog,
+    trace_id: Option<&str>,
+    tool: &ToolEntry,
+    t_start: i64,
+    t_end: i64,
+) {
+    let plugin = tool
+        .server
+        .split_once('/')
+        .map_or(tool.server.as_str(), |(id, _)| id);
+    let span = TraceSpan::new("mcp.cancel", "mcp", "ok", t_start, t_end)
+        .with_trace_id(trace_id)
+        .with_attr("plugin", plugin.to_string())
+        .with_attr("tool", tool.name.clone());
     trace.record_span(span);
 }
 
@@ -454,7 +494,7 @@ mod tests {
             input_schema: json!({}),
             meta: Some(json!({"io.github.yw0nam.yui/wait_ms": 1500})),
         };
-        record_call_span(&log, Some("9c1f0a7b32e4d518"), &tool, 100, 175, "ok", None);
+        record_call_span(&log, Some("9c1f0a7b32e4d518"), &tool, 100, 175, "ok", None, 1500, 7);
 
         let files: Vec<_> = std::fs::read_dir(&dir).unwrap().collect();
         assert_eq!(files.len(), 1);
@@ -465,7 +505,91 @@ mod tests {
         assert_eq!(v["trace_id"], "9c1f0a7b32e4d518");
         assert_eq!(v["status"], "ok");
         assert_eq!(v["dur_ms"], 75);
+        assert_eq!(v["attrs"]["plugin"], "yui-test");
         assert_eq!(v["attrs"]["tool"], "echo");
         assert_eq!(v["attrs"]["wait_ms"], 1500);
+        assert_eq!(v["attrs"]["result_bytes"], 7);
+    }
+
+    #[test]
+    fn a_cancel_span_carries_only_plugin_tool_and_duration() {
+        use super::super::snapshot::ToolEntry;
+        use super::record_cancel_span;
+        use crate::trace_log::TraceLog;
+        use time::UtcOffset;
+
+        let dir =
+            std::env::temp_dir().join(format!("yui_calls_cancel_trace_{}", std::process::id()));
+        let _ = std::fs::remove_dir_all(&dir);
+        let log = TraceLog::new(dir.clone(), UtcOffset::UTC);
+        log.set_enabled(true);
+        let tool = ToolEntry {
+            name: "slow".into(),
+            server: "yui-test/main".into(),
+            description: None,
+            input_schema: json!({}),
+            meta: None,
+        };
+        record_cancel_span(&log, Some("9c1f0a7b32e4d518"), &tool, 300, 305);
+
+        let files: Vec<_> = std::fs::read_dir(&dir).unwrap().collect();
+        assert_eq!(files.len(), 1);
+        let line = std::fs::read_to_string(files[0].as_ref().unwrap().path()).unwrap();
+        let v: Value = serde_json::from_str(line.trim()).unwrap();
+        assert_eq!(v["name"], "mcp.cancel");
+        assert_eq!(v["route"], "mcp");
+        assert_eq!(v["status"], "ok");
+        assert_eq!(v["dur_ms"], 5);
+        assert_eq!(v["attrs"]["plugin"], "yui-test");
+        assert_eq!(v["attrs"]["tool"], "slow");
+    }
+
+    #[test]
+    fn wait_ms_is_validated_strictly_before_any_call() {
+        use super::super::snapshot::ToolEntry;
+        use super::parse_wait_ms;
+
+        let tool = |meta: Value| ToolEntry {
+            name: "slow".into(),
+            server: "yui-test/main".into(),
+            description: None,
+            input_schema: json!({}),
+            meta: Some(meta),
+        };
+        let absent = ToolEntry {
+            name: "echo".into(),
+            server: "yui-test/main".into(),
+            description: None,
+            input_schema: json!({}),
+            meta: None,
+        };
+        let wait = json!({"io.github.yw0nam.yui/wait_ms": 1});
+
+        // Absent meta, or a meta without the key, takes the 30 s default.
+        assert_eq!(parse_wait_ms(&absent), Ok(30_000));
+        assert_eq!(parse_wait_ms(&tool(json!({}))), Ok(30_000));
+        // The closed bounds are accepted.
+        assert_eq!(parse_wait_ms(&tool(wait)), Ok(1));
+        assert_eq!(
+            parse_wait_ms(&tool(json!({"io.github.yw0nam.yui/wait_ms": 120_000}))),
+            Ok(120_000)
+        );
+        // Out of range or non-integer is refused before the call (R6/AC-ARCH-85).
+        assert_eq!(
+            parse_wait_ms(&tool(json!({"io.github.yw0nam.yui/wait_ms": 0}))),
+            Err("bad_args".to_string())
+        );
+        assert_eq!(
+            parse_wait_ms(&tool(json!({"io.github.yw0nam.yui/wait_ms": -1}))),
+            Err("bad_args".to_string())
+        );
+        assert_eq!(
+            parse_wait_ms(&tool(json!({"io.github.yw0nam.yui/wait_ms": 120_001}))),
+            Err("bad_args".to_string())
+        );
+        assert_eq!(
+            parse_wait_ms(&tool(json!({"io.github.yw0nam.yui/wait_ms": "abc"}))),
+            Err("bad_args".to_string())
+        );
     }
 }

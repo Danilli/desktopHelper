@@ -58,8 +58,9 @@ describe("trace serializer", () => {
       user_text: "secret",
       url: "https://x",
       delay_ms: 250,
+      result_bytes: 42,
     } as never);
-    expect(Object.keys(attrs).sort()).toEqual(["backend", "delay_ms", "tool"]);
+    expect(Object.keys(attrs).sort()).toEqual(["backend", "delay_ms", "result_bytes", "tool"]);
     for (const key of Object.keys(attrs)) expect(TRACE_ATTR_KEYS).toContain(key);
   });
 
