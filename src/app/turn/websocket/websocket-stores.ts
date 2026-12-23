@@ -1,5 +1,6 @@
 /** The WebSocket client, its chat id, and the delegations and reasoning stores its frames feed. */
 import type { EndpointsConfig } from "../../../contract";
+import type { LenHelloResume } from "../../../contract/len-events";
 import {
   createDelegationHistory,
   type DelegationHistory,
@@ -50,11 +51,15 @@ export function createWebSocketStores(deps: {
     vocabulary: () => ExpressVocabulary;
     stopTurn: () => void;
     windowTools?: readonly ClientTool[];
+    /** The hello.resume block, absent until bound (GR-P0-7 R3). */
+    lenResume?: () => LenHelloResume | undefined;
   }): void;
 } {
   let publishedVocabulary: (() => ExpressVocabulary) | null = null;
   // The window tools land with bind(); the socket declares them in `hello.tools` and in each `tools` frame.
   let windowTools: readonly ClientTool[] = [];
+  // The Len UX resume block lands with bind(); undefined keeps the pre-resume hello.
+  let lenResume: () => LenHelloResume | undefined = () => undefined;
   // The panel's session reset stops the running turn the way the stop button does; the shared
   // closure exists once the configured bootstrap has wired it.
   let stopTurn: () => void = () => {};
@@ -67,6 +72,7 @@ export function createWebSocketStores(deps: {
     vocabulary: () => webSocketVocabularyOf(publishedVocabulary?.()),
     tools: () => windowTools.map((tool) => tool.definition),
     version: () => __APP_VERSION__,
+    helloResume: () => lenResume(),
   });
   deps.register(webSocketClient.dispose);
   deps.register(chatIdSettings.dispose);
@@ -86,10 +92,12 @@ export function createWebSocketStores(deps: {
       vocabulary: () => ExpressVocabulary;
       stopTurn: () => void;
       windowTools?: readonly ClientTool[];
+      lenResume?: () => LenHelloResume | undefined;
     }) => {
       publishedVocabulary = bound.vocabulary;
       stopTurn = bound.stopTurn;
       windowTools = bound.windowTools ?? [];
+      if (bound.lenResume) lenResume = bound.lenResume;
     },
   };
 }

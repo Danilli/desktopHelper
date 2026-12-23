@@ -27,6 +27,7 @@ const CFG: ScreenConfig = {
   prev_dwell_ms: 10 * MIN,
   settle_ms: 90_000,
   long_session_ms: 45 * MIN,
+  capture: { on_unsupported: "omit" },
 };
 
 function fakeBus(): { bus: Pick<EventBus, "push">; pushed: BusEnvelope[] } {

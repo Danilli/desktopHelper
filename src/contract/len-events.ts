@@ -77,6 +77,17 @@ export interface LenResultFrame {
   error?: string | null;
   action_id?: string;
   status?: "confirmed" | "denied" | "expired" | "error" | string;
+  /** Stable per-chat result id (GR-P0-7 R3): a replay with an already applied id is dropped.
+   *  Absent on a gateway that predates it — the client then takes every result as before. */
+  result_id?: string;
+}
+
+/** The client's resume block in `hello` (GR-P0-7 R3): the last len.status seq and the result ids
+ *  it already applied, so a replayed `len.result` is skipped. Both fields are optional on the wire. */
+export interface LenHelloResume {
+  len_seq: number;
+  /** The most recent applied result ids, oldest first, at most 64. */
+  seen_results: string[];
 }
 
 export interface LenConfirmFrame {

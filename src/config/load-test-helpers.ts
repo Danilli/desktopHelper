@@ -385,6 +385,7 @@ export function goodFixture(): Record<string, unknown> {
       settle_ms: 90000,
       long_session_ms: 2700000,
     },
+    "len.json": { resume: true },
     "persona.json": personaFileFixture(),
     "reactions.json": reactionsFixture(),
     "observability.json": { trace: { ...TRACE_DEFAULTS } },

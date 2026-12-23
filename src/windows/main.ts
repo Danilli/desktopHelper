@@ -497,6 +497,7 @@ async function bootstrap(): Promise<BootstrapHandle> {
       vocabulary: configured.vocabulary.vocabulary,
       stopTurn: configured.stopTurn,
       windowTools: configured.windowTools,
+      lenResume: configured.lenResume,
     });
     // After the signal chips, before the delegation chip.
     const threadsChip = wireThreadsChip({

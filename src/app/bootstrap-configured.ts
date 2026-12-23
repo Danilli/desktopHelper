@@ -9,6 +9,7 @@ import { resolveUserFileSrcSync } from "../config/asset-url";
 import type { AppConfig } from "../config/load";
 import { STT_API_KEY_SECRET } from "../config/secrets";
 import { seatLiftPx as seatLiftPxFor } from "../config/validators/avatar/window-sit";
+import type { LenHelloResume } from "../contract/len-events";
 import { isChatConfigured } from "../dispatcher/backend/backend-caller";
 import type { BusEnvelope } from "../dispatcher/core/event-bus";
 import type { Guardrails } from "../dispatcher/core/guardrails";
@@ -228,6 +229,8 @@ export interface ConfiguredBootstrapHandles {
   availability: CharacterAvailability;
   /** Whether the launch Entrance still runs, so a caller leaves her attention alone. */
   isEntranceRunning: () => boolean;
+  /** The `hello.resume` block of the Len UX store, when `configs/len.json` → `resume` is on (GR-P0-7 R3). */
+  lenResume: () => LenHelloResume | undefined;
   dispose(): void;
 }
 
@@ -1093,6 +1096,7 @@ const realFactories: ConfiguredBootstrapFactories = {
       hold,
       availability,
       isEntranceRunning: () => entrance?.isRunning() ?? false,
+      lenResume: () => (config.get().len.resume ? lenUx.store.resumeState() : undefined),
       threadTurn: {
         hold: (id) => signalsSource.hold(threadEventId(id)),
         fire: (ids, byUser) => signalsSource.fireHeld(ids.map(threadEventId), byUser),

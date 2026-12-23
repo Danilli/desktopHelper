@@ -213,6 +213,23 @@ describe("createWebSocketClient — handshake", () => {
     ]);
   });
 
+  it("sends hello.resume when the resume block is available and omits it otherwise (GR-P0-7 R3)", async () => {
+    const resume = { len_seq: 42, seen_results: ["r-1", "r-2"] };
+    socket = build({ helloResume: () => resume });
+    socket.connect();
+    await vi.advanceTimersByTimeAsync(0);
+    FakeSocket.last().accept();
+
+    expect(FakeSocket.last().frames()[0]).toMatchObject({ type: "hello", resume });
+
+    socket.dispose();
+    socket = build({ helloResume: () => undefined });
+    socket.connect();
+    await vi.advanceTimersByTimeAsync(0);
+    FakeSocket.last().accept();
+    expect(FakeSocket.last().frames()[0]).not.toHaveProperty("resume");
+  });
+
   it("carries the voice schema and id on hello and one changed vocabulary frame", async () => {
     vocabulary = webSocketVocabularyOf({
       emotionIds: ["neutral", "happy"],
@@ -429,14 +446,33 @@ describe("createWebSocketClient — reconnect", () => {
     expect(delays).toEqual([1_000, 2_000, 4_000, 8_000, 16_000, 30_000, 30_000]);
   });
 
-  it("logs ws_close with the code and ws_reconnect with the delay", async () => {
+  it("logs ws_close with code, was_clean and dur_ms, and ws_reconnect with the delay", async () => {
     socket = build();
     socket.connect();
     await vi.advanceTimersByTimeAsync(0);
+    FakeSocket.last().accept();
+    await vi.advanceTimersByTimeAsync(250);
     FakeSocket.last().drop(1006);
 
-    expect(logger.info).toHaveBeenCalledWith("ws_close", { code: 1006 });
+    expect(logger.info).toHaveBeenCalledWith("ws_close", {
+      code: 1006,
+      was_clean: false,
+      dur_ms: 250,
+    });
     expect(logger.info).toHaveBeenCalledWith("ws_reconnect", { delay_ms: 1_000 });
+  });
+
+  it("a clean close reports was_clean (GR-P0-7 R2)", async () => {
+    socket = build();
+    socket.connect();
+    await vi.advanceTimersByTimeAsync(0);
+    FakeSocket.last().accept();
+    FakeSocket.last().drop(1000);
+    expect(logger.info).toHaveBeenCalledWith("ws_close", {
+      code: 1000,
+      was_clean: true,
+      dur_ms: expect.any(Number),
+    });
   });
 
   it("resets the delay to 1 s after a ready", async () => {
@@ -1109,25 +1145,32 @@ describe("createWebSocketClient — turn images", () => {
     );
   });
 
-  it("sends a turn without its images when no size was stated", async () => {
+  it("sends a turn without its images when no size was stated and logs one info per connection", async () => {
     await readyWith(undefined);
 
     expect(socket.imageRoom({ turn_id: "7", client_context: "", text: "" })).toBeUndefined();
-    expect(
-      socket.sendTurn({
-        turn_id: "7",
-        client_context: "",
-        text: "hi",
-        images: ["data:image/png;base64,AAA"],
-      }),
-    ).toBe(true);
-    expect(FakeSocket.last().frames().at(-1)).toEqual({
-      type: "turn",
+    const turn = {
       turn_id: "7",
       client_context: "",
       text: "hi",
+      images: ["data:image/png;base64,AAA"],
+    };
+    expect(socket.sendTurn(turn)).toBe(true);
+    expect(socket.sendTurn({ ...turn, turn_id: "8" })).toBe(true);
+    expect(FakeSocket.last().frames().at(-1)).toEqual({
+      type: "turn",
+      turn_id: "8",
+      client_context: "",
+      text: "hi",
     });
-    expect(logger.warn).toHaveBeenCalledWith("images_unsupported", { turn_id: "7", count: 1 });
+    // One info line per connection, never a WARN per turn (GR-P0-5 R2 / AC-ARCH-50).
+    expect(logger.info).toHaveBeenCalledWith("images_unsupported", {
+      reason: "no_max_turn_bytes",
+    });
+    expect(
+      vi.mocked(logger.info).mock.calls.filter(([event]) => event === "images_unsupported"),
+    ).toHaveLength(1);
+    expect(logger.warn).not.toHaveBeenCalledWith("images_unsupported", expect.anything());
   });
 
   it("forgets the stated size once the socket closes and a later ready states none", async () => {

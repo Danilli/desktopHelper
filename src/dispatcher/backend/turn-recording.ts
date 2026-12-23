@@ -2,7 +2,11 @@
 import type { ChatHistoryEntry } from "../../io/chat/conversation/chat-history-store";
 import type { ContextHistoryEntry } from "../../io/chat/conversation/context-history";
 import type { SignalRecord } from "../../io/chat/conversation/signal-history-store";
-import { buildTurnRecord, type TurnRecord } from "../../io/chat/record/turn-record-log";
+import {
+  buildTurnRecord,
+  type ScreenshotRecord,
+  type TurnRecord,
+} from "../../io/chat/record/turn-record-log";
 import type { Logger } from "../../logger";
 import type { buildContext } from "./context-builder";
 
@@ -36,6 +40,8 @@ export interface SentTurn {
   userHalfOnly?: boolean;
   /** The unified chat window's send id when the user text was routed from there. */
   sendId?: string;
+  /** The turn's screenshot outcome (GR-P0-5 R1): outcome word only, never pixels. */
+  screenshot?: ScreenshotRecord;
 }
 
 export function recordSentTurn(deps: TurnRecordingDeps, log: Logger, turn: SentTurn): void {
@@ -103,6 +109,7 @@ export function recordSentTurn(deps: TurnRecordingDeps, log: Logger, turn: SentT
         trigger_kind: clientContext.trigger.kind,
         client_context: clientContext,
         spoke_text: turn.spokeText,
+        ...(turn.screenshot ? { screenshot: turn.screenshot } : {}),
       }),
     );
   } catch (err) {

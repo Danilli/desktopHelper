@@ -75,9 +75,9 @@ describe("context builder", () => {
     expect(built.clientContext.screenshot).toBeUndefined();
   });
 
-  it("omits screenshot when the switch is off (omitted:no_request)", async () => {
+  it("omits screenshot when the switch is off (omitted:disabled)", async () => {
     const built = await buildContext(ENV, {
-      getScreenshot: async () => ({ outcome: "omitted:no_request" }),
+      getScreenshot: async () => ({ outcome: "omitted:disabled" }),
     });
     expect(built.clientContext.screenshot).toBeUndefined();
   });
@@ -1335,9 +1335,9 @@ describe("context builder — capture.screen trace outcomes (AC-ARCH-14)", () =>
     setTraceLogForTests(null);
   });
 
-  it("switch off: skipped span, no err_code, attrs.screenshot omitted:no_request", async () => {
+  it("switch off: skipped span, no err_code, attrs.screenshot omitted:disabled", async () => {
     const trace = installTrace();
-    await buildContext(ENV, { getScreenshot: async () => ({ outcome: "omitted:no_request" }) });
+    await buildContext(ENV, { getScreenshot: async () => ({ outcome: "omitted:disabled" }) });
     trace.flush();
 
     expect(trace.spans).toHaveLength(1);
@@ -1345,7 +1345,7 @@ describe("context builder — capture.screen trace outcomes (AC-ARCH-14)", () =>
       name: "capture.screen",
       status: "skipped",
       err_code: null,
-      attrs: { screenshot: "omitted:no_request" },
+      attrs: { screenshot: "omitted:disabled" },
     });
   });
 
@@ -1363,18 +1363,66 @@ describe("context builder — capture.screen trace outcomes (AC-ARCH-14)", () =>
     });
   });
 
-  it("capture failure: error span with err_code capture_error", async () => {
+  it("capture failure: error span with err_code capture_failed", async () => {
     const trace = installTrace();
     await buildContext(ENV, {
-      getScreenshot: async () => ({ outcome: "omitted:capture_error" }),
+      getScreenshot: async () => ({ outcome: "omitted:capture_error", reason: "capture_failed" }),
     });
     trace.flush();
 
     expect(trace.spans[0]).toMatchObject({
       status: "error",
-      err_code: "capture_error",
+      err_code: "capture_failed",
       attrs: { screenshot: "omitted:capture_error" },
     });
+  });
+
+  it("returns the screenshot outcome on every build (GR-P0-5 R1)", async () => {
+    const cases = [
+      [{}, "omitted:no_capability"],
+      [
+        { getScreenshot: async () => ({ outcome: "omitted:disabled" as const }) },
+        "omitted:disabled",
+      ],
+      [
+        { getScreenshot: async () => ({ outcome: "omitted:no_capability" as const }) },
+        "omitted:no_capability",
+      ],
+      [
+        {
+          getScreenshot: async () => ({
+            outcome: "omitted:capture_error" as const,
+            reason: "capture_failed",
+          }),
+        },
+        "omitted:capture_error",
+      ],
+      [
+        {
+          getScreenshot: async () => ({
+            outcome: "attached" as const,
+            screenshot: { enabled: true, source: { kind: "monitor" as const, index: 0 } },
+          }),
+        },
+        "attached",
+      ],
+    ] as const;
+    for (const [providers, outcome] of cases) {
+      const built = await buildContext(ENV, providers);
+      expect(built.screenshot.outcome).toBe(outcome);
+    }
+  });
+
+  it("legacy_source_line: an omitted:no_capability block still renders the source line (AC-ARCH-51)", async () => {
+    const built = await buildContext(ENV, {
+      getScreenshot: async () => ({
+        outcome: "omitted:no_capability",
+        screenshot: { enabled: true, source: { kind: "monitor", index: 0 } },
+      }),
+    });
+    expect(renderClientContext(built.clientContext, Date.now())).toContain(
+      "screenshot source: monitor 0",
+    );
   });
 
   it("attached: ok span with attrs.screenshot attached", async () => {

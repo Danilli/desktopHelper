@@ -7,9 +7,22 @@ const JSON_OVERHEAD_BYTES = 3;
 /** Re-encode passes per image before it is left as it was. */
 const MAX_PASSES = 4;
 
+/** The serialized images array size the budget must hold. */
+export function imagesBytes(images: string[]): number {
+  return images.reduce((sum, image) => sum + image.length, 0) + images.length * JSON_OVERHEAD_BYTES;
+}
+
+/**
+ * True when the images, as serialized into the frame's `images` field, fit the stated room.
+ * An empty list trivially fits; a non-empty list over the room means the turn goes without
+ * images (`omitted:too_large`, GR-P0-5 R5/AC-ARCH-55).
+ */
+export function turnImagesFit(images: string[], room: number): boolean {
+  return images.length === 0 || imagesBytes(images) <= room;
+}
+
 export async function fitTurnImages(images: string[], budgetBytes: number): Promise<string[]> {
-  const total =
-    images.reduce((sum, image) => sum + image.length, 0) + images.length * JSON_OVERHEAD_BYTES;
+  const total = imagesBytes(images);
   if (total <= budgetBytes) return images;
   // A data URL is ASCII, so its byte size is its length.
   const share = Math.floor(budgetBytes / images.length) - JSON_OVERHEAD_BYTES;

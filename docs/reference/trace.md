@@ -41,7 +41,7 @@ Each span is one JSON object on one line, written in one call. A missing writer 
 | `t_start`, `t_end` | number | Epoch ms of the span's start and end. |
 | `dur_ms` | number | `t_end - t_start`, one decimal place. |
 | `status` | enum | `ok` · `error` · `cancelled` · `timeout` · `skipped` |
-| `err_code` | string \| null | A fixed word such as `capture_error` or `network_stall`, never exception text. |
+| `err_code` | string \| null | A fixed word such as `capture_failed` or `network_stall`, never exception text. |
 | `attrs` | object | Whitelisted scalar attributes, listed below. |
 | `truncated` | `true` | Present only when the `attrs` were dropped to fit `max_record_bytes`. |
 

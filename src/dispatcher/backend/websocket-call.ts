@@ -1,5 +1,8 @@
 /** WebSocket transport path of a turn: send the frame on the socket and hold the call open until that turn ends. */
-import { fitTurnImages } from "../../io/chat/websocket/fit-turn-images";
+
+import { traceSpan } from "../../io/chat/record/trace";
+import type { ScreenshotRecord } from "../../io/chat/record/turn-record-log";
+import { fitTurnImages, turnImagesFit } from "../../io/chat/websocket/fit-turn-images";
 import type { WebSocketTurnFrame } from "../../io/chat/websocket/websocket-frames";
 import type { Logger } from "../../logger";
 import { sendIdOf } from "../core/classify";
@@ -9,7 +12,6 @@ import type { TurnFeed } from "../turn/turn-feed";
 import type { TurnOutput } from "../turn/turn-output";
 import type { WebSocketTurns } from "../turn/websocket-turn";
 import type { buildContext } from "./context-builder";
-import { traceSpan } from "../../io/chat/record/trace";
 import { PRE_SPEECH_TIMEOUT_MS } from "./idle-watchdog";
 import type { TurnInput } from "./request-input";
 import { refuseOversizedSkill } from "./skill-size";
@@ -43,6 +45,8 @@ interface WebSocketCallArgs {
   env: BusEnvelope;
   clientContext: Awaited<ReturnType<typeof buildContext>>["clientContext"];
   turnInput: TurnInput;
+  /** The turn's screenshot decision from context building; `too_large` is set here after fitting. */
+  screenshot: ScreenshotRecord;
   startSessionToken: string | undefined;
   endThinking: () => void;
   externalSignal?: AbortSignal;
@@ -189,6 +193,7 @@ export function createWebSocketCall(deps: WebSocketCallDeps, log: Logger): WebSo
     env,
     clientContext,
     turnInput,
+    screenshot,
     startSessionToken,
     endThinking,
     externalSignal,
@@ -205,10 +210,19 @@ export function createWebSocketCall(deps: WebSocketCallDeps, log: Logger): WebSo
     const refused = size && refuseOversizedSkill(size, log, onErrorDetail);
     if (refused) return refused;
     const room = deps.webSocketImageRoom?.(frame);
+    // GR-P0-5 R5 invariant: attached only when the capability was stated and the frame fits.
+    let shot = screenshot;
     if (images.length > 0) {
       // Over the stated room the images are re-encoded smaller; with none stated the socket leaves them out.
       const resize = deps.fitTurnImages ?? fitTurnImages;
-      frame.images = room === undefined ? images : await resize(images, room);
+      const resized = room === undefined ? images : await resize(images, room);
+      if (room !== undefined && !turnImagesFit(resized, room)) {
+        // Even after re-encoding the images do not fit: the turn goes without them (AC-ARCH-55).
+        shot = { outcome: "omitted:too_large", reason: "frame_over_budget" };
+        log.info("screenshot_too_large", { turn_id: String(turn.id), room });
+      } else {
+        frame.images = resized;
+      }
     }
     if (externalSignal?.aborted) return "superseded_by_user";
     const sendStart = Date.now();
@@ -242,6 +256,7 @@ export function createWebSocketCall(deps: WebSocketCallDeps, log: Logger): WebSo
       spokeText: false,
       userHalfOnly: true,
       sendId: sendIdOf(env),
+      screenshot: shot,
     });
     if (externalSignal?.aborted) return "superseded_by_user";
     return await awaitWebSocketReply(

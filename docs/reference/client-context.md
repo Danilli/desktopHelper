@@ -29,7 +29,9 @@ The same block applies to both chat protocols YUI supports. The `chat_api` setti
 
 On Chat Completions, the client declares the `generate_express` tool itself and answers the call. See [client-tools.md](client-tools.md).
 
-WebSocket mode sends the same block as the `turn` frame's `client_context` field. The `screenshot source:` line travels in it. The pixels ride in the frame's `images` field when the backend states `max_turn_bytes`. Otherwise the line arrives alone. Its frames are in [websocket-transport.md](websocket-transport.md).
+WebSocket mode sends the same block as the `turn` frame's `client_context` field. When the backend stated `max_turn_bytes`, the `screenshot source:` line travels in it and the pixels ride in the frame's `images` field.
+
+A backend without that capability gets neither the line nor a capture by default. `configs/screen.json` → `capture.on_unsupported: "legacy_source_line"` restores the old line without pixels. Its frames are in [websocket-transport.md](websocket-transport.md).
 
 ## Per-turn client context (client → agent)
 
@@ -160,7 +162,7 @@ Everything between `<observation>` and `</observation>` is a sequence of `key: v
 17. The `guide:` block, when the turn carries one ([Guide](#guide-in-app-help-button)).
 18. The `skill:` block, when the user ran a Skill command ([Skill command](#skill-command)).
 
-A line is omitted outright when its underlying field is absent. For example, there is no `screenshot source:` line when screen capture is off.
+A line is omitted outright when its underlying field is absent. For example, there is no `screenshot source:` line when screen capture is off or when the WebSocket backend stated no image capability.
 
 ### Sanitization
 
