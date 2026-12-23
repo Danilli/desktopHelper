@@ -479,6 +479,7 @@ describe("readAvatarPosition", () => {
           feet: { x: 720, y: 741 },
           box: { x: 520, y: 541, width: 400, height: 200 },
           seat: { x: 720, y: 640 },
+          headroomPx: 0,
         }),
         listMonitors: async () => MONITORS,
         floorTolerancePx: () => 24,

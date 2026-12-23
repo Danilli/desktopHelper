@@ -826,9 +826,12 @@ describe("window-drop-source — sit headroom fit (BUG-FB-04)", () => {
 
   const SEAT_LIFT_CFG = { seat_lift_px: 8 };
 
+  // headroomPx is the live seat→head-top probe value measured on the Windows stand
+  // (tester 55c, 23.12): ≈155 stage CSS px at avatar scale 75 % and ≈241 at 100 %
+  // (need = 163 and 251 CSS, i.e. headroom + lift + 4 px margin).
   it.each([
-    { scalePct: 100, headroomPx: 140 },
-    { scalePct: 75, headroomPx: 105 },
+    { scalePct: 100, headroomPx: 241 },
+    { scalePct: 75, headroomPx: 155 },
   ])("a drop lifts the window so the seated head fits (avatar scale $scalePct %)", async ({
     scalePct,
     headroomPx,

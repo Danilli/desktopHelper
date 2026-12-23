@@ -56,6 +56,8 @@ describe("sitWindowTopY", () => {
   it("lifts a window that sits only 20 px above the host edge by the shortfall (BUG-FB-04)", () => {
     // The bug: the dropped window's top is 20 px above the edge; the seated figure needs
     // headroom + seat lift + margin above the edge, so the canvas cuts her at the waist.
+    // 140 is illustrative, not a measured value (the live probe reads ≈155 CSS at 75 % scale
+    // and ≈241 at 100 %); the formula under test takes whatever headroom it is given.
     const headroomPx = 140;
     const liftPx = 10;
     const hostEdgeY = 600;

@@ -323,6 +323,7 @@ describe("window-resize-source — wheel handler", () => {
       feet: { x: 1100, y: 740 },
       box: { x: 1060, y: 540, width: 80, height: 200 },
       seat: { x: 1100, y: 650 },
+      headroomPx: 0,
     });
     const source = createWindowResizeSource({
       renderer,
@@ -358,6 +359,7 @@ describe("window-resize-source — wheel handler", () => {
         feet,
         box: { x: feet.x - 40, y: feet.y - 200, width: 80, height: 200 },
         seat: { x: feet.x, y: feet.y - 90 },
+        headroomPx: 0,
       };
     };
     const { target, fire } = makeTarget();
