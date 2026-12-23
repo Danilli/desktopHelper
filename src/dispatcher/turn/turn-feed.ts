@@ -25,7 +25,7 @@ export interface ToolActivity {
 }
 
 /** What a transport knows about one call beside its state. */
-export interface ToolCallInfo {
+interface ToolCallInfo {
   id?: string;
   panel?: ToolPanel;
   /** The owner of the call's turn when the slot owner is not the turn (a WebSocket client tool's own run). */

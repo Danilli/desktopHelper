@@ -26,7 +26,7 @@ export interface Tier1RenderDeps {
   log: Logger;
 }
 
-export interface Tier1Render {
+interface Tier1Render {
   render(env: BusEnvelope): Reacted;
   getBodyState(): BodyState;
   /** The avatar moved on its own; posture returns to standing with a fresh stamp. */

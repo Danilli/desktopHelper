@@ -461,8 +461,8 @@ export function createTextInput(
   function submitCurrent(): void {
     const text = field.value.trim();
     const { attachments, threads } = draw.get();
-    // NOTE-LTX-02: пустой текст без картинок не отправляем, даже если висят чипы Threads или
-    // dropped-файлов: gateway отклоняет ход `len=0`. Картинки-only — это сообщение (vision).
+    // NOTE-LTX-02: empty text without images is not sent even with Threads chips or dropped files
+    // attached: the gateway rejects a `len=0` turn. Images-only is a message (vision).
     if (text === "" && attachments.length === 0) return;
     const images = attachments.map((a) => a.url);
     const intercepted = submitInterceptor?.(text, images);

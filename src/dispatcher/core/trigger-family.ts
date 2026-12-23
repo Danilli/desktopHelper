@@ -30,7 +30,7 @@ export type WaitClass = "now" | "scheduled" | "room";
 
 export type WaitExpiryKind = "none" | "end_of_day" | "payload_expires_at" | "relation_shift";
 
-export interface FamilyRules {
+interface FamilyRules {
   /** The proactive gap holds it. */
   readonly paced: boolean;
   /** What do-not-disturb does to it. */

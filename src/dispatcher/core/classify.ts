@@ -9,7 +9,7 @@ import {
   type WaitClass,
 } from "./trigger-family";
 
-export type Classification =
+type Classification =
   | { tier: 1; target: "tier1" }
   | { tier: 2; target: "backend_caller" }
   | { target: "drop" };

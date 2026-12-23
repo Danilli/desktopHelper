@@ -65,7 +65,7 @@ export function createLenStore(now: () => number = Date.now): LenStore {
       switch (frame.type) {
         case "len.status": {
           // Stale seq (<= last) is dropped inside one gateway epoch only: after a reconnect the
-          // gateway may have restarted and count seq from 1 again (BUG-LUX-09).
+          // Gateway may have restarted and count seq from 1 again.
           if (snap.status && !newEpoch && frame.seq <= snap.status.seq) return false; // stale
           newEpoch = false;
           return set({ ...snap, known: true, status: frame });

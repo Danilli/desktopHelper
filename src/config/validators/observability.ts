@@ -1,5 +1,5 @@
 /**
- * The observability.json type and the validation of the trace knobs (GR-P0-1 R2).
+ * The observability.json type and the validation of the trace knobs.
  *
  * configs/observability.json — operational tracing, off by default at the first release.
  * `enabled=false` means no trace file is ever created; the rest of the knobs keep their
@@ -7,7 +7,7 @@
  */
 import { assertValid, ConfigError, isObject } from "./shared";
 
-/** The `trace` block of configs/observability.json (GR-P0-1 R2, 29_arch_gr_v1 §2.3). */
+/** The `trace` block of configs/observability.json (29_arch_gr_v1 §2.3). */
 export interface TraceConfig {
   /** Master switch. Off means the trace log is a no-op and never creates a file. */
   enabled: boolean;
@@ -36,7 +36,7 @@ const TRACE_KEYS = [
   "flush_records",
 ] as const;
 
-/** Shipped defaults — the same values as configs/observability.json (GR-P0-1 R2). */
+/** Shipped defaults — the same values as configs/observability.json. */
 export const TRACE_DEFAULTS: TraceConfig = {
   enabled: false,
   sample_rate: 1.0,

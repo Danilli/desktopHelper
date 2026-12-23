@@ -157,7 +157,7 @@ export interface DispatcherDeps {
 type DispatcherState = "booting" | "running" | "degraded" | "stopped";
 
 /** recent_drops entry. */
-export interface DropRecord {
+interface DropRecord {
   seq_id?: number;
   event_name: string;
   reason:
@@ -439,7 +439,7 @@ export function createDispatcher(deps: DispatcherDeps): Dispatcher {
     log.debug("backend_call", { trigger: env.event_name, seq_id: env.seq_id, started_at });
     closeTurn();
     const turn = deps.turnLog.begin(env);
-    // GR-P0-1: the turn's timeline starts here; every later span carries turn.traceId.
+    // The turn's timeline starts here; every later span carries turn.traceId.
     setCurrentTurnTrace({ traceId: turn.traceId, turnId: String(turn.id) });
     traceSpan({
       name: "turn.arrive",

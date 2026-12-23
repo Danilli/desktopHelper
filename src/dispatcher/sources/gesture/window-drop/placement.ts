@@ -25,7 +25,7 @@ interface CommitOutcome {
   kind: "sit" | "peek" | "none" | "interrupted";
 }
 
-export interface PlacementDeps {
+interface PlacementDeps {
   /** Where she is on screen, in screen points. */
   footprint: ReadFootprint;
   invoke: DropInvoke;

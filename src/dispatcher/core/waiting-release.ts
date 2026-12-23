@@ -51,7 +51,7 @@ export function withWaited(
 export const addressedIn = (env: BusEnvelope, members: readonly WaitingEntry[]): number =>
   userTurnSourceOf(env) ? 0 : members.filter((m) => isAddressedEvent(m.env)).length;
 
-export interface ReleaseInput {
+interface ReleaseInput {
   list: WaitingList;
   /** Reserved Focus completion to headline this release, if any. */
   focus?: BusEnvelope;

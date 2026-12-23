@@ -122,7 +122,7 @@ async function bootstrap(): Promise<void> {
     }),
   );
 
-  // BUG-133-01: also accept dances:hide events (e.g. emitted from another place) → hide window.
+  // Also accept dances:hide events (e.g. emitted from another place) → hide window.
   let unlistenHide: () => void = () => {};
   try {
     unlistenHide = await listenDancesHide(hideWindow);

@@ -23,8 +23,8 @@ import type { BusEnvelope } from "../core/event-bus";
 import { resolveTriggerFamily, type Tier2TriggerFamily } from "../core/trigger-family";
 import { localIso, resolveTimezone } from "./state-snapshot";
 
-/** Screenshot outcome for a turn (GR-P0-5 R1 / AC-ARCH-14 `attrs.screenshot`). */
-export type ScreenshotOutcome =
+/** Screenshot outcome for a turn (AC-ARCH-14 `attrs.screenshot`). */
+type ScreenshotOutcome =
   | "attached"
   | "omitted:no_request"
   | "omitted:no_capability"
@@ -94,7 +94,7 @@ export function threadsAttachedOf(env: BusEnvelope): AttachedThread[] | undefine
 }
 
 /** The dropped files and folders the user sent with this turn's message, absent when none came with it. */
-export function filesAttachedOf(env: BusEnvelope): AttachedFile[] | undefined {
+function filesAttachedOf(env: BusEnvelope): AttachedFile[] | undefined {
   const files = env.payload?.files_attached;
   return Array.isArray(files) && files.length > 0 ? (files as AttachedFile[]) : undefined;
 }
@@ -516,7 +516,7 @@ export async function buildContext(
   };
 
   if (providers.getScreenshot) {
-    // GR-P0-1 (AC-14): exactly one capture.screen span per turn that attempted a screenshot;
+    // Exactly one capture.screen span per turn that attempted a screenshot;
     // attrs.screenshot carries the outcome (attached / omitted:<reason>), never the image.
     // AC-ARCH-14: a skipped attempt has no err_code — only a real capture failure does.
     const shotStart = Date.now();

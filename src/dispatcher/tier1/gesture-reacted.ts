@@ -3,7 +3,7 @@
 import type { Reacted } from "../../contract";
 import type { BusEnvelope } from "../core/event-bus";
 
-export interface GestureReactedPairer {
+interface GestureReactedPairer {
   /** Records what a tier-1 gesture realized. */
   record(env: BusEnvelope, realized: Reacted): void;
   /** Stamps the recorded reaction on the matching cue envelope, once. */

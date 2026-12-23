@@ -17,7 +17,7 @@ import type { Tier2TriggerFamily } from "../core/trigger-family";
 import { interpolateWording } from "./context-wording";
 import { minutesSince } from "./state-snapshot";
 
-export type TriggerItem = TriggerMeta | WaitedItem;
+type TriggerItem = TriggerMeta | WaitedItem;
 
 const FIELD_BY_KEY = new Map<ContextWordingKey, (typeof CONTEXT_WORDING_FIELDS)[number]>(
   CONTEXT_WORDING_FIELDS.map((field) => [field.key, field]),

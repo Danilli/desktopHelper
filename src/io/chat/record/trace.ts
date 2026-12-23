@@ -1,5 +1,5 @@
 /**
- * Trace spans — one JSON line per span, the turn/operation timeline (GR-P0-1 R3/R6).
+ * Trace spans — one JSON line per span, the turn/operation timeline (R3/R6).
  *
  * The contract is fixed (29_arch_gr_v1 §2.5): `ts, trace_id, turn_id, op_id, parent_op_id,
  * name, route, t_start, t_end, dur_ms, status, err_code, attrs` — plus `truncated:true` only

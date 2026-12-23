@@ -43,7 +43,7 @@ export type DropWindow = Pick<ScreenWindow, "frame"> & {
 /** Tauri `invoke` (only `list_windows` is used here). */
 export type DropInvoke = (cmd: "list_windows") => Promise<WindowRect[]>;
 
-export interface PerchWatchDeps {
+interface PerchWatchDeps {
   bus: EventBus;
   renderer: PerchProbeSource;
   invoke: DropInvoke;

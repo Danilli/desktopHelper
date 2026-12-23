@@ -3,7 +3,7 @@
  * `client_context` rendering and Developer Tools validation.
  */
 
-export const PLACEHOLDER_RE = /\{\{([^{}]*)\}\}/g;
+const PLACEHOLDER_RE = /\{\{([^{}]*)\}\}/g;
 
 /** Replaces exact own keys in `values` once without re-parsing substituted values. */
 export function interpolateWording(template: string, values: Record<string, string>): string {

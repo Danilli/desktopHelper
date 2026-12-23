@@ -28,7 +28,7 @@ const FOLLOW_IDLE_MS = 100;
 /** Keep the 60 Hz cadence this long after the last observed host change (absorbs drag jitter). */
 const FOLLOW_SETTLE_MS = 400;
 
-export interface PerchFollowDeps {
+interface PerchFollowDeps {
   windowBounds(windowNumber: number): Promise<WindowRect | null>;
   getWindow: () => DropWindow;
   /** Where she is on screen, in screen points. */
