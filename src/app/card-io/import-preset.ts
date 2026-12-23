@@ -37,7 +37,7 @@ export interface ImportPresetDeps {
   noticeStorage?: Pick<Storage, "setItem" | "removeItem">;
 }
 
-export interface ImportPresetResult {
+interface ImportPresetResult {
   presetId: string;
 }
 

@@ -21,7 +21,7 @@ import { createTerminalScreens } from "./terminal-screens";
 
 const log = createLogger("terminal-view");
 
-export interface TerminalView extends TabBody {
+interface TerminalView extends TabBody {
   update(snapshot: TerminalSnapshot): void;
 }
 

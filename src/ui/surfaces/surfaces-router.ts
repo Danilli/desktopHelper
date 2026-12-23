@@ -257,7 +257,7 @@ export function createSurfacesRouter({
       shown.get()
         ? stream.showInputError(message, action === "retry" ? undefined : action)
         : input().showInputError(message, action),
-    // Сброс залипшей ошибки после реконнекта — той же стороне, что её показала (BUG-LUX-10).
+    // Clears a stuck error after reconnect on the same side that showed it.
     clearInputError: () => (shown.get() ? stream : input()).clearInputError(),
     restoreInput: (text, images) => (shown.get() ? stream : input()).restoreInput(text, images),
     // Every composer draws the chips, so the one a mode change or the unified window reveals is current.

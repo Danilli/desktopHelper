@@ -28,7 +28,7 @@ export interface MenuWidths {
   rows: { none: number; folded: number };
 }
 
-export interface MenuPlan {
+interface MenuPlan {
   fold: Fold;
   /** How far the menu window reaches left and right of her centre (px). */
   reachLeft: number;
@@ -67,7 +67,7 @@ export function planMenu(input: {
 }
 
 /** A column of `rows` pills, top of the first to bottom of the last (px). */
-export const columnHeight = (rows: number): number => rows * ROW_PX - GRID_PX;
+const columnHeight = (rows: number): number => rows * ROW_PX - GRID_PX;
 
 /** The columns' shared top in her box's px, and how far the menu window grows upward past hers to keep it 8px below its top. */
 export function planTop(input: {

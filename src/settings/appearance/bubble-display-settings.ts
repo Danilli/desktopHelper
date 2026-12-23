@@ -10,7 +10,7 @@ import {
 export const BUBBLE_DISPLAYS = ["recede", "keep", "voice_only"] as const;
 export type BubbleDisplay = (typeof BUBBLE_DISPLAYS)[number];
 
-export interface BubbleDisplaySettings {
+interface BubbleDisplaySettings {
   mode: BubbleDisplay;
 }
 
@@ -19,7 +19,7 @@ export function bubbleOutputOf(mode: BubbleDisplay): OutputState["bubble"] {
   return mode === "voice_only" ? "voice_only" : "always";
 }
 
-export type BubbleDisplayStorage = PersistedStorage<BubbleDisplaySettings>;
+type BubbleDisplayStorage = PersistedStorage<BubbleDisplaySettings>;
 
 export function createBubbleDisplaySettings(opts?: { storage?: BubbleDisplayStorage }) {
   const core = createPersistedStore<BubbleDisplaySettings>({

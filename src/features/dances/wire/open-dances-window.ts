@@ -11,7 +11,7 @@ const log = createLogger("open-dances-window");
 
 export const DANCES_WINDOW_LABEL = "dances";
 
-export interface MonitorArea {
+interface MonitorArea {
   position: { x: number; y: number };
   size: { width: number; height: number };
   scaleFactor?: number;

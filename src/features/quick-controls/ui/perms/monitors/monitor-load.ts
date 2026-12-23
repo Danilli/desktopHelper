@@ -6,7 +6,7 @@ import type {
 } from "../../../../../io/window/capture/screen-source-provider";
 import type { Logger } from "../../../../../logger";
 
-export type MonitorLoadState =
+type MonitorLoadState =
   | { kind: "idle" }
   | { kind: "list"; monitors: MonitorInfo[] }
   | { kind: "empty" }

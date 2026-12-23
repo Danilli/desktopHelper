@@ -18,14 +18,14 @@ import {
   type ReactionsConfig,
 } from "./validators/reactions/types";
 
-export const USER_CONFIG_VERSION = 1 as const;
+const USER_CONFIG_VERSION = 1 as const;
 export const AVATAR_SCALE_MIN = 60;
 export const AVATAR_SCALE_MAX = 120;
 export const AVATAR_SCALE_STEP = 5;
-export const DEFAULT_AVATAR_SCALE_PCT = 100;
+const DEFAULT_AVATAR_SCALE_PCT = 100;
 /** user.json size cap: a hand-edited overrides file has no reason to grow past this (83 §1.1). */
-export const USER_CONFIG_MAX_BYTES = 64 * 1024;
-export const USER_CONFIG_OVERRIDE_KEYS = ["emotion", "motion", "replica"] as const;
+const USER_CONFIG_MAX_BYTES = 64 * 1024;
+const USER_CONFIG_OVERRIDE_KEYS = ["emotion", "motion", "replica"] as const;
 /** Pose change speed (83 D30 / 106 M4–M5): 0.5…2.0, step 0.1, default 1.0. */
 export const POSE_RATE_MIN = 0.5;
 export const POSE_RATE_MAX = 2.0;
@@ -51,7 +51,7 @@ export interface UserConfig {
   reaction_rules: Record<string, UserRuleOverride>;
 }
 
-export interface SkippedOverride {
+interface SkippedOverride {
   rule_id: string;
   reason: string;
 }
@@ -160,7 +160,7 @@ function validReplica(v: unknown): v is PickReplica {
 }
 
 /** A well-formed override: only the editable `do` fields, each of the exact pick shape. */
-export function validRuleOverride(v: unknown): v is UserRuleOverride {
+function validRuleOverride(v: unknown): v is UserRuleOverride {
   if (!isObject(v)) return false;
   for (const k of Object.keys(v)) {
     if (!(USER_CONFIG_OVERRIDE_KEYS as readonly string[]).includes(k)) return false;
@@ -344,7 +344,7 @@ export interface UserConfigIo {
   write(json: string): Promise<void>;
 }
 
-export const DEV_USER_CONFIG_KEY = "yui.dev.len_user_config";
+const DEV_USER_CONFIG_KEY = "yui.dev.len_user_config";
 
 export function createUserConfigIo(): UserConfigIo {
   return {

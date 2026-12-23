@@ -7,7 +7,7 @@ import { SessionReadout } from "./session/session-readout";
 import { SessionList } from "./session-list";
 import { StartFresh } from "./start-fresh";
 
-export interface HistoryPageViewProps {
+interface HistoryPageViewProps {
   ports: HistoryPorts;
   delegations: DelegationFeed;
   characterName(): string;

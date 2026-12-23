@@ -3,10 +3,10 @@
 import * as THREE from "three";
 import type { AttentionKnobs } from "../../../config/validators/avatar/types";
 
-export const ATTENTION_PHASES = ["speaking", "waiting", "listening", "composing"] as const;
+const ATTENTION_PHASES = ["speaking", "waiting", "listening", "composing"] as const;
 export type AttentionPhase = (typeof ATTENTION_PHASES)[number];
 
-export interface AttentionInput {
+interface AttentionInput {
   held: ReadonlySet<AttentionPhase>;
   dt: number;
   reducedMotion: boolean;

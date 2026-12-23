@@ -4,7 +4,7 @@ import { stableMarkdown } from "./stable-markdown";
 import { createStreamingMarkdown } from "./streaming-markdown";
 import { createTypewriter, TYPE_MS_PER_CHAR } from "./typewriter";
 
-export interface BubblePageRenderer {
+interface BubblePageRenderer {
   begin(whole: boolean): void;
   swap(raw: string, opts: { closed: boolean; whole: boolean; animate: boolean }): void;
   update(raw: string, opts: { closed: boolean; whole: boolean; immediate: boolean }): void;

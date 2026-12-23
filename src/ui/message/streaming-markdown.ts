@@ -8,7 +8,7 @@ interface Block {
   text: string;
 }
 
-export interface StreamingMarkdown {
+interface StreamingMarkdown {
   /** Renders `source` and returns its text as the typewriter counts it. */
   update(source: string, streaming: boolean): string;
   /** Shows the rendering's first `count` characters in `container`; blocks before the cut keep their nodes. */

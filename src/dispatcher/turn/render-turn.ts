@@ -43,7 +43,7 @@ import type { WebSocketTurns } from "./websocket-turn";
 
 const baseLog = createLogger("render-turn");
 
-export interface RenderTurnDeps {
+interface RenderTurnDeps {
   turnOutput: TurnOutput;
   /** Which WebSocket turns the user stopped or held — a frame of one of them never plays. */
   webSocketTurns: Pick<WebSocketTurns, "admit" | "rendered" | "cutCount" | "identity">;
@@ -59,7 +59,7 @@ export interface RenderTurnDeps {
   logger?: Logger;
 }
 
-export interface RenderTurn {
+interface RenderTurn {
   /** False when the frame belonged to a turn the user stopped or a held unsolicited turn — none of it played. */
   render(frame: RenderFrame): boolean;
   /** Plays a frame into its turn's open utterance, opening one when none is. */
@@ -197,7 +197,7 @@ export function createRenderTurn(deps: RenderTurnDeps): RenderTurn {
         return false;
       }
       if (open !== null && open.turnId !== frame.turn_id) close();
-      // GR-P0-1: the turn's first render frame opens render.start; the utterance close ends it.
+      // The turn's first render frame opens render.start; the utterance close ends it.
       const renderStart = Date.now();
       traceSpan({
         name: "render.start",
@@ -236,7 +236,7 @@ export function createRenderTurn(deps: RenderTurnDeps): RenderTurn {
       } catch (err) {
         log.debug("turn_record_append_failed", { error: String(err) });
       }
-      // GR-P0-1: render.end closes the render span of this frame once its speech is handed off.
+      // Render.end closes the render span of this frame once its speech is handed off.
       traceSpan({
         name: "render.end",
         route: "render",

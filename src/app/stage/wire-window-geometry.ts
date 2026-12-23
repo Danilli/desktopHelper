@@ -20,7 +20,7 @@ import { isTauri } from "../../tauri-env";
 const log = createLogger("window-geometry");
 
 /** The hooks the producers call: a resize's applied bounds and an OS drag release. */
-export interface WindowGeometryHooks {
+interface WindowGeometryHooks {
   onResizeApplied(bounds: { x: number; y: number; width: number; height: number }): void;
   onDragReleased(): Promise<void>;
 }

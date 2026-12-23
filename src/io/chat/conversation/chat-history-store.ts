@@ -13,6 +13,7 @@ import {
 import { resolveStorageKey } from "../../../settings/preset/preset-keys";
 import { isGuideKey, renderGuideBlock } from "../../guide/guide-docs";
 import { frameClientContext } from "../stream/client-context-frame";
+import { coerceArray } from "./coerce-array";
 
 export interface ChatHistoryEntry {
   role: "user" | "assistant";
@@ -86,13 +87,7 @@ function coerceItem(v: unknown): ChatHistoryItem | null {
 }
 
 function coerce(v: unknown): ChatHistoryItem[] {
-  if (!Array.isArray(v)) return [];
-  const out: ChatHistoryItem[] = [];
-  for (const item of v) {
-    const coerced = coerceItem(item);
-    if (coerced) out.push(coerced);
-  }
-  return out;
+  return coerceArray(v, coerceItem);
 }
 
 function equalItems(a: ChatHistoryItem[], b: ChatHistoryItem[]): boolean {

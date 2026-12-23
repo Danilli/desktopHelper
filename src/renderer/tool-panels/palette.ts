@@ -1,6 +1,6 @@
 /** Palette contract and non-token illustration tones for tool panels. */
 
-export interface ThemeTokens {
+interface ThemeTokens {
   readonly accent: string;
   readonly ink: string;
   readonly danger: string;

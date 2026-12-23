@@ -18,7 +18,7 @@ export interface ThreadReactionThresholdsSettings {
   count: ReactionCount;
   wait_min: ReactionWait;
 }
-export type ThreadReactionThresholdsStorage = PersistedStorage<ThreadReactionThresholdsSettings>;
+type ThreadReactionThresholdsStorage = PersistedStorage<ThreadReactionThresholdsSettings>;
 
 const DEFAULTS: ThreadReactionThresholdsSettings = { count: 3, wait_min: 10 };
 

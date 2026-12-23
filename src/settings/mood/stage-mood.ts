@@ -3,7 +3,7 @@
 import { createActiveMood } from "./active-mood";
 import { createMoodStore, localStorageMood, type MoodStorage, type MoodStore } from "./mood-store";
 
-export interface StageMoodDeps {
+interface StageMoodDeps {
   /** The preset id the stage foot names (`boundId ?? active`). */
   footPresetId: string;
   /** The preset id the window's own conversation stores follow (`presetIdForWindow()`). */

@@ -17,7 +17,7 @@ import {
   threadListView,
 } from "./thread-list-view";
 
-export interface ThreadsTabState {
+interface ThreadsTabState {
   threads: Thread[];
   view: ThreadListView;
   /** The filter in effect; its kind falls back to all kinds once that source left. */

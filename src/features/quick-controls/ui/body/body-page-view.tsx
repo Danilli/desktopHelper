@@ -9,7 +9,7 @@ import type { RelationsPort } from "./relations/relations-port";
 import { ViewpointRow } from "./viewpoint/viewpoint-row";
 import { VrmSection, type VrmSectionProps } from "./vrm/vrm-section";
 
-export interface BodyPageViewProps {
+interface BodyPageViewProps {
   vrm: Omit<VrmSectionProps, "revision">;
   /** Optional Motions section injected by the settings window. */
   motionsSection?: () => ReactNode;

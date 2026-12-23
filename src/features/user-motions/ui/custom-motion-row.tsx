@@ -15,7 +15,7 @@ import {
 } from "../../../ui/glyph/glyph-markup";
 import { t } from "../../../ui/i18n";
 
-export interface CustomMotionRowProps {
+interface CustomMotionRowProps {
   clip: UserMotionClip;
   clipUrl: string;
   renaming: boolean;

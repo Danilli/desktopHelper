@@ -30,7 +30,7 @@ const MIC_ICON = (
   </svg>
 );
 
-export interface ListeningPageViewProps extends Omit<SttServerDeps, "sttKeySettings" | "log"> {
+interface ListeningPageViewProps extends Omit<SttServerDeps, "sttKeySettings" | "log"> {
   showVoiceInput: boolean;
   /** Optional Push to talk row injected by the settings window. */
   pushToTalkRow?: (goToSttUrl: () => void) => ReactNode;

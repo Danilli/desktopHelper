@@ -3,7 +3,7 @@
 import { useEffect, useRef, useState } from "react";
 import type { ClipFetch } from "./motions-section";
 
-export interface ClipCheckTarget {
+interface ClipCheckTarget {
   clipId: string;
   url: string;
 }

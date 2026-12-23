@@ -15,7 +15,7 @@ import { editedCharacterName } from "./character-name";
 import { HistoryPageView } from "./history-page-view";
 import { createHistoryPorts } from "./history-ports";
 
-export interface HistoryPage extends PageView {
+interface HistoryPage extends PageView {
   /** Re-reads every source and disarms a pending start-fresh confirm. */
   refresh(): void;
 }

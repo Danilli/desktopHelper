@@ -16,7 +16,7 @@ export interface IdleTick {
   payload: OsEventPayload;
 }
 
-export interface IdleTickRunnerDeps {
+interface IdleTickRunnerDeps {
   listen?: OsEventListen;
   log: { debug: (msg: string, meta?: Record<string, unknown>) => void };
   presentMaxIdleMs?: number;
@@ -25,7 +25,7 @@ export interface IdleTickRunnerDeps {
   onTick: (tick: IdleTick) => void;
 }
 
-export interface IdleTickRunner {
+interface IdleTickRunner {
   start(): Promise<void>;
   stop(): void;
 }

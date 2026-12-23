@@ -3,7 +3,7 @@
 import type { AttachedFile, AttachedThread, SkillCall } from "../../contract";
 import { t } from "../i18n";
 
-export type SubmitGateResult = { ok: true; files: AttachedFile[] } | { ok: false; message: string };
+type SubmitGateResult = { ok: true; files: AttachedFile[] } | { ok: false; message: string };
 
 /** Activates the files a send carries; null when the composer holds none. */
 export type SubmitGate = () => Promise<SubmitGateResult> | null;
@@ -17,7 +17,7 @@ export type GatedSubmitHandler = (
   files: AttachedFile[],
 ) => void;
 
-export interface SubmitGateRunner {
+interface SubmitGateRunner {
   set(gate: SubmitGate | null): void;
   /** Delivers one submit through the gate; a later submit waits for every earlier one. */
   submit(run: (files: AttachedFile[]) => void, fail: (message: string) => void): void;

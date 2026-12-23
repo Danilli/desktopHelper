@@ -32,11 +32,11 @@ import {
 export const AVATAR_SCALE_MIN = 60;
 export const AVATAR_SCALE_MAX = 120;
 export const AVATAR_SCALE_STEP = 5;
-export const REPLICA_MAX_LEN = 80;
-export const REPLICA_MAX_COUNT = 10;
+const REPLICA_MAX_LEN = 80;
+const REPLICA_MAX_COUNT = 10;
 
 /** The two pose-change speed sliders (83 D30 / AC-128): standing idle and sitting on the window. */
-export const POSE_RATE_AXES = ["idle", "sit"] as const;
+const POSE_RATE_AXES = ["idle", "sit"] as const;
 export type PoseRateAxis = (typeof POSE_RATE_AXES)[number];
 
 /** Russian labels of the 10 emotions in slider/select order (82 §2.2). */
@@ -86,7 +86,7 @@ const CONDITION_TEXT: Record<string, string> = {
     "≥ 4 всего и ≥ 3 за минуту",
 };
 
-export function conditionChipText(condition: string | undefined): string | null {
+function conditionChipText(condition: string | undefined): string | null {
   if (!condition) return null;
   return CONDITION_TEXT[condition] ?? condition;
 }

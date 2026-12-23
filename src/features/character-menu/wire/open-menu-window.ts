@@ -3,7 +3,7 @@
 import type { CharacterMenu, SettingsBridge } from "../../../io/bridge/settings-bridge";
 import { createCharacterMenuWindow } from "../../../io/window/openers/character-menu-window";
 
-export interface CharacterMenuWindowOpenerDeps {
+interface CharacterMenuWindowOpenerDeps {
   bound: boolean;
   bridge: Pick<SettingsBridge, "emitCharacterMenu">;
   /**

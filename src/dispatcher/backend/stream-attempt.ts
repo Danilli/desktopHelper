@@ -25,7 +25,7 @@ export interface StreamAttemptDeps extends Pick<WebSocketCallDeps, "turnOutput">
   onUsage?: (usage: Usage) => void;
 }
 
-export interface AttemptArgs {
+interface AttemptArgs {
   turn: Turn;
   /** Everything this attempt feeds the shared turn feed carries this owner. */
   owner: string;
@@ -55,7 +55,7 @@ export type AttemptResult =
       streamedAny: boolean;
     };
 
-export interface StreamAttempt {
+interface StreamAttempt {
   /** Runs one attempt. Per-attempt state is local, so a retry starts clean. */
   run(args: AttemptArgs): Promise<AttemptResult>;
 }
@@ -77,7 +77,7 @@ export function createStreamAttempt(
     const silenceFilter = createSilenceTokenFilter();
     // The previous attempt's cycle and running tool die before this one streams.
     deps.turnFeed?.ended(owner);
-    // GR-P0-1: llm.first_token — the first real output of this attempt (speech or a cue).
+    // llm.first_token — the first real output of this attempt (speech or a cue).
     const attemptStart = Date.now();
     let firstTokenSent = false;
     const noteFirstToken = (chars: number): void => {
@@ -157,7 +157,7 @@ export function createStreamAttempt(
             envelope = ev.envelope;
             deps.turnFeed?.replied(owner);
             // A single-shot reply (no deltas or cues before `completed`) still has a first output:
-            // use this arrival time so llm.first_token exists on every HTTP turn (GR-P0-1).
+            // Use this arrival time so llm.first_token exists on every HTTP turn.
             noteFirstToken(
               typeof ev.envelope.speech_text === "string" ? ev.envelope.speech_text.length : 0,
             );

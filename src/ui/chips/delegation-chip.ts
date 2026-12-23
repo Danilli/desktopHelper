@@ -24,13 +24,13 @@ import { DELEGATION_REFRESH_MS } from "./delegation-rows";
 import { holdToFold } from "./hold-to-fold";
 
 /** Where the WebSocket client stands, as the chip reads it — the real socket or a window's mirror. */
-export interface WebSocketStatePort {
+interface WebSocketStatePort {
   getState(): WebSocketClientState;
   onState(cb: (state: WebSocketClientState) => void): () => void;
 }
 
 /** The delegations list as the chip reads it — the pet window's store or a window's mirror. */
-export interface DelegationsPort {
+interface DelegationsPort {
   get(): DelegationItem[];
   runningCount(): number;
   subscribe(cb: (items: DelegationItem[]) => void): () => void;

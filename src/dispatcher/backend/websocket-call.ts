@@ -38,7 +38,7 @@ export interface WebSocketCallDeps extends TurnRecordingDeps {
   fitTurnImages?: typeof fitTurnImages;
 }
 
-export interface WebSocketCallArgs {
+interface WebSocketCallArgs {
   turn: Turn;
   env: BusEnvelope;
   clientContext: Awaited<ReturnType<typeof buildContext>>["clientContext"];
@@ -50,7 +50,7 @@ export interface WebSocketCallArgs {
   onErrorDetail?: (detail: TurnErrorDetail) => void;
 }
 
-export interface WebSocketCall {
+interface WebSocketCall {
   /** Sends the turn's frame and resolves when the turn ends, the user stops it, the budget expires, or the socket drops. */
   send(args: WebSocketCallArgs): Promise<TurnOutcome>;
 }
@@ -126,7 +126,7 @@ export function createWebSocketCall(deps: WebSocketCallDeps, log: Logger): WebSo
         onFirstRender: () => {
           firstRender = true;
           endThinking();
-          // GR-P0-1: the turn's first frame — the WS reply's first output and its arrival wait.
+          // The turn's first frame — the WS reply's first output and its arrival wait.
           const now = Date.now();
           const ids = { traceId: turn.traceId, turnId };
           traceSpan({
@@ -213,7 +213,7 @@ export function createWebSocketCall(deps: WebSocketCallDeps, log: Logger): WebSo
     if (externalSignal?.aborted) return "superseded_by_user";
     const sendStart = Date.now();
     const accepted = deps.webSocketTurn?.(frame);
-    // GR-P0-1: the turn frame went to the socket (or was refused because the socket was not ready).
+    // The turn frame went to the socket (or was refused because the socket was not ready).
     traceSpan({
       name: "transport.send_turn",
       route: "transport",

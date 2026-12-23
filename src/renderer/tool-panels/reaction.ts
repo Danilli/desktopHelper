@@ -26,7 +26,7 @@ const HAPPY_HOLD_S = 1.5;
 /** The bulb shows this long under reduced motion, 30 frames at 30 fps. */
 const REDUCED_BULB_S = 1;
 
-export interface ToolReactionInput {
+interface ToolReactionInput {
   clip: ToolClipId | null;
   frame: number | null;
   dt: number;
@@ -35,7 +35,7 @@ export interface ToolReactionInput {
   holding: boolean;
 }
 
-export interface ToolReaction {
+interface ToolReaction {
   step(input: ToolReactionInput): void;
   cut(): void;
   isAnimating(): boolean;

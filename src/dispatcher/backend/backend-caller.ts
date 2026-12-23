@@ -185,7 +185,7 @@ export function createBackendCaller(deps: BackendCallerDeps): BackendCaller {
         ...deps.contextProviders,
         onScreenshotError: (error) => log.warn("screenshot.failed", { error: String(error) }),
       });
-      // GR-P0-1: context.build ends when the context (and its screenshot attempt) is in hand.
+      // context.build ends when the context (and its screenshot attempt) is in hand.
       traceSpan({
         name: "context.build",
         route: "local",
@@ -281,7 +281,7 @@ export function createBackendCaller(deps: BackendCallerDeps): BackendCaller {
       });
 
       const sendStart = Date.now();
-      // GR-P0-1: the turn is handed to the HTTP transport (the stream attempt starts now).
+      // The turn is handed to the HTTP transport (the stream attempt starts now).
       traceSpan({
         name: "transport.send_turn",
         route: "transport",
@@ -351,7 +351,7 @@ export function createBackendCaller(deps: BackendCallerDeps): BackendCaller {
   }
 
   /**
-   * The call's trace terminal span (GR-P0-1 AC-18): every outcome, including a user cancel and a
+   * The call's trace terminal span: every outcome, including a user cancel and a
    * watchdog stall, closes `llm.done` with a finite status — no span is left open.
    */
   async function call(
@@ -378,7 +378,7 @@ export function createBackendCaller(deps: BackendCallerDeps): BackendCaller {
   return { call };
 }
 
-/** Maps a backend outcome to the trace's terminal status/err_code (GR-P0-1 R3 enums). */
+/** Maps a backend outcome to the trace's terminal status/err_code. */
 function terminalStatusOf(outcome: TurnOutcome): {
   status: "ok" | "error" | "cancelled" | "timeout";
   errCode: string | null;

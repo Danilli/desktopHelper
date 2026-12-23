@@ -43,7 +43,7 @@ export const ZONE_BONES = [
 export type ZoneBone = (typeof ZONE_BONES)[number];
 
 export const REACTION_TRIGGERS = ["tap", "pat", "pat_end", "action"] as const;
-export type ReactionTrigger = (typeof REACTION_TRIGGERS)[number];
+type ReactionTrigger = (typeof REACTION_TRIGGERS)[number];
 
 export const REACTION_ACTIONS = [
   "encourage",
@@ -57,7 +57,7 @@ export const REACTION_ACTIONS = [
 export type ReactionActionId = (typeof REACTION_ACTIONS)[number];
 
 /** [x, y] in the silhouette box: x 0..1 left→right, y 0..1 top→bottom. */
-export type NormPoint = [number, number];
+type NormPoint = [number, number];
 
 export type ZoneShape =
   | { type: "circle"; at: ZoneBone; r: number }

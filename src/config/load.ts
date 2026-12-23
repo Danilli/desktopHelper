@@ -12,7 +12,7 @@
  *  - screen.json             → ScreenConfig (frontmost-transition detector thresholds)
  *  - persona.json            → PersonaConfig (default cards, framing, `{{user}}` fallback per UI language)
  *  - reactions.json          → ReactionsConfig (Len UX: body zones, rules, hidden charge)
- *  - observability.json      → ObservabilityConfig (trace knobs, GR-P0-1)
+ *  - observability.json      → ObservabilityConfig (trace knobs)
  *
  * This file does pure load + validation only (no side effects, reader injectable → testable). Hot-reload/
  * subscription is layered on by store.ts (createConfigStore), which wraps this loadConfig.
@@ -39,7 +39,7 @@ import { type ScreenConfig, validateScreen } from "./validators/screen";
 import { ConfigError } from "./validators/shared";
 
 /** Logical path → runtime URL resolver. dev = identity, Tauri = absolute bundled-resource URL. */
-export type AssetUrlResolver = (logicalPath: string) => Promise<string>;
+type AssetUrlResolver = (logicalPath: string) => Promise<string>;
 
 // ─────────────────────────────────────────────────────────────────────────────
 // Config types (contract-derived + loader-only)

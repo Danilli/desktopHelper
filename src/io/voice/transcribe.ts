@@ -75,14 +75,14 @@ export function downsampleTo16k(samples: Float32Array, sourceRate: number): Floa
   return out;
 }
 
-export interface TranscribeOptions {
+interface TranscribeOptions {
   config: EndpointsConfig;
   fetch?: typeof fetch;
   /** Resolves the STT server key (Bearer) per request. Omitted/empty → no auth header. */
   getApiKey?: () => Promise<string | undefined>;
 }
 
-export type TranscribeResult = { ok: true; text: string } | { ok: false; detail: string };
+type TranscribeResult = { ok: true; text: string } | { ok: false; detail: string };
 
 /** Uploads one WAV and returns the transcript text or the failure detail; never rejects. */
 export async function transcribe(wav: Blob, options: TranscribeOptions): Promise<TranscribeResult> {

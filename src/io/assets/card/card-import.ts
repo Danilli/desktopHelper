@@ -10,12 +10,12 @@ import type { Card } from "../../../config/validators/persona/types";
 import type { InvokeFn } from "../user-asset-import";
 
 /** The VRM a preset file claimed: a user copy under app-data, or a bundled model named by id. */
-export type ImportedCardVrm =
+type ImportedCardVrm =
   | { kind: "user"; id: string; url: string; label: string }
   | { kind: "bundled"; id: string };
 
 /** The voice clip a preset file staged under the import's staging folder. */
-export interface ImportedCardVoice {
+interface ImportedCardVoice {
   stagedId: string;
   refUrl: string;
   label: string;

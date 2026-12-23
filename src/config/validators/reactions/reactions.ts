@@ -28,7 +28,7 @@ export const DEFAULT_LIMITS: ReactionLimits = {
   max_counters: 32,
 };
 
-export const DEFAULT_CHARGE: ReactionCharge = {
+const DEFAULT_CHARGE: ReactionCharge = {
   enabled: true,
   sources: ["pat", "action:pat"],
   threshold: 3,
@@ -38,7 +38,7 @@ export const DEFAULT_CHARGE: ReactionCharge = {
 
 const ID_RE = /^[a-z][a-z0-9_.]{0,39}$/;
 
-export interface ValidateReactionsOptions {
+interface ValidateReactionsOptions {
   /** Ids of configs/motions.json; when given, every `motion.id` must exist there (runtime check). */
   motionIds?: ReadonlySet<string>;
 }

@@ -73,7 +73,7 @@ export interface SpeechBreakOff {
   release(resumeLine: () => string | undefined): void;
 }
 
-export interface SpeechPlaybackOptions {
+interface SpeechPlaybackOptions {
   renderer: PlaybackRenderer;
   surfaces: PlaybackSurfaces;
   /** Base options injected when building the pipeline (synth, sink, …). onAmplitude/onPlaybackEnd/onIdle are overridden here. */

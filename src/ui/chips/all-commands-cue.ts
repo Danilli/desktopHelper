@@ -11,7 +11,7 @@ export interface AllCommandsCue {
   turnOff(): Promise<void>;
 }
 
-export interface AllCommandsCueState {
+interface AllCommandsCueState {
   /** Current on/off state of Allow all commands for this character. */
   on(): boolean;
   /** Failure notice while Allow all commands stays on after a failed Turn off; null otherwise. */

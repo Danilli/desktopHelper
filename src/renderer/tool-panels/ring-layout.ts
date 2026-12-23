@@ -49,10 +49,7 @@ export interface PanelPlacement {
 }
 
 /** Builds a vertical-up panel orientation facing along `normal`. */
-export function quatFromNormal(
-  normal: THREE.Vector3,
-  out = new THREE.Quaternion(),
-): THREE.Quaternion {
+function quatFromNormal(normal: THREE.Vector3, out = new THREE.Quaternion()): THREE.Quaternion {
   const unitNormal = normal.clone().normalize();
   const worldUp = new THREE.Vector3(0, 1, 0);
   const right = new THREE.Vector3().crossVectors(worldUp, unitNormal);

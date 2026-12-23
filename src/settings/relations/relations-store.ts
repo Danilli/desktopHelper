@@ -7,7 +7,7 @@ import {
   type PersistedStorage,
 } from "../persisted-store";
 
-export interface RelationChange {
+interface RelationChange {
   at: number;
   delta: number;
   why: string;
@@ -25,7 +25,7 @@ export interface RelationRecord {
 /** Keyed `"user"` or a preset id. */
 export type Relations = Record<string, RelationRecord>;
 
-export type RelationsStorage = PersistedStorage<Relations>;
+type RelationsStorage = PersistedStorage<Relations>;
 
 export interface RateOutcome {
   attitude: Attitude;

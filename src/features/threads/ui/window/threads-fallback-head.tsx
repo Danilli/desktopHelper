@@ -4,7 +4,7 @@ import type { PointerEvent } from "react";
 import { t } from "../../../../ui/i18n";
 import { CloseButton } from "./close-button";
 
-export interface ThreadsFallbackHeadProps {
+interface ThreadsFallbackHeadProps {
   onClose(): void;
   /** A press on the head outside its buttons, the window's drag. */
   onHeadPointerDown(event: globalThis.PointerEvent): void;

@@ -23,7 +23,7 @@ import type { ReactionsConfig } from "../../../../config/validators/reactions/ty
 import type { PageView } from "../page-view";
 
 export type LenSegment = "phrases" | "reactions" | "avatar";
-export type LenUserStatus = "ok" | "missing" | "invalid" | "unsupported_version";
+type LenUserStatus = "ok" | "missing" | "invalid" | "unsupported_version";
 
 /** What the settings window gives the page (all I/O lives in the app layer). */
 export interface LenSettingsPort {
@@ -38,7 +38,7 @@ export interface LenSettingsPort {
   log?(event: string, data?: unknown): void;
 }
 
-export interface LenPageState {
+interface LenPageState {
   loaded: boolean;
   fatal: string | null;
   base: ReactionsConfig | null;
@@ -88,7 +88,7 @@ const EMPTY_DRAFT: LenDraft = {
 };
 const EMPTY_USER: UserConfig = { version: 1, avatar_scale_pct: 100, reaction_rules: {} };
 
-export type LenPageCore = Omit<LenPage, "view">;
+type LenPageCore = Omit<LenPage, "view">;
 
 export function createLenPageCore(port: LenSettingsPort): LenPageCore {
   let state: LenPageState = {

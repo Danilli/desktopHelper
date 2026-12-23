@@ -12,7 +12,7 @@ import { createHandEntry } from "./hand-entry";
 import type { GuidedSetupHandle } from "./setup/guided-handle";
 import type { GuidedSetupDeps } from "./setup/guided-setup";
 
-export interface ConnectionPage extends PageView {
+interface ConnectionPage extends PageView {
   /** Re-reads every source. */
   refresh(): void;
   /** Starts the model list read and the server line. */

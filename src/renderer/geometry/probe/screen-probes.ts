@@ -10,7 +10,7 @@ import {
 } from "./perch-geometry";
 import { projectBoxWidthPx, projectFeetAnchor } from "./project-anchor";
 
-export interface ScreenProbeDeps {
+interface ScreenProbeDeps {
   camera: THREE.PerspectiveCamera;
   getVrm: () => VRM | undefined;
   getModelBox: () => THREE.Box3 | undefined;
@@ -22,7 +22,7 @@ export interface ScreenProbeDeps {
   cameraAt: (aspect: number, k: number) => THREE.PerspectiveCamera | null;
 }
 
-export type ScreenProbes = Pick<
+type ScreenProbes = Pick<
   Renderer,
   | "getCharacterAnchor"
   | "getFrameFit"

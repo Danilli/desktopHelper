@@ -7,11 +7,11 @@
 
 import { createPersistedStore, localStorageStore, type PersistedStorage } from "../persisted-store";
 
-export interface DelegationChipSettings {
+interface DelegationChipSettings {
   collapsed: boolean;
 }
 
-export type DelegationChipStorage = PersistedStorage<DelegationChipSettings>;
+type DelegationChipStorage = PersistedStorage<DelegationChipSettings>;
 
 function isValidSettings(v: unknown): v is DelegationChipSettings {
   return (

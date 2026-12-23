@@ -96,7 +96,7 @@ export function localIso(ts: number, timeZone: string): string {
 }
 
 /** The context's own projection of what holds her turns. */
-export function doNotDisturbOf(rest: RestState): NonNullable<ClientContext["do_not_disturb"]> {
+function doNotDisturbOf(rest: RestState): NonNullable<ClientContext["do_not_disturb"]> {
   return {
     kind: rest.kind === "quiet" ? "off_span" : rest.kind,
     ...(rest.startedAt === undefined || rest.kind === "quiet" ? {} : { since: rest.startedAt }),

@@ -5,7 +5,7 @@
  */
 import { invoke } from "@tauri-apps/api/core";
 
-export type LenExecErrorCode =
+type LenExecErrorCode =
   | "forbidden"
   | "unauthorized"
   | "not_found"
@@ -14,13 +14,13 @@ export type LenExecErrorCode =
   | "no_credentials"
   | "bad_request";
 
-export interface LenExecReply {
+interface LenExecReply {
   ok: boolean;
   status: number;
   error: LenExecErrorCode | null;
 }
 
-export type LenDecision = "allow" | "allow_turn" | "deny";
+type LenDecision = "allow" | "allow_turn" | "deny";
 
 export function lenexecConfirm(actionId: string, decision: LenDecision): Promise<LenExecReply> {
   return invoke<LenExecReply>("lenexec_confirm", { actionId, decision });

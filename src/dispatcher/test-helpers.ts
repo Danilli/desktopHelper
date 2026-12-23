@@ -32,7 +32,7 @@ function sleep(ms: number): Promise<void> {
   return new Promise((resolve) => setTimeout(resolve, ms));
 }
 
-export interface ScriptedStream {
+interface ScriptedStream {
   /** Injected as BackendCallerDeps.stream. */
   stream: typeof streamChat;
   /** Records (config, request, opts) per invocation. The request is snapshotted — the caller

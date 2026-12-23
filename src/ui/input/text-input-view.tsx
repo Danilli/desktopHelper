@@ -9,7 +9,7 @@ import type { DrawStore } from "../react-root/draw-store";
 import { POP_ICON_PATHS } from "./pop-icon";
 import { SendButton } from "./send-button";
 
-export interface InputAttachment {
+interface InputAttachment {
   id: number;
   /** The image as a data URL. */
   url: string;

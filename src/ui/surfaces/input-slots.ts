@@ -2,7 +2,7 @@
 
 import { shiftOf } from "../chips/fit-sheet";
 
-export interface BubbleLift {
+interface BubbleLift {
   liftAboveInput(totalOffsetPx: number, animate?: boolean): void;
   resetPosition(): void;
 }

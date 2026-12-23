@@ -8,12 +8,12 @@
 import { createPersistedStore, localStorageStore, type PersistedStorage } from "../persisted-store";
 import { isValidSpans, type Span } from "./spans";
 
-export interface ActiveHoursSettings {
+interface ActiveHoursSettings {
   /** The user's edited spans; null while she edits nothing and the card's spans apply. */
   spans: Span[] | null;
 }
 
-export type ActiveHoursStorage = PersistedStorage<ActiveHoursSettings>;
+type ActiveHoursStorage = PersistedStorage<ActiveHoursSettings>;
 
 export function createActiveHoursSettings(opts?: { storage?: ActiveHoursStorage }) {
   const core = createPersistedStore<ActiveHoursSettings>({

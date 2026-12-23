@@ -230,8 +230,8 @@ async function bootstrap(): Promise<BootstrapHandle> {
     shown: unifiedShown,
     onInputOpen: () => {
       if (!isTauri()) return;
-      // NOTE-LUX-12: раскрытый чат — это нижняя строка окна; если окно стоит низко,
-      // поднимаем его в workArea монитора, чтобы поле ввода не ушло за экран.
+      // NOTE-LUX-12: the revealed chat is the window's bottom row; when the window sits low, lift it
+      // into the monitor workArea so the input field stays on screen.
       void listScreenMonitors()
         .then((monitors) => keepChatOnScreen(screenWindow(), monitors))
         .catch((error) => log.warn("chat_reveal_failed", { error: String(error) }));
@@ -375,7 +375,7 @@ async function bootstrap(): Promise<BootstrapHandle> {
   // consumed during dispatcher·tts wiring. VRM displayed via avatar.vrm_url.
   try {
     const cfg = await config.load();
-    // GR-P0-1: trace spans follow configs/observability.json (off by default; a disabled trace
+    // Trace spans follow configs/observability.json (off by default; a disabled trace
     // never creates a file). Configure before the dispatcher is wired so the first turn is traced.
     configureTrace(cfg.observability.trace);
     // Hot-reload configs/observability.json: the polling store reports the changed sections,

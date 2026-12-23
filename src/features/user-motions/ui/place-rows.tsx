@@ -20,7 +20,7 @@ const DEFAULT_VALUE = "__default__";
 const ADD_FILE_VALUE = "__add__";
 const EMPTY_PICK = "";
 
-export interface OneClipPlaceRowProps {
+interface OneClipPlaceRowProps {
   entryId: string;
   label: string;
   overrideClip: UserMotionClip | undefined;
@@ -114,7 +114,7 @@ export function OneClipPlaceRow({
   );
 }
 
-export interface VariantGroupBlockProps {
+interface VariantGroupBlockProps {
   groupKey: string;
   title: string;
   group: VariantGroupView;
@@ -277,7 +277,7 @@ export function VariantGroupBlock({
   );
 }
 
-export interface CustomConversationRowProps {
+interface CustomConversationRowProps {
   clip: UserMotionClip;
   clipUrl: string;
   missing: boolean;

@@ -25,7 +25,7 @@ function errorText(error: unknown): string {
     : line;
 }
 
-export interface RootFallbackProps {
+interface RootFallbackProps {
   error: unknown;
   title: string;
   head?: ReactNode;

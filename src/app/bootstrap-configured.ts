@@ -139,7 +139,7 @@ import { wireYuiRun } from "./turn/wire-yui-run";
 const log = createLogger("bootstrap");
 
 /** The modules the pet bootstrap and its turn core compose; a test substitutes them to stop after its own step. */
-export interface BootstrapCollaborators extends TurnCoreCollaborators {
+interface BootstrapCollaborators extends TurnCoreCollaborators {
   wireTurnCore?: typeof wireTurnCore;
 }
 

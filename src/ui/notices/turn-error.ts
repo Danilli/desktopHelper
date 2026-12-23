@@ -49,7 +49,7 @@ export function turnErrorMessage(
   }
 }
 
-export type FailureAction = "connect" | "change_key" | "check_connection" | "retry";
+type FailureAction = "connect" | "change_key" | "check_connection" | "retry";
 
 const ACTION_LABEL_KEY: Record<Exclude<FailureAction, "retry">, string> = {
   connect: "hint.setup_action",

@@ -6,7 +6,7 @@ import {
 } from "../../../../settings/preset/pet-windows";
 import { t } from "../../../../ui/i18n";
 
-export type CharacterState = CharacterWindowState;
+type CharacterState = CharacterWindowState;
 
 const STATE_WORD: Record<CharacterState, string> = {
   main: "head.main",

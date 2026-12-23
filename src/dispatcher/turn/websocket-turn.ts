@@ -34,10 +34,10 @@ function addTurnId<V = string>(store: Set<string> | Map<string, V>, id: string, 
 }
 
 /** Whether a frame or local-status tool call of a turn plays, or is dropped. */
-export type WebSocketTurnAdmission = "play" | "cut" | "held";
+type WebSocketTurnAdmission = "play" | "cut" | "held";
 
 /** Hooks a wait on a turn runs as its frames arrive. */
-export interface TurnEndHooks {
+interface TurnEndHooks {
   /** The turn's first render was accepted — the thinking bridge comes down here. */
   onFirstRender?: () => void;
   /** A frame of the turn arrived — the frame wait restarts on it. */

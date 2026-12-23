@@ -18,7 +18,7 @@ import { resolveStorageKey } from "./preset-keys";
 
 const log = createLogger("import-card-preset");
 
-export interface CreatePresetFromCardInput {
+interface CreatePresetFromCardInput {
   registry: {
     create(name: string): string | null;
     setThumbnail(id: string, url: string, crop?: PhotoCrop): boolean;

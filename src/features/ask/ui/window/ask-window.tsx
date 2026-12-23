@@ -50,7 +50,7 @@ const ASK_CLOUD = {
   seed: 11,
 } as const;
 
-export interface AskWindowProps {
+interface AskWindowProps {
   store: AskWindowStore;
   /** The facade's mount, whose padding the page's height counts. */
   mount: HTMLElement;

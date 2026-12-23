@@ -51,7 +51,7 @@ const SCOPE_KEY: Record<FolderAccessRow["access"], string> = {
   read_write: "local_access.perms.scope_read_write",
 };
 
-export function LocalAccessSection({ client, presetName }: LocalAccessSectionProps): ReactNode {
+function LocalAccessSection({ client, presetName }: LocalAccessSectionProps): ReactNode {
   const snapshot = useSyncExternalStore(client.subscribe, client.snapshot);
   const revision = snapshot?.revision ?? null;
   const [removed, setRemoved] = useState<ResolvedRemoval>(EMPTY_REMOVAL);

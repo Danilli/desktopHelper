@@ -9,7 +9,7 @@ const REST_WEIGHT = 0.35;
 /** The longest delay setTimeout holds; a longer one fires at once. */
 const MAX_TIMEOUT_MS = 2 ** 31 - 1;
 
-export interface RestingFaceDeps {
+interface RestingFaceDeps {
   mood: { read(nowMs: number): ActiveMood | null; subscribe(cb: () => void): () => void };
   renderer: Pick<Renderer, "setRestingEmotion">;
   now?: () => number;

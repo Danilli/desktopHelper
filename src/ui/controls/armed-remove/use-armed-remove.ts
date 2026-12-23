@@ -4,7 +4,7 @@ import { type RefObject, useCallback, useEffect, useLayoutEffect, useState } fro
 
 const REMOVE_CONFIRM_MS = 4000;
 
-export interface ArmedRemoveOptions {
+interface ArmedRemoveOptions {
   /** Selector of the arming button; clicks inside it do not disarm before the handler runs. */
   buttonSelector: string;
   /** Optional revision counter; changing it drops an armed id immediately. */
@@ -17,7 +17,7 @@ export interface ArmedRemoveOptions {
   onAutoDisarm?(): void;
 }
 
-export interface ArmedRemove {
+interface ArmedRemove {
   armedId: string | null;
   /** Changes when the row arms so a tooltip on it closes; stays steady on disarm so the node stays put. */
   armKey(id: string): number;

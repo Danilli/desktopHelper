@@ -7,7 +7,7 @@ import { createGainPreview } from "./gain/gain-preview";
 import { MotionPageView } from "./motion-page-view";
 import { createMotionPorts } from "./motion-ports";
 
-export interface MotionPage extends PageView {
+interface MotionPage extends PageView {
   /** Re-reads every source, the motion catalog included. */
   refresh(): void;
   /** Ends a running gain preview. */

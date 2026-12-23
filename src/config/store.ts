@@ -50,7 +50,7 @@ type ConfigListener = (config: AppConfig, changed: ReadonlySet<ConfigSection>) =
 type ConfigErrorListener = (err: unknown) => void;
 type UserConfigListener = (config: UserConfig) => void;
 
-export interface UserConfigReadState {
+interface UserConfigReadState {
   /** missing: no file yet (defaults); invalid: not parseable; unsupported_version: written by a newer YUI. */
   status: "missing" | "ok" | "invalid" | "unsupported_version";
   /** Defaults unless status is ok. */

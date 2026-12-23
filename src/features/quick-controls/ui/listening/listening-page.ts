@@ -15,7 +15,7 @@ import type { SttServerDeps, SttServerHandle } from "./stt-server/stt-section";
 type VadSettingsStore = ReturnType<typeof createVadSettings>;
 type ReadingsSettingsStore = ReturnType<typeof createReadingsSettings>;
 
-export interface ListeningPage extends PageView {
+interface ListeningPage extends PageView {
   /** Runs the STT server line. */
   entered(): void;
   /** Lands a dirty STT key draft and the dirty STT fields. */

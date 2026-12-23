@@ -18,7 +18,7 @@ const LIST_ID = "yui-uc-mention-list";
 /** Matches the `@fragment` that ends the text before the caret. */
 const FRAGMENT = /(^|\s)@([^\s@]*)$/;
 
-export interface MentionPicker {
+interface MentionPicker {
   /** Rebuilds the open list from the current cast, keeping the highlight; a closed list stays closed. */
   refresh(): void;
   dispose(): void;

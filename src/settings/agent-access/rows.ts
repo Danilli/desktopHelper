@@ -56,7 +56,7 @@ import { FILLER_PHRASE_ROWS } from "./filler-phrase-rows";
 import { getIn } from "./paths";
 import { validate } from "./validate";
 
-export type SettingScope = "char" | "global";
+type SettingScope = "char" | "global";
 export type SettingAccess = "direct" | "allow";
 
 interface StoreGetter {

@@ -13,7 +13,7 @@ import type { SwitchRowStore } from "../switches/store-switch-row";
 import type { WindowsPort } from "./characters/characters-section";
 import { TogetherPageView } from "./together-page-view";
 
-export interface TogetherPage extends PageView {
+interface TogetherPage extends PageView {
   /** Repaints the page, re-reading the bundled defaults. */
   refresh(): void;
 }

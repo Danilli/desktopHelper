@@ -46,17 +46,17 @@ export interface MotionPreview {
 }
 
 /** A Help-section press: the guide asked for and the request text in the pressing window's language. */
-export interface HelpGuideRequest {
+interface HelpGuideRequest {
   guide: GuideKey;
   text: string;
 }
 
-export interface PresetChange {
+interface PresetChange {
   active: string;
 }
 
 /** A pet window asking the open settings window of `preset` (null: the main one) to show `page` and focus `focus`. */
-export interface SettingsPageRequest {
+interface SettingsPageRequest {
   preset: string | null;
   page?: SettingsPage;
   focus?: SettingsFocus;
@@ -599,10 +599,10 @@ export const channels = {
         return;
       }
       const { x, y, width, height, scale } = (spot ?? {}) as Record<string, unknown>;
-      const finite = (v: unknown): v is number => typeof v === "number" && Number.isFinite(v);
-      const sane = (v: unknown): boolean => finite(v) && v >= SPOT_PT.min && v <= SPOT_PT.max;
+      const sane = (v: unknown): boolean =>
+        isFiniteNumber(v) && v >= SPOT_PT.min && v <= SPOT_PT.max;
       if (
-        ![x, y, scale].every(finite) ||
+        ![x, y, scale].every(isFiniteNumber) ||
         !((scale as number) > 0) ||
         !sane(width) ||
         !sane(height)
@@ -624,8 +624,7 @@ export const channels = {
     read(request, deliver: (request: ThreadsOpen) => void) {
       const { chip, tab, thread, focus, present } = (request ?? {}) as Record<string, unknown>;
       const { x, y, width, height } = (chip ?? {}) as Record<string, unknown>;
-      const finite = (v: unknown): v is number => typeof v === "number" && Number.isFinite(v);
-      if (chip !== undefined && ![x, y, width, height].every(finite)) return;
+      if (chip !== undefined && ![x, y, width, height].every(isFiniteNumber)) return;
       if (tab !== undefined && !isThreadsTab(tab)) return;
       if (thread !== undefined && !isNonEmptyString(thread)) return;
       if (focus !== undefined && focus !== false) return;

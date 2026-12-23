@@ -92,7 +92,7 @@ export function createKeepOnScreenPause() {
   };
 }
 
-export type KeepOnScreenPause = ReturnType<typeof createKeepOnScreenPause>;
+type KeepOnScreenPause = ReturnType<typeof createKeepOnScreenPause>;
 
 export interface KeepOnScreenHandle {
   dispose(): void;

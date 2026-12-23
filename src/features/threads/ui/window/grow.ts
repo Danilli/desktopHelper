@@ -21,7 +21,7 @@ const RECOVER_MS = 140;
 /** A timer floor past each animation's end, where a host pauses animations. */
 const FLOOR_MS = 60;
 
-export interface GrowParts {
+interface GrowParts {
   /** Shown while it carries `is-open`. */
   root: HTMLElement;
   panel: HTMLElement;
@@ -29,7 +29,7 @@ export interface GrowParts {
 }
 
 /** One animation with the promise that settles with it, or with its floor where a host pauses it. */
-export interface RunHandle {
+interface RunHandle {
   anim: Animation;
   done: Promise<void>;
   cancel(): void;

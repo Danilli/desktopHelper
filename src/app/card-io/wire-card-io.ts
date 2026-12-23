@@ -27,7 +27,7 @@ import { getLocale } from "../../ui/i18n";
 import type { ImportGate } from "./import-gate";
 import { type ImportPresetDeps, importPreset } from "./import-preset";
 
-export interface WireCardIoDeps {
+interface WireCardIoDeps {
   registry: PresetRegistry;
   vrmSelection: ImportPresetDeps["vrmSelection"];
   /** The speaker store, for dropping a rolled-back import's list entry. */

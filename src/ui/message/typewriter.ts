@@ -2,7 +2,7 @@
 
 export const TYPE_MS_PER_CHAR = 40;
 
-export interface Typewriter {
+interface Typewriter {
   /** Starts a line. */
   begin(): void;
   /** The line's whole text so far. */

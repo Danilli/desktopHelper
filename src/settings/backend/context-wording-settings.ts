@@ -28,7 +28,7 @@ export type ContextWordingKey =
 
 export type ContextWordingOverrides = Partial<Record<ContextWordingKey, string>>;
 
-export type ContextWordingGroup = "triggers" | "status";
+type ContextWordingGroup = "triggers" | "status";
 
 export interface ContextWordingField {
   key: ContextWordingKey;
@@ -147,7 +147,7 @@ const FIELD_BY_KEY = new Map<ContextWordingKey, ContextWordingField>(
   CONTEXT_WORDING_FIELDS.map((field) => [field.key, field]),
 );
 
-export type ContextWordingStorage = PersistedStorage<ContextWordingOverrides>;
+type ContextWordingStorage = PersistedStorage<ContextWordingOverrides>;
 
 function parseOverrides(loaded: unknown): ContextWordingOverrides | null {
   if (!isPlainObject(loaded)) return null;

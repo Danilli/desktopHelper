@@ -8,11 +8,11 @@ import { ConditionError, MAX_CONDITION_LENGTH, type Token, tokenize } from "./le
 
 export { ConditionError, MAX_CONDITION_LENGTH };
 
-export const MAX_DEPTH = 16;
-export const MAX_NODES = 200;
-export const MAX_REGEX_LENGTH = 80;
+const MAX_DEPTH = 16;
+const MAX_NODES = 200;
+const MAX_REGEX_LENGTH = 80;
 
-export type Ty = "number" | "string" | "bool" | "null";
+type Ty = "number" | "string" | "bool" | "null";
 export type LitValue = number | string | boolean | null;
 
 export type CondNode =
@@ -24,7 +24,7 @@ export type CondNode =
   | { k: "and" | "or"; l: CondNode; r: CondNode }
   | { k: "not"; e: CondNode };
 
-export type CmpOp = "==" | "!=" | "<" | "<=" | ">" | ">=" | "in" | "not in" | "matches";
+type CmpOp = "==" | "!=" | "<" | "<=" | ">" | ">=" | "in" | "not in" | "matches";
 
 /** Reference whitelist: name → possible value types. `counters.<name>` is handled separately. */
 const REFS: Record<string, readonly Ty[]> = {
@@ -60,7 +60,7 @@ const FUNCS: Record<string, FnSig> = {
   abs: { args: ["number"], ret: "number" },
 };
 
-export interface ParseContext {
+interface ParseContext {
   /** Declared zone ids: `count("tap.<zone>")` must name one of them. */
   zones: ReadonlySet<string>;
 }

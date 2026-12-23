@@ -33,7 +33,7 @@ export const SCREENSHOT: SettingsChange = {
 const OPEN = ".yui-ask-window:not([hidden], [inert])";
 
 /** The card on the Ask window's shown page in `root`. */
-export const shownCard = (root: ParentNode) =>
+const shownCard = (root: ParentNode) =>
   root.querySelector<HTMLElement>(
     `${OPEN} .yui-ask-window__page:not([hidden]) .yui-ask-card:not([hidden])`,
   );

@@ -171,7 +171,7 @@ export type Tone =
   | "faded-lo";
 
 /** A token's value read from the page, for the few colours a keyframe needs. */
-export const toneValue = (el: Element, tone: Tone): string =>
+const toneValue = (el: Element, tone: Tone): string =>
   getComputedStyle(el).getPropertyValue(`--yui-shift-${tone}`).trim();
 
 export const svg = (inner: string, w = 48, h = w): string =>
@@ -221,7 +221,7 @@ export const SHAPE = {
       `<path d="M24 45C11 35 6 21 13 7c4 3 7.5 4 11 1.8 3.5 2.2 7 1.2 11-1.8 7 14 2 28-11 38z" data-fill="${t}"/><path d="M24 40V17" data-stroke="cream" stroke-opacity=".55" data-line="1.6" stroke-linecap="round"/><path d="M16 14c-1.5 4-1.6 8-.4 12" fill="none" data-stroke="cream" stroke-opacity=".6" data-line="2" stroke-linecap="round"/>`,
     ),
 };
-export type ShapeKind = keyof typeof SHAPE;
+type ShapeKind = keyof typeof SHAPE;
 
 export const WARM: readonly Tone[] = ["rose", "rose-hi", "peach", "gold"];
 

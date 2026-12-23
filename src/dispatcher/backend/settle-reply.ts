@@ -13,7 +13,7 @@ export interface SettleDeps extends Pick<WebSocketCallDeps, "turnOutput"> {
   renderer: Pick<Renderer, "applyDirective">;
 }
 
-export interface SettleArgs {
+interface SettleArgs {
   /** The turn the reply belongs to. */
   turnId: number;
   envelope: ControlEnvelope;
@@ -24,7 +24,7 @@ export interface SettleArgs {
   getEventName: () => string;
 }
 
-export interface ReplySettler {
+interface ReplySettler {
   /** Runs the settle effects in order and returns whether the turn spoke text. */
   settle(args: SettleArgs): boolean;
 }

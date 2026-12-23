@@ -8,6 +8,7 @@ import {
   localStorageStore,
   type PersistedStorage,
 } from "../../../settings/persisted-store";
+import { coerceArray } from "./coerce-array";
 
 export interface SignalRecord {
   turn_id: string;
@@ -55,13 +56,7 @@ function coerceRecord(v: unknown): SignalRecord | null {
 }
 
 function coerce(v: unknown): SignalRecord[] {
-  if (!Array.isArray(v)) return [];
-  const out: SignalRecord[] = [];
-  for (const item of v) {
-    const coerced = coerceRecord(item);
-    if (coerced) out.push(coerced);
-  }
-  return out;
+  return coerceArray(v, coerceRecord);
 }
 
 function equalRecords(a: SignalRecord[], b: SignalRecord[]): boolean {

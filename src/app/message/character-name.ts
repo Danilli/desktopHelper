@@ -10,7 +10,7 @@ interface Source<T> {
   subscribe(cb: () => void): () => void;
 }
 
-export interface CharacterName {
+interface CharacterName {
   get(): string;
   /** Calls back whenever the name may have changed. */
   subscribe(cb: () => void): () => void;

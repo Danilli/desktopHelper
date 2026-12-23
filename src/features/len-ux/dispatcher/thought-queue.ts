@@ -10,7 +10,7 @@ import type { LenThoughtFrame } from "../../../contract/len-events";
 export const MIN_SHOW_MS = 1200;
 export const LIFE_MS = 8000;
 export const MAX_QUEUE = 5;
-export const MAX_WAIT_MS = 10_000;
+const MAX_WAIT_MS = 10_000;
 export const TURN_END_FADE_MS = 1000;
 
 export interface ThoughtView {

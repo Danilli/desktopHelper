@@ -12,7 +12,7 @@ export type ThreadTurnsLevel = (typeof THREAD_TURNS)[number];
 export interface ThreadTurnsSettings {
   level: ThreadTurnsLevel;
 }
-export type ThreadTurnsStorage = PersistedStorage<ThreadTurnsSettings>;
+type ThreadTurnsStorage = PersistedStorage<ThreadTurnsSettings>;
 
 export function createThreadTurnsSettings(opts?: { storage?: ThreadTurnsStorage }) {
   const core = createPersistedStore<ThreadTurnsSettings>({

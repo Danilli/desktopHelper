@@ -41,7 +41,7 @@ export interface PluginHostSkill {
 }
 
 /** A tool or skill name another holder (`"builtin"` or a plugin id) keeps first. */
-export interface PluginHostHidden {
+interface PluginHostHidden {
   kind: "tool" | "skill";
   name: string;
   holder: string;
@@ -220,7 +220,7 @@ export function createMcpHost(): McpHost & { dispose(): void } {
   return {
     snapshot: () => latest,
     call: (callId, name, args) => {
-      // The Rust-side mcp.call span joins the current turn (GR-P0-1 R4); absent a turn the
+      // The Rust-side mcp.call span joins the current turn; absent a turn the
       // field is omitted and the host records trace_id "-".
       const traceId = currentTurnTrace()?.traceId;
       return invoke<PluginToolResult>("plugin_host_call", {

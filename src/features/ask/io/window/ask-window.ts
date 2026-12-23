@@ -45,7 +45,7 @@ export interface AskWindowController {
 }
 
 /** The Ask window's label: "ask" beside main, `ask-<id>` beside a bound pet window. */
-export const askWindowLabel = (presetId: string | null): string =>
+const askWindowLabel = (presetId: string | null): string =>
   presetId === null ? "ask" : windowLabel("ask", presetId);
 
 async function windowOf(label: string) {

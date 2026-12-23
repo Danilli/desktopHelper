@@ -16,7 +16,7 @@ const ORBIT_EASE_LAMBDA = 26;
 /** Below this |Δpolar| (radians) the orbit ease is settled (≈0.06°). */
 const ORBIT_SETTLE_EPS = 1e-3;
 
-export interface CameraRigDeps {
+interface CameraRigDeps {
   camera: THREE.PerspectiveCamera;
   framing: FramingConfig | null;
   getModelBox: () => THREE.Box3 | undefined;

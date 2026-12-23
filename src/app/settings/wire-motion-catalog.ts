@@ -19,7 +19,7 @@ export interface MotionCatalogWiring {
   subscribe(cb: () => void): () => void;
 }
 
-export interface MotionCatalogDeps {
+interface MotionCatalogDeps {
   config: Pick<ConfigStore, "get" | "subscribe">;
   userMotions: Pick<UserMotionsStore, "current" | "subscribe">;
   motionSettings: Pick<MotionSettingsStore, "current" | "subscribe">;

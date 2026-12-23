@@ -12,7 +12,7 @@ const STEP_PX = 16;
 const VAR = "--yui-threads-list-width";
 const ENDS = ["pointerup", "pointercancel", "lostpointercapture"] as const;
 
-export interface ListSplitter {
+interface ListSplitter {
   /** Lays an edge after `list`, in its tab's panes. */
   attach(list: HTMLElement): void;
   dispose(): void;

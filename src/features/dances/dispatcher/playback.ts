@@ -1,6 +1,6 @@
 /** Pure helpers for the dance player clock and queue-add button. */
 
-export interface ClockStep {
+interface ClockStep {
   position: number;
   ended: boolean;
 }
@@ -73,7 +73,7 @@ export function neighborInOrder(
   return order[(j + order.length) % order.length]!;
 }
 
-export interface ShuffleEnd {
+interface ShuffleEnd {
   /** Next id or null when the round ends with stop. */
   id: string | null;
   /** Seed for the next state (incremented on repeat=all wrap). */
@@ -105,15 +105,9 @@ export function shuffleEndOfTrack(
   return { id: null, seed, roundWrapped: false };
 }
 
-export type TrackEndReason =
-  | "repeat_one"
-  | "item_repeat"
-  | "next"
-  | "wrap"
-  | "wrap_reshuffle"
-  | "stop";
+type TrackEndReason = "repeat_one" | "item_repeat" | "next" | "wrap" | "wrap_reshuffle" | "stop";
 
-export interface TrackEndInput {
+interface TrackEndInput {
   /** Active order ids (queue ids when playSource=queue, else visible library ids). */
   order: readonly string[];
   currentId: string | null;
@@ -127,7 +121,7 @@ export interface TrackEndInput {
   plays: number;
 }
 
-export interface TrackEndDecision {
+interface TrackEndDecision {
   /** Next id, or null when the track ends with stop (AC-133). */
   nextId: string | null;
   reason: TrackEndReason;
@@ -171,7 +165,7 @@ export function decideTrackEnd(input: TrackEndInput): TrackEndDecision {
   return { nextId: null, reason: "stop", nextItemPlay: 1, seed };
 }
 
-export type KeyIntent = "hide" | "toggle" | "start" | null;
+type KeyIntent = "hide" | "toggle" | "start" | null;
 
 /**
  * Keyboard rules (AC-89): Esc hides even from search; Space/Enter typed in an

@@ -50,7 +50,7 @@ const MAX_SERIES_STEPS = 12;
 const SETTLE_MS = 1500;
 
 /** Why a rescue declined or stopped. The first twelve are the documented `window_sugar.skipped` reasons. */
-export type SkipReason =
+type SkipReason =
   | "disabled"
   | "not_foreground"
   | "fullscreen"
@@ -128,12 +128,12 @@ export interface ForegroundWindow extends WindowRect {
 }
 
 /** Tauri `invoke`, for the four commands the rescue uses. */
-export type RescueInvoke = (
+type RescueInvoke = (
   cmd: "foreground_window" | "os_idle_ms" | "window_bounds" | "move_window_horiz",
   args?: { windowNumber: number; dx?: number },
 ) => Promise<unknown>;
 
-export interface CoverContext {
+interface CoverContext {
   /** The window she sits on. */
   hostWindowNumber: number;
   seat: ScreenPoint;
@@ -143,7 +143,7 @@ export interface CoverContext {
   giveUp: () => void;
 }
 
-export type CoverVerdict = "hold" | "fall";
+type CoverVerdict = "hold" | "fall";
 
 export interface CoverRescue {
   /** The config and the user's switch both allow a rescue; perch-watch waits longer for a cover when so. */
@@ -200,7 +200,7 @@ interface Gate {
 }
 
 /** The side of the window whose edge is nearer her seat: the window goes the other way, past her. */
-export function farDirection(seat: ScreenPoint, c: ScreenRect): 1 | -1 {
+function farDirection(seat: ScreenPoint, c: ScreenRect): 1 | -1 {
   return seat.x - c.x <= c.x + c.width - seat.x ? 1 : -1;
 }
 

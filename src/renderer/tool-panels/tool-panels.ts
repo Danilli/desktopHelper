@@ -37,7 +37,7 @@ import { createDocumentThemeSource, type ThemeSource } from "./theme";
 
 const DEFAULT_REST_HIPS_Y = 1.0;
 
-export interface ToolPanelsParticipant extends VrmParticipant {
+interface ToolPanelsParticipant extends VrmParticipant {
   onVrmLoaded(vrm: VRM): void;
   onVrmDisposed(): void;
   isConverging(): boolean;

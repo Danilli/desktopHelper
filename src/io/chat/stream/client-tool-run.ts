@@ -16,7 +16,7 @@ export function ownsCall(tools: ClientToolRegistry, name: string): boolean {
   return isExpressTool(name) || tools.get(name) !== undefined;
 }
 
-export interface ClientCallOutcome {
+interface ClientCallOutcome {
   /** The express cue the call played. */
   cue?: ExpressArgs;
   /** Set when a registered tool ran: its result and whether the model needs it back. */
@@ -107,7 +107,7 @@ export async function* runClientCall(
     });
   }
   const result = await running;
-  // GR-P0-1: tool_call — tool name and outcome only (never arguments or result text).
+  // The span carries the tool name and outcome only — never arguments or result text.
   const failed = toolFailed(tool, result);
   traceSpan({
     name: "tool_call",
@@ -122,7 +122,7 @@ export async function* runClientCall(
   if (!express_call)
     yield {
       type: "tool_status",
-      status: status(toolFailed(tool, result) ? "failed" : "done", statusId),
+      status: status(failed ? "failed" : "done", statusId),
     };
   outcome.run = { result, oneWay: tool.oneWay === true };
   return outcome;

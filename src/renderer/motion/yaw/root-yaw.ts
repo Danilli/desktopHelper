@@ -3,7 +3,7 @@ import type { VRM } from "@pixiv/three-vrm";
 import type { VrmParticipant } from "../../vrm-participant";
 import { yawAt } from "./body-yaw";
 
-export interface RootYaw extends VrmParticipant {
+interface RootYaw extends VrmParticipant {
   onVrmLoaded(vrm: VRM): void;
   isConverging(): boolean;
   /** Ease the yaw to `rad` over `easeMs` from now; a non-finite `rad` is ignored. */

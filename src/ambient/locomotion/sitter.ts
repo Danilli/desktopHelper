@@ -20,7 +20,7 @@ const log = createLogger("sitter");
 const SEAT_EASE_MS = 500;
 
 /** The window a seat transition eases: reads its frame, writes its origin. */
-export type SeatWindow = Pick<ScreenWindow, "frame" | "moveTo">;
+type SeatWindow = Pick<ScreenWindow, "frame" | "moveTo">;
 
 export interface SitterDeps {
   renderer: Pick<Renderer, "onTick" | "playMotion">;

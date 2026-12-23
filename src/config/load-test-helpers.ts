@@ -261,7 +261,7 @@ function personaCardFixture(name: string, first_mes: string) {
 }
 
 /** Full persona.json — framing, user fallback, and one card per UI language. */
-export function personaFileFixture() {
+function personaFileFixture() {
   return {
     framing: {
       en: "You are {{char}}, with {{user}}.",
@@ -390,7 +390,7 @@ export function goodFixture(): Record<string, unknown> {
 }
 
 /** Minimal valid reactions.json (emotion only: the motions fixture above has no agent motions). */
-export function reactionsFixture(): unknown {
+function reactionsFixture(): unknown {
   return {
     version: 1,
     zones: [{ id: "head", shapes: [{ type: "circle", at: "head", r: 0.13 }] }],

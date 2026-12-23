@@ -20,7 +20,7 @@ export interface PanelCanvasMetrics {
   readonly radius: number;
 }
 
-export interface RippleState {
+interface RippleState {
   readonly centerX: number;
   readonly centerY: number;
   readonly ageS: number;

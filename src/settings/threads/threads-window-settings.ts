@@ -20,7 +20,7 @@ export const LIST_WIDTH_PX = { min: 220, max: 480 } as const;
 /** The terminal font size in px; the default is `--yui-fs-body` (0.8125rem) at the 16px root. */
 export const TERMINAL_FONT_PX = { min: 10, default: 13, max: 24 } as const;
 
-export interface ThreadsWindowSettings {
+interface ThreadsWindowSettings {
   /** The panel's top-left; absent until the window first opened. */
   x?: number;
   y?: number;
@@ -33,7 +33,7 @@ export interface ThreadsWindowSettings {
   terminalFontSize?: number;
 }
 
-export type ThreadsWindowStorage = PersistedStorage<ThreadsWindowSettings>;
+type ThreadsWindowStorage = PersistedStorage<ThreadsWindowSettings>;
 
 const DEFAULTS: ThreadsWindowSettings = { width: 880, height: 680, listCollapsed: false };
 

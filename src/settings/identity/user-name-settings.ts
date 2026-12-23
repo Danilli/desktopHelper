@@ -7,11 +7,11 @@ import {
   type PersistedStorage,
 } from "../persisted-store";
 
-export interface UserNameSettings {
+interface UserNameSettings {
   name: string;
 }
 
-export type UserNameStorage = PersistedStorage<UserNameSettings>;
+type UserNameStorage = PersistedStorage<UserNameSettings>;
 
 export const MAX_LEN = 64;
 

@@ -17,7 +17,7 @@ import {
 import { REMOVE_GLYPH, RENAME_GLYPH } from "../../glyphs";
 import type { RefreshState } from "./use-reference-refresh";
 
-export interface SpeakerRowProps {
+interface SpeakerRowProps {
   option: SpeakerOption;
   list: AssetList<SpeakerOption>;
   /** The provider takes voices: each row has a remove button, and a user row a rename button. */

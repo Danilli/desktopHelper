@@ -14,7 +14,7 @@ import type { SettingsPage } from "../../../settings/panels/settings-pages";
 import { FILL_ICON_ATTRS, PLAY_PATHS } from "../../../ui/glyph/glyph-markup";
 import type { Locale } from "../../../ui/i18n";
 
-export const DEFAULT_PAGE: SettingsPage = "persona";
+const DEFAULT_PAGE: SettingsPage = "persona";
 
 /** The page the panel opens on: Connection while chat is unconfigured. */
 export const initialPageOf = (openOnConnection: boolean): SettingsPage =>
@@ -52,7 +52,7 @@ export const ENDPOINT_FIELDS: readonly EndpointFieldDef[] = FIELD_SPECS.filter(i
 
 // Proactive and Together pages: the editable rolling-window caps (io/guardrails-settings's RateLimitOverrides).
 // Each row renders as a numeric input; an empty field means "no override, use the config default".
-export interface RateLimitFieldDef {
+interface RateLimitFieldDef {
   key: keyof RateLimitOverrides;
   id: string;
   labelKey: string;
@@ -93,7 +93,7 @@ export const PROACTIVE_GAP_UNIT = {
 // (io/screen-settings's ScreenOverrides). Each renders as a numeric row in its own display unit.
 // Clearing a field clears the override,
 // and the row then shows the config default. min/max bound both the spinner and the commit.
-export interface ScreenKnobFieldDef {
+interface ScreenKnobFieldDef {
   key: keyof ScreenOverrides;
   id: string;
   labelKey: string;

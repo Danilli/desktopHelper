@@ -6,7 +6,7 @@ import { createDrawStore } from "../react-root/draw-store";
 import { mountReactRoot } from "../react-root/mount-react-root";
 import { type ChipFoldDraw, ChipFoldView } from "./chip-fold-view";
 
-export interface ChipFold {
+interface ChipFold {
   el: HTMLButtonElement;
   isOpen(): boolean;
   /** Draws "+N" for `folded` rows, or Collapse while open; hidden at 0. `urgent` leads "+N" with the urgent dot. */

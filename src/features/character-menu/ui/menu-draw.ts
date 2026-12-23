@@ -41,14 +41,14 @@ export interface DrawColumn {
   taken: boolean;
 }
 
-export interface MeasureBox {
+interface MeasureBox {
   id: string;
   items: MenuItem[];
   /** Drawn after the rows as its confirm row. */
   confirm: MenuItem | null;
 }
 
-export interface MenuDraw {
+interface MenuDraw {
   hidden: boolean;
   label?: string;
   /** The exit toward her chest is running. */
@@ -71,7 +71,7 @@ export interface MenuDraw {
 }
 
 /** What the menu shows now, as the facade holds it. */
-export interface DrawInput {
+interface DrawInput {
   name: string;
   attitude: MenuAttitude;
   /** The columns' shared top, her chest, and her head's top that the plate sits on. */

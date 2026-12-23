@@ -104,7 +104,7 @@ export interface TurnCorePhase1 {
   >;
 }
 
-export interface TurnCore {
+interface TurnCore {
   voice: TurnVoice;
   /** A user turn's submit that reads a Skill command's body first; the routed source submits through it too. */
   submitUser: SkillTurnSubmit;

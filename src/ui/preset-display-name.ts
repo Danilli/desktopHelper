@@ -7,7 +7,7 @@ import type { PresetEntry } from "../settings/preset/active-preset";
 import { resolveStorageKey } from "../settings/preset/preset-keys";
 import { getLocale, t } from "./i18n";
 
-export interface DisplayNameOptions {
+interface DisplayNameOptions {
   /** Live card (`null` when using the bundled default card); `undefined` reads stored `yui.agent`. */
   card?: Pick<Card, "name"> | null;
   persona?: PersonaConfig;

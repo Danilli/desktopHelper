@@ -47,7 +47,7 @@ export const localAccessRequestTitle = (frame: LocalAccessRequestFrame): string 
     { name: oneLine(frame.name) },
   );
 
-export interface LocalAccessRequestCardProps {
+interface LocalAccessRequestCardProps {
   frame: LocalAccessRequestFrame;
   answer: LocalAccessAnswerPort;
   alsoRuns?: readonly AlsoRunCommand[];

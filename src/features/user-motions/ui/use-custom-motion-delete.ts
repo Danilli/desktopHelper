@@ -5,13 +5,13 @@ import type { UserMotionsStore } from "../../../settings/avatar/motions/user-mot
 import { useArmedRemove } from "../../../ui/controls/armed-remove/use-armed-remove";
 import { t } from "../../../ui/i18n";
 
-export interface UseCustomMotionDeleteOptions {
+interface UseCustomMotionDeleteOptions {
   validIds: readonly string[];
   removeUserVrma(clipId: string): Promise<void>;
   userMotions: UserMotionsStore;
 }
 
-export interface CustomMotionDeleteState {
+interface CustomMotionDeleteState {
   armedId: string | null;
   armKey(id: string): number;
   disarm(): void;

@@ -21,14 +21,14 @@ export interface BubblePagingSnapshot {
   readonly layout: { width: number; cap: number; fontSize: number };
 }
 
-export interface BubblePagingHost {
+interface BubblePagingHost {
   isHidden(): boolean;
   onDraw(state: { paged: boolean; moreShown: boolean }): void;
   onRender(paint: () => void): void;
   onAllTyped(): void;
 }
 
-export interface BubblePaging {
+interface BubblePaging {
   begin(opts: { suppress: boolean; paused: boolean }): void;
   push(text: string, sentence?: number): void;
   playback(event: SentencePlayback): void;

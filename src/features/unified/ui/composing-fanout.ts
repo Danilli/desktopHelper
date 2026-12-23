@@ -1,6 +1,6 @@
 /** One composing signal toward every preset named, ending the session on presets it leaves. */
 
-export interface ComposingFanout {
+interface ComposingFanout {
   /** Sends `composing` to `targets`, and `false` to any preset that received it before and is not in `targets`. */
   set(composing: boolean, targets: readonly string[]): void;
 }

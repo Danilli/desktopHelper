@@ -14,7 +14,7 @@ export function dayKeyOf(ts: number): string {
   return `${d.getFullYear()}-${d.getMonth()}-${d.getDate()}`;
 }
 
-export interface FiredDayStore {
+interface FiredDayStore {
   isFired(id: string, dayKey: string): boolean;
   mark(id: string, dayKey: string): void;
   /** Persists the marks, or only those of `keepDay` when given. */

@@ -11,7 +11,7 @@ import { newTraceId } from "../../io/chat/record/trace";
 export interface Turn {
   readonly id: number;
   readonly trigger: BusEnvelope;
-  /** Trace id of this turn (16 hex, GR-P0-1): the same id on every span the turn emits. */
+  /** Trace id of this turn (16 hex): the same id on every span the turn emits. */
   readonly traceId: string;
 }
 

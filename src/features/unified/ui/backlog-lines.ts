@@ -18,7 +18,7 @@ export function youTo(to: string, nameOf: (id: string) => string): string {
 
 /** The text without its leading typed @name tokens that name `to` (a preset id or EVERYONE), which
  * "You → <recipient>" already says. */
-export function withoutLeadMention(text: string, to: string, cast: readonly PresetEntry[]): string {
+function withoutLeadMention(text: string, to: string, cast: readonly PresetEntry[]): string {
   const lead = cast.filter((e) => e.id === to);
   let rest = text;
   while (typedMention(rest, lead) === to) rest = rest.slice(typedMentionLength(rest, lead)!);

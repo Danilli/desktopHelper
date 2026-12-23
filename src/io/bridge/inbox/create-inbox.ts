@@ -4,7 +4,7 @@ import { createLogger } from "../../../logger";
 import { isTauri } from "../../../tauri-env";
 import { type OsEventListen, resolveTauriListen } from "../../window/tauri-listen";
 
-export type InboxListen = (
+type InboxListen = (
   event: string,
   handler: Parameters<OsEventListen>[1],
   options?: Options,

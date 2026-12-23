@@ -390,8 +390,8 @@ export function wireDispatcher(deps: {
       if (busy) turnNotice.clear();
     }),
   );
-  // BUG-LUX-10: сокет снова в ready после разрыва/реконнекта — сами снимаем залипшую строку
-  // ошибки соединения в композере и notice в статус-лейбле, не дожидаясь действий пользователя.
+  // The socket is ready again after a drop or reconnect: clear the stuck connection error line in
+  // the composer and the status-label notice without waiting for the user.
   if (webSocketClient) {
     register(
       webSocketClient.onState((state) => {

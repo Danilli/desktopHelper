@@ -40,7 +40,7 @@ type Listen = (
 ) => Promise<() => void>;
 
 /** The shell seams a test can replace; the real command and event when omitted. */
-export interface StepAsideClientDeps {
+interface StepAsideClientDeps {
   invoke?: Call;
   listen?: Listen;
 }

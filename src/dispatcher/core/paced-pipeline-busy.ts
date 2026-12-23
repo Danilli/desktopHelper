@@ -5,7 +5,7 @@ export interface PacedPipelineBusy {
 }
 
 /** A hold the busy predicate takes on: the proactive gap or do-not-disturb. */
-export interface BusyHold {
+interface BusyHold {
   isHolding(): boolean;
   subscribe(cb: (holding: boolean) => void): () => void;
 }

@@ -6,7 +6,7 @@ import type { MotionSettingsStore } from "../../../settings/avatar/motions/motio
 import type { UserMotionsStore } from "../../../settings/avatar/motions/user-motions";
 import { t } from "../../../ui/i18n";
 
-export interface UseCustomMotionImportOptions {
+interface UseCustomMotionImportOptions {
   importVrmaFiles(): Promise<VrmaImportResult[]>;
   userMotions: UserMotionsStore;
   motionSettings: MotionSettingsStore;
@@ -14,7 +14,7 @@ export interface UseCustomMotionImportOptions {
   onBeforeImport?(): void;
 }
 
-export interface CustomMotionImportState {
+interface CustomMotionImportState {
   importing: boolean;
   errors: readonly string[];
   runImport(assignToEntryId?: string): Promise<void>;

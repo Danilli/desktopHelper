@@ -26,7 +26,7 @@ import type { RestState } from "../../settings/rest/rest-choices";
 import type { TogetherReading } from "../../settings/together/together-store";
 
 /** The reader plus the setters for owners the bootstrap builds after the reader. */
-export interface StateReaderWiring {
+interface StateReaderWiring {
   reader: StateReader;
   bindBody(get: () => BodyState): void;
   bindVoice(get: () => OutputState["voice"]): void;
