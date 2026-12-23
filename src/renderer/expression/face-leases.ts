@@ -26,6 +26,8 @@ export interface FaceLeases {
   setHoldMs(ms: number): void;
   setRegistry(registry: EmotionRegistry): void;
   onVrmLoaded(): void;
+  /** The emotion in force right now: the top held face, else the resting face, else neutral. */
+  current(): EmotionId;
   dispose(): void;
 }
 
@@ -138,6 +140,9 @@ export function createFaceLeases(deps: { crossfade: EmotionCrossfade }): FaceLea
       const top = held.at(-1);
       if (top) reapply(top);
       else if (rest) showRest(REVEAL_MS);
+    },
+    current() {
+      return held.at(-1)?.signal.id ?? rest?.id ?? "neutral";
     },
     dispose() {
       for (const face of held) {

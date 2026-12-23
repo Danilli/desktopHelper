@@ -285,3 +285,113 @@
   font: inherit;
   font-size: var(--yui-fs-sub);
 }
+
+/* OpenANI-1 host panel on the Motion page: status, Retry, path/args and preset fields. */
+.yui-neuro-panel {
+  display: flex;
+  flex-direction: column;
+  gap: 0.5rem;
+  margin-top: 0.5rem;
+  padding: 0.625rem 0.75rem;
+  border: 1px solid var(--yui-edge);
+  border-radius: 0.5rem;
+  background: var(--yui-group-bg);
+}
+
+.yui-neuro-panel__row {
+  display: flex;
+  align-items: center;
+  gap: 0.5rem;
+}
+
+.yui-neuro-panel__label {
+  color: var(--yui-text-mute);
+}
+
+.yui-neuro-panel__state {
+  font-weight: 600;
+}
+
+.yui-neuro-panel__state--error {
+  color: var(--yui-danger, #d9534f);
+}
+
+.yui-neuro-panel__retry {
+  margin-left: auto;
+}
+
+.yui-neuro-panel__reason {
+  margin: 0.25rem 0 0;
+  color: var(--yui-text-mute);
+  overflow-wrap: anywhere;
+}
+
+.yui-neuro-panel__stderr {
+  max-height: 7.5rem;
+  margin: 0.25rem 0 0;
+  padding: 0.375rem 0.5rem;
+  overflow: auto;
+  border-radius: 0.25rem;
+  background: var(--yui-group-bg);
+  font-size: var(--yui-fs-sub);
+  white-space: pre-wrap;
+  overflow-wrap: anywhere;
+}
+
+.yui-neuro-panel__fields {
+  display: flex;
+  flex-direction: column;
+  gap: 0.5rem;
+}
+
+.yui-neuro-panel__field {
+  display: flex;
+  flex-direction: column;
+  gap: 0.25rem;
+}
+
+.yui-neuro-panel__input,
+.yui-neuro-panel__textarea,
+.yui-neuro-panel__select {
+  width: 100%;
+  padding: 0.375rem 0.5rem;
+  border: 1px solid var(--yui-edge);
+  border-radius: 0.375rem;
+  background: transparent;
+  color: inherit;
+  font: inherit;
+}
+
+.yui-neuro-panel__textarea {
+  resize: vertical;
+}
+
+.yui-neuro-panel__fidelity {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 0.5rem 1rem;
+  margin: 0;
+  padding: 0;
+  border: 0;
+}
+
+.yui-neuro-panel__check {
+  display: inline-flex;
+  align-items: center;
+  gap: 0.375rem;
+}
+
+.yui-neuro-panel__actions {
+  display: flex;
+  align-items: center;
+  gap: 0.5rem;
+}
+
+.yui-neuro-panel__notice {
+  color: var(--yui-text-mute);
+  font-size: var(--yui-fs-sub);
+}
+
+.yui-neuro-panel__notice--error {
+  color: var(--yui-danger, #d9534f);
+}

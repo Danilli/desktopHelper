@@ -2,15 +2,19 @@ import type { VRM } from "@pixiv/three-vrm";
 import * as THREE from "three";
 import { describe, expect, it, vi } from "vitest";
 import type { NeuroPoseRead, PoseFrame } from "../../../contract/openani";
+import { canonicalHumanoidBoneName, VRM0_THUMB_ALIASES } from "../../../contract/openani";
+import { openaniBonesFor } from "../../../io/openani/openani-client";
 import { createFaceKeyLease } from "../../expression/face-key-lease";
 import { createNeuroFace } from "../../expression/neuro-face/neuro-face";
 import {
   blendQuaternion,
+  canonicalDeltaToRigLocal,
   createNeuroLayer,
   isProtectedNeuroBone,
   NEURO_MAX_ERRORS,
   nextNeuroWeight,
   poseFreshness,
+  rigBasisFor,
 } from "./neuro-motion";
 
 function fakeVrm(bones: string[]) {
@@ -224,5 +228,255 @@ describe("createNeuroLayer", () => {
     for (let i = 0; i < NEURO_MAX_ERRORS; i += 1) layer.step({ vrm: broken, dt: 1 / 30 });
     expect(warn).toHaveBeenCalled();
     expect(layer.weight()).toBe(0);
+  });
+});
+
+// ── AC-0.3: canonical-basis retargeting against three-vrm's normalized rig ──────────────────
+
+const RIG_PARENTS: Record<string, string | null> = {
+  hips: null,
+  spine: "hips",
+  chest: "spine",
+  upperChest: "chest",
+  neck: "upperChest",
+  head: "neck",
+  leftShoulder: "upperChest",
+  leftUpperArm: "leftShoulder",
+  leftLowerArm: "leftUpperArm",
+  leftHand: "leftLowerArm",
+  rightShoulder: "upperChest",
+  rightUpperArm: "rightShoulder",
+  rightLowerArm: "rightUpperArm",
+  rightHand: "rightLowerArm",
+  leftThumbMetacarpal: "leftHand",
+  leftThumbProximal: "leftThumbMetacarpal",
+  leftThumbDistal: "leftThumbProximal",
+  rightThumbMetacarpal: "rightHand",
+  rightThumbProximal: "rightThumbMetacarpal",
+  rightThumbDistal: "rightThumbProximal",
+};
+
+/** Mirrors three-vrm's normalized rig: every node rests at identity, children parented as the humanoid tree. */
+function riggedVrm(metaVersion: "0" | "1") {
+  const root = new THREE.Object3D();
+  const nodes = new Map<string, THREE.Object3D>();
+  for (const [name, parent] of Object.entries(RIG_PARENTS)) {
+    const node = new THREE.Object3D();
+    if (parent === null) root.add(node);
+    else nodes.get(parent)!.add(node);
+    nodes.set(name, node);
+  }
+  const humanoid = {
+    getNormalizedBoneNode: (name: string) => nodes.get(name) ?? null,
+    normalizedHumanBonesRoot: root,
+  };
+  return {
+    vrm: {
+      humanoid,
+      meta: { metaVersion },
+      expressionManager: { getExpression: () => null, setValue: vi.fn() },
+    } as unknown as VRM,
+    nodes,
+    root,
+  };
+}
+
+function cumulative(node: THREE.Object3D, root: THREE.Object3D): THREE.Quaternion {
+  const chain: THREE.Object3D[] = [];
+  let cur: THREE.Object3D | null = node;
+  while (cur && cur !== root) {
+    chain.push(cur);
+    cur = cur.parent;
+  }
+  const q = new THREE.Quaternion();
+  for (let i = chain.length - 1; i >= 0; i -= 1) q.multiply(chain[i]!.quaternion);
+  return q;
+}
+
+/** World-space delta away from rest in the canonical frame: B · W · B⁻¹ (scene rotation B for VRM 0.x). */
+function worldDelta(
+  node: THREE.Object3D,
+  root: THREE.Object3D,
+  metaVersion: "0" | "1",
+): THREE.Quaternion {
+  const b = rigBasisFor(metaVersion);
+  const inv = b.clone().invert();
+  return b.clone().multiply(cumulative(node, root)).multiply(inv);
+}
+
+function quatEuler(xDeg: number, yDeg: number, zDeg: number): [number, number, number, number] {
+  const q = new THREE.Quaternion().setFromEuler(
+    new THREE.Euler(
+      THREE.MathUtils.degToRad(xDeg),
+      THREE.MathUtils.degToRad(yDeg),
+      THREE.MathUtils.degToRad(zDeg),
+      "XYZ",
+    ),
+  );
+  return [q.x, q.y, q.z, q.w];
+}
+
+function runPose(
+  metaVersion: "0" | "1",
+  rotations: PoseFrame["rotations"],
+  hipsBaseline?: THREE.Quaternion,
+) {
+  const rig = riggedVrm(metaVersion);
+  if (hipsBaseline) rig.nodes.get("hips")!.quaternion.copy(hipsBaseline);
+  const layer = createNeuroLayer({
+    face: createNeuroFace({ lease: createFaceKeyLease() }),
+    isIdleBaseline: () => true,
+  });
+  layer.setReader(
+    readerFor({
+      pose: pose(rotations),
+      age_ms: 0,
+      ready: true,
+      face_ready: false,
+      face_enabled: false,
+    }),
+  );
+  for (let i = 0; i < 12; i += 1) layer.step({ vrm: rig.vrm, dt: 1 / 30 });
+  expect(layer.weight()).toBeCloseTo(1, 2);
+  return rig;
+}
+
+function expectQuatClose(actual: THREE.Quaternion, expected: THREE.Quaternion, digits = 3): void {
+  const a = Math.abs(actual.dot(expected));
+  expect(a).toBeGreaterThan(1 - 10 ** -digits);
+}
+
+describe("AC-0.3 canonical-basis retargeting (VRM 1.0 and VRM 0.x)", () => {
+  it("conjugates VRM 0.x deltas by Ry(π) and leaves VRM 1.0 identity", () => {
+    const q = new THREE.Quaternion().setFromAxisAngle(new THREE.Vector3(0, 0, 1), -1.358); // -77.8°
+    expectQuatClose(canonicalDeltaToRigLocal(q, rigBasisFor("1")), q, 6);
+    const vrm0 = canonicalDeltaToRigLocal(q, rigBasisFor("0"));
+    expect(vrm0.x).toBeCloseTo(q.x, 6);
+    expect(vrm0.y).toBeCloseTo(q.y, 6);
+    expect(vrm0.z).toBeCloseTo(-q.z, 6);
+    expect(vrm0.w).toBeCloseTo(q.w, 6);
+  });
+
+  for (const version of ["1", "0"] as const) {
+    it(`pose 1 (rest): all identity stays identity on VRM ${version}.0`, () => {
+      const identity = quatEuler(0, 0, 0);
+      const rig = runPose(version, {
+        spine: identity,
+        chest: identity,
+        leftUpperArm: identity,
+        rightUpperArm: identity,
+        head: identity,
+      });
+      const id = new THREE.Quaternion();
+      for (const name of ["spine", "chest", "leftUpperArm", "rightUpperArm", "head"]) {
+        expectQuatClose(worldDelta(rig.nodes.get(name)!, rig.root, version), id, 6);
+      }
+    });
+
+    it(`pose 2 (arm raised): left arm lifts +50° about Z in canonical space, never mirrors (VRM ${version}.0)`, () => {
+      const upLeft = new THREE.Quaternion().setFromAxisAngle(
+        new THREE.Vector3(0, 0, 1),
+        THREE.MathUtils.degToRad(50),
+      );
+      const rig = runPose(version, {
+        spine: quatEuler(0, 0, 0),
+        leftShoulder: quatEuler(0, 0, 0),
+        leftUpperArm: upLeft.toArray() as [number, number, number, number],
+        rightUpperArm: quatEuler(0, 0, 0),
+      });
+      expectQuatClose(worldDelta(rig.nodes.get("leftUpperArm")!, rig.root, version), upLeft, 3);
+      expectQuatClose(
+        worldDelta(rig.nodes.get("rightUpperArm")!, rig.root, version),
+        new THREE.Quaternion(),
+        6,
+      );
+      // The reported smoke bug: idling arms-down deltas came out raised. Check the lowering sign.
+      const downLeft = new THREE.Quaternion().setFromAxisAngle(
+        new THREE.Vector3(0, 0, 1),
+        THREE.MathUtils.degToRad(-77.8),
+      );
+      const lowered = runPose(version, {
+        leftUpperArm: downLeft.toArray() as [number, number, number, number],
+        rightUpperArm: new THREE.Quaternion()
+          .setFromAxisAngle(new THREE.Vector3(0, 0, 1), THREE.MathUtils.degToRad(82.6))
+          .toArray() as [number, number, number, number],
+      });
+      const appliedLeft = worldDelta(lowered.nodes.get("leftUpperArm")!, lowered.root, version);
+      // Rotating +X by a negative Z angle points it down; a positive angle would be the V pose.
+      const axis = new THREE.Vector3(0, 0, 1);
+      expect(appliedLeft.angleTo(downLeft)).toBeCloseTo(0, 3);
+      const loweredDir = new THREE.Vector3(1, 0, 0).applyQuaternion(appliedLeft);
+      expect(loweredDir.y).toBeLessThan(-0.9);
+      expect(axis.length()).toBe(1);
+    });
+
+    it(`pose 3 (lean): spine/chest world deltas match canonical 15° tilt + 8° twist (VRM ${version}.0)`, () => {
+      const spine = new THREE.Quaternion().setFromAxisAngle(
+        new THREE.Vector3(1, 0, 0),
+        THREE.MathUtils.degToRad(15),
+      );
+      const chestTwist = new THREE.Quaternion().setFromAxisAngle(
+        new THREE.Vector3(0, 1, 0),
+        THREE.MathUtils.degToRad(8),
+      );
+      // Producer sends chest relative to its nearest driven ancestor (spine).
+      const rig = runPose(version, {
+        spine: spine.toArray() as [number, number, number, number],
+        chest: chestTwist.toArray() as [number, number, number, number],
+        head: quatEuler(0, 0, 0),
+      });
+      expectQuatClose(worldDelta(rig.nodes.get("spine")!, rig.root, version), spine, 3);
+      const chestTotal = spine.clone().multiply(chestTwist);
+      expectQuatClose(worldDelta(rig.nodes.get("chest")!, rig.root, version), chestTotal, 3);
+    });
+  }
+
+  it("cancels the VRMA hips baseline under spine on VRM 0.x (producer spine delta is absolute)", () => {
+    const hipsCanonical = new THREE.Quaternion().setFromEuler(
+      new THREE.Euler(
+        THREE.MathUtils.degToRad(10),
+        THREE.MathUtils.degToRad(20),
+        THREE.MathUtils.degToRad(-6),
+        "XYZ",
+      ),
+    );
+    // three-vrm-animation pre-conjugates VRM 0.x clip tracks the same way our layer converts deltas.
+    const hipsRig = canonicalDeltaToRigLocal(hipsCanonical, rigBasisFor("0"));
+    const spine = new THREE.Quaternion().setFromAxisAngle(
+      new THREE.Vector3(1, 0, 0),
+      THREE.MathUtils.degToRad(12),
+    );
+    const rig = runPose(
+      "0",
+      { spine: spine.toArray() as [number, number, number, number] },
+      hipsRig,
+    );
+    expectQuatClose(worldDelta(rig.nodes.get("spine")!, rig.root, "0"), spine, 3);
+  });
+
+  it("maps VRM 0.x thumb names from the producer to the normalized rig and builds the init list", () => {
+    expect(VRM0_THUMB_ALIASES.leftThumbProximal).toBe("leftThumbMetacarpal");
+    expect(VRM0_THUMB_ALIASES.leftThumbIntermediate).toBe("leftThumbProximal");
+    expect(VRM0_THUMB_ALIASES.rightThumbDistal).toBe("rightThumbDistal");
+    expect(canonicalHumanoidBoneName("leftThumbProximal", "0")).toBe("leftThumbMetacarpal");
+    expect(canonicalHumanoidBoneName("leftThumbProximal", "1")).toBe("leftThumbProximal");
+
+    const thumbs = new THREE.Quaternion().setFromAxisAngle(
+      new THREE.Vector3(0, 0, 1),
+      THREE.MathUtils.degToRad(20),
+    );
+    const rig = runPose("0", {
+      leftThumbProximal: thumbs.toArray() as [number, number, number, number],
+    });
+    expectQuatClose(worldDelta(rig.nodes.get("leftThumbMetacarpal")!, rig.root, "0"), thumbs, 3);
+    expect(
+      rig.nodes.get("leftThumbProximal")!.quaternion.angleTo(new THREE.Quaternion()),
+    ).toBeCloseTo(0, 6);
+
+    const vrm0Bones = openaniBonesFor("0");
+    expect(vrm0Bones).toContain("leftThumbProximal");
+    expect(vrm0Bones).toContain("leftThumbIntermediate");
+    expect(vrm0Bones).not.toContain("leftThumbMetacarpal");
+    expect(openaniBonesFor("1")).toContain("leftThumbMetacarpal");
   });
 });

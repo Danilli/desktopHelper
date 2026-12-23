@@ -373,6 +373,8 @@ interface QuickControlsOptions {
   clearLocalAccess?: () => Promise<void> | void;
   /** Len settings port (user.json, base reactions, motion catalog, scale preview). */
   lenSettings?: LenSettingsPort;
+  /** OpenANI-1 host panel port (status mirror, Retry, user.json neuro_motion fields). */
+  openaniUi?: import("./motion/openani-ui-port").OpenaniUiPort;
   /** Len build (86 §B / 87): hide Together, Threads/External signals/Workflows/Screen changes,
    *  the two Threads filler lines and Developer Tools in the UI; the code and keys stay live. */
   hideSettings?: boolean;
@@ -508,6 +510,7 @@ export function createQuickControls({
   pushToTalkRow,
   clearLocalAccess,
   lenSettings,
+  openaniUi,
   hideSettings = false,
 }: QuickControlsOptions): QuickControls {
   const log = createLogger("quick-controls");
@@ -623,6 +626,7 @@ export function createQuickControls({
   // ── Motion page (mouth gain · motion switch rows · Playful reactions · excluded apps) ──
   const motionPage = createMotionPage({
     neuroMotionSettings,
+    openani: openaniUi,
     springboneSettings,
     gazeSettings,
     toolPanelsSettings,

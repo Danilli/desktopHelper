@@ -426,7 +426,8 @@ const en: Record<string, string> = {
   "relations.aria": "Relations on or off",
   "relations.note":
     "Drag to set how {name} feels toward each one. The change is logged as set by you; the daily cap does not apply.",
-  "relations.context_note": "→ sent to the agent's context; the agent can change it itself (rate_relation)",
+  "relations.context_note":
+    "→ sent to the agent's context; the agent can change it itself (rate_relation)",
   "relations.off_note":
     "Relations are off for every character: no one is rated, and the backend is told no relation. Stored values are kept.",
   "relations.not_rated": "Not rated yet",
@@ -724,7 +725,7 @@ const en: Record<string, string> = {
   "screenshot.request_foot_off":
     "Off by default. Turn on to let her look at your screen on request.",
   "screenshot.agent_note":
-    "Permissions let the agent see your screen when a task needs it; you choose in each request card (L2). Example: \"look at this window and point out the error\".",
+    'Permissions let the agent see your screen when a task needs it; you choose in each request card (L2). Example: "look at this window and point out the error".',
 
   // voice input
   "voice_input.label": "Voice input",
@@ -912,8 +913,30 @@ const en: Record<string, string> = {
     "Uses a masculine style for idle and dance animations. Sitting is unchanged, and head patting is turned off.",
   "masculine.aria": "Masculine motion style",
   "neuro_motion.label": "Neural motion (OpenANI-1)",
-  "neuro_motion.sub": "Runs the local OpenANI-1 producer for body motion while idle. Off by default.",
+  "neuro_motion.sub":
+    "Runs the local OpenANI-1 producer for body motion while idle. Off by default.",
   "neuro_motion.aria": "Neural motion (OpenANI-1)",
+  "neuro_motion.program_label": "Python executable",
+  "neuro_motion.args_label": "Arguments (one per line)",
+  "neuro_motion.preset_label": "Motion preset",
+  "neuro_motion.preset_calm": "Calm",
+  "neuro_motion.preset_lively": "Lively",
+  "neuro_motion.preset_weight_shift": "Weight shift",
+  "neuro_motion.fidelity_label": "Detail layers",
+  "neuro_motion.fidelity_face": "Face",
+  "neuro_motion.fidelity_gestures": "Gestures",
+  "neuro_motion.fidelity_speech": "Speech",
+  "neuro_motion.status_label": "Producer status",
+  "neuro_motion.state_off": "Off",
+  "neuro_motion.state_starting": "Starting",
+  "neuro_motion.state_ready": "Ready",
+  "neuro_motion.state_degraded": "Degraded",
+  "neuro_motion.state_error": "Error",
+  "neuro_motion.retry": "Retry",
+  "neuro_motion.stderr_tail": "Producer stderr (tail)",
+  "neuro_motion.save": "Save",
+  "neuro_motion.saved": "Saved",
+  "neuro_motion.save_error": "Could not save",
   "springbone.label": "Physics: authored VRM settings",
   "springbone.sub": "Uses the model's own cloak and hair physics instead of the coat_hair preset.",
   "springbone.aria": "Physics: authored VRM settings",

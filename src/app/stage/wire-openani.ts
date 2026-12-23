@@ -1,17 +1,21 @@
-/** Wires OpenANI-1 producer start/stop/status/sample and the SpringBone config into the renderer. */
+/** Wires OpenANI-1 producer start/stop/status/sample, event hooks and SpringBone into the renderer. */
 
 import type { ConfigStore } from "../../config/store";
 import type { NeuroMotionConfig, SpringboneConfig } from "../../config/user-config";
 import type { NeuroPoseRead, PoseFrame, SampleState } from "../../contract/openani";
 import {
   createOpenaniClient,
-  OPENANI_BONES,
   type OpenaniClient,
+  openaniBonesFor,
 } from "../../io/openani/openani-client";
 import type { Logger } from "../../logger";
 import type { Renderer } from "../../renderer";
 import type { NeuroPoseReader } from "../../renderer/motion/neuro/neuro-motion";
 import type { NeuroMotionSettingsStore } from "../../settings/avatar/neuro-motion-settings";
+import {
+  type OpenaniStatusStore,
+  toOpenaniUiStatus,
+} from "../../settings/avatar/openani-status-store";
 import type { SpringboneSettingsStore } from "../../settings/avatar/springbone-settings";
 
 export interface OpenaniWiringDeps {
@@ -23,9 +27,46 @@ export interface OpenaniWiringDeps {
   getAvatarUrl: () => string;
   /** Subscribes to a finished VRM load so a hotswap restarts the producer with the new avatar. */
   onVrmLoaded?: (cb: () => void) => () => void;
+  /** Live status for the settings window (mirrored over the cross-window bridge). */
+  status?: OpenaniStatusStore;
+  /** Retry presses from the settings window; the pet window owns the producer session. */
+  onRetry?: (cb: () => void) => () => void;
   log: Logger;
   register: (dispose: () => void) => void;
   client?: OpenaniClient;
+}
+
+/** YUI EmotionId → producer `state.reaction` (the producer scales gesture intensity by it). */
+export const OPENANI_REACTION_BY_EMOTION: Readonly<Record<string, string>> = {
+  happy: "Happy",
+  embarrassed: "Embarrassed",
+  sad: "Frustrated",
+  angry: "Irritated",
+  surprised: "Puzzled",
+  curious: "Puzzled",
+  thinking: "Puzzled",
+  neutral: "Neutral",
+  relaxed: "Neutral",
+  sleepy: "Neutral",
+};
+
+export function producerReaction(emotionId: string | null | undefined): string {
+  return OPENANI_REACTION_BY_EMOTION[emotionId ?? ""] ?? "Neutral";
+}
+
+/** YUI gesture names come from `ready.gestures`; the producer rejects unknown names. */
+const GESTURE_DURATION_SEC = 3;
+const GESTURE_COOLDOWN_MS = 1200;
+
+function arrayBufferToBase64(buffer: ArrayBuffer): string {
+  const bytes = new Uint8Array(buffer);
+  const chunk = 0x8000;
+  let binary = "";
+  for (let i = 0; i < bytes.length; i += chunk) {
+    const slice = bytes.subarray(i, Math.min(bytes.length, i + chunk));
+    binary += String.fromCharCode(...slice);
+  }
+  return btoa(binary);
 }
 
 export function wireOpenani(deps: OpenaniWiringDeps): void {
@@ -58,6 +99,10 @@ export function wireOpenani(deps: OpenaniWiringDeps): void {
   let latestAgeMs = 0;
   let ready = false;
   let faceReady = false;
+  let readyGestures: string[] = [];
+  let speaking = false;
+  let lastElapsedMs = 0;
+  let lastGestureAt = Number.NEGATIVE_INFINITY;
   let disposed = false;
 
   const reader: NeuroPoseReader = {
@@ -85,15 +130,27 @@ export function wireOpenani(deps: OpenaniWiringDeps): void {
     const st = neuroMotionSettings.get();
     return {
       pose: "Front",
-      activity: "Idle",
-      reaction: "Neutral",
+      activity: speaking ? "Speaking" : "Idle",
+      reaction: producerReaction(renderer.getCurrentEmotion?.() ?? "neutral"),
       contact: null,
       motion_preset: st.motion_preset ?? cfg.motion_preset,
       idle: cfg.idle,
     };
   }
 
+  function syncStatus(): void {
+    if (!deps.status || !client.status) return;
+    void client
+      .status()
+      .then((status) => {
+        deps.status?.set(status);
+      })
+      .catch(() => {});
+  }
+
   async function stopSession(): Promise<void> {
+    speaking = false;
+    readyGestures = [];
     if (!sessionId) return;
     const id = sessionId;
     sessionId = null;
@@ -104,6 +161,8 @@ export function wireOpenani(deps: OpenaniWiringDeps): void {
       await client.stop(id);
     } catch (err) {
       log.warn("openani_stop_failed", { error: String(err) });
+    } finally {
+      syncStatus();
     }
   }
 
@@ -118,7 +177,9 @@ export function wireOpenani(deps: OpenaniWiringDeps): void {
     try {
       const started = await client.start({
         avatarPath: deps.getAvatarUrl(),
-        bones: [...OPENANI_BONES],
+        // VRM 0.x files name the thumb joints Proximal/Intermediate/Distal; the producer filters
+        // its joints by exact raw humanoid names, so pass the matching spelling.
+        bones: openaniBonesFor(renderer.getAvatarMetaVersion?.() ?? null),
         program: cfg.program,
         args: cfg.args,
       });
@@ -127,8 +188,35 @@ export function wireOpenani(deps: OpenaniWiringDeps): void {
         return;
       }
       sessionId = started.session_id;
+      syncStatus();
     } catch (err) {
       log.warn("openani_start_failed", { error: String(err) });
+      syncStatus();
+    } finally {
+      sessionStarting = false;
+    }
+  }
+
+  /** Replays the last start from Rust (same program/args/avatar); used by the Retry button. */
+  async function retrySession(): Promise<void> {
+    if (sessionStarting) return;
+    sessionStarting = true;
+    try {
+      const started = await client.retry();
+      sessionId = started.session_id;
+      ready = false;
+      faceReady = false;
+      readyGestures = [];
+      latestPose = null;
+      speaking = false;
+      log.info("openani_retry", { session_id: started.session_id });
+      syncStatus();
+    } catch (err) {
+      // No stored start yet (e.g. program path was empty): fall back to a fresh start.
+      log.warn("openani_retry_failed", { error: String(err) });
+      sessionStarting = false;
+      await startSession();
+      return;
     } finally {
       sessionStarting = false;
     }
@@ -149,15 +237,83 @@ export function wireOpenani(deps: OpenaniWiringDeps): void {
   register(neuroMotionSettings.subscribe(syncEnabled));
   register(config.subscribeUser(syncEnabled));
 
-  // Status poll (ready / face / gestures).
+  if (deps.onRetry) {
+    const unsubRetry = deps.onRetry(() => {
+      void retrySession();
+    });
+    register(unsubRetry);
+  }
+
+  // ── Event hooks: gestures (tap/emotion) and TTS speech wav ──────────────
+  renderer.setOpenaniHooks?.({
+    gesture(name) {
+      const cfg = effectiveConfig();
+      if (!sessionId || !ready || !isEnabled()) return;
+      if (!cfg.fidelity.gestures || !neuroMotionSettings.get().gestures) return;
+      if (readyGestures.length > 0 && !readyGestures.includes(name)) return;
+      const now = performance.now();
+      if (now - lastGestureAt < GESTURE_COOLDOWN_MS) return;
+      lastGestureAt = now;
+      void client
+        .gesture(sessionId, name, Math.max(0, Math.round(lastElapsedMs)), GESTURE_DURATION_SEC)
+        .then((res) => {
+          if (res.accepted) log.info("openani_gesture", { name });
+        })
+        .catch((err) => log.warn("openani_gesture_failed", { name, error: String(err) }));
+    },
+    speech(wav, _durationMs) {
+      const cfg = effectiveConfig();
+      if (!sessionId || !ready || !isEnabled()) return;
+      if (!cfg.fidelity.speech || !neuroMotionSettings.get().speech) return;
+      if (wav.byteLength === 0) return;
+      let encoded: string;
+      try {
+        encoded = arrayBufferToBase64(wav);
+      } catch (err) {
+        log.warn("openani_speech_encode_failed", { error: String(err) });
+        return;
+      }
+      speaking = true;
+      const id = sessionId;
+      void client
+        .speech(id, "", Math.max(0, Math.round(lastElapsedMs)), encoded)
+        .then((res) => {
+          if (!res.accepted) speaking = false;
+        })
+        .catch((err) => {
+          speaking = false;
+          log.warn("openani_speech_failed", { error: String(err) });
+        });
+    },
+    clearSpeech() {
+      speaking = false;
+      if (!sessionId || !ready) return;
+      const id = sessionId;
+      void client.clearSpeech(id).catch((err) => {
+        log.warn("openani_clear_speech_failed", { error: String(err) });
+      });
+    },
+  });
+
+  // Status poll (ready / face / gestures / error); also adopts a session started by Retry.
   const statusTimer = setInterval(() => {
-    if (!sessionId) return;
     void client
       .status()
       .then((status) => {
-        if (!sessionId && status.state === "off") return;
+        if (disposed) return;
+        deps.status?.set(toOpenaniUiStatus(status));
+        if (status.session_id && status.session_id !== sessionId) {
+          sessionId = status.session_id;
+        }
+        if (status.state === "off" && !sessionId) {
+          ready = false;
+          faceReady = false;
+          readyGestures = [];
+          return;
+        }
         ready = status.state === "ready" || status.state === "degraded";
         faceReady = status.face === true;
+        readyGestures = status.gestures ?? [];
         if (status.state === "error") {
           log.warn("openani_error", { reason: status.reason ?? "unknown" });
         }
@@ -170,6 +326,7 @@ export function wireOpenani(deps: OpenaniWiringDeps): void {
   let lastPull = 0;
   let pulling = false;
   const unsubTick = renderer.onTick((ctx) => {
+    lastElapsedMs = ctx.elapsed * 1000;
     const now = performance.now();
     if (pulling || now - lastPull < 33) return;
     lastPull = now;
@@ -206,6 +363,7 @@ export function wireOpenani(deps: OpenaniWiringDeps): void {
   register(() => {
     disposed = true;
     renderer.setNeuroReader?.(null);
+    renderer.setOpenaniHooks?.(null);
     void stopSession();
   });
 }

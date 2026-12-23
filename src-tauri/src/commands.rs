@@ -198,6 +198,8 @@ pub fn handler() -> impl Fn(Invoke) -> bool + Send + Sync + 'static {
         #[cfg(desktop)]
         crate::openani::openani_start,
         #[cfg(desktop)]
+        crate::openani::openani_retry,
+        #[cfg(desktop)]
         crate::openani::openani_stop,
         #[cfg(desktop)]
         crate::openani::openani_status,

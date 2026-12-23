@@ -6,7 +6,11 @@
 
 import type { VRM } from "@pixiv/three-vrm";
 import * as THREE from "three";
-import type { NeuroPoseRead, PoseFrame } from "../../../contract/openani";
+import {
+  canonicalHumanoidBoneName,
+  type NeuroPoseRead,
+  type PoseFrame,
+} from "../../../contract/openani";
 import type { NeuroFace } from "../../expression/neuro-face/neuro-face";
 
 /** Ramp timings in ms: 300 ms in (spec 250–400), 200 ms out. */
@@ -19,6 +23,30 @@ export const NEURO_STALE_HOLD_MS = 500;
 export const NEURO_STALE_FALLBACK_MS = 1500;
 /** Consecutive layer exceptions treated as degraded. */
 export const NEURO_MAX_ERRORS = 3;
+
+/**
+ * Rotation between the producer's canonical basis (+X character left, +Y up, +Z toward viewer)
+ * and three-vrm's normalized-rig local frame. The normalized rig is built from the model's raw
+ * glTF rest transforms (`VRMHumanoidRig._setupTransforms`): VRM 1.0 files already rest in the
+ * canonical axes, but VRM 0.x files rest in a frame rotated π about Y (raw left = -X, raw front =
+ * -Z). three-vrm-animation applies the identical x/z sign flip to VRM 0.x rotation tracks, which
+ * is the conjugation below: q_rig = B^-1 · q_canonical · B.
+ */
+const VRM0_RIG_BASIS = new THREE.Quaternion(0, 1, 0, 0);
+const IDENTITY_QUAT = new THREE.Quaternion();
+
+export function rigBasisFor(metaVersion: string | null | undefined): THREE.Quaternion {
+  return metaVersion === "0" ? VRM0_RIG_BASIS.clone() : new THREE.Quaternion();
+}
+
+/** Conjugates a canonical-basis delta into the normalized rig's local frame (`B^-1 q B`). */
+export function canonicalDeltaToRigLocal(
+  delta: THREE.Quaternion,
+  basis: THREE.Quaternion,
+  out = new THREE.Quaternion(),
+): THREE.Quaternion {
+  return out.copy(basis).invert().multiply(delta).multiply(basis);
+}
 
 /** Bones the neuro layer never writes: the VRMA baseline keeps hips, legs, feet and eyes. */
 const PROTECTED_EXACT = new Set(["hips", "leftEye", "rightEye"]);
@@ -115,15 +143,113 @@ export function createNeuroLayer(deps: {
   function applyPose(vrm: VRM, pose: PoseFrame, weight: number, maxStepRad: number): void {
     const humanoid = vrm.humanoid;
     if (!humanoid) return;
-    for (const [name, tuple] of Object.entries(pose.rotations)) {
+    const metaVersion = (vrm as { meta?: { metaVersion?: string } }).meta?.metaVersion ?? null;
+    const basis = rigBasisFor(metaVersion);
+    const root = humanoid.normalizedHumanBonesRoot ?? null;
+
+    interface Target {
+      name: string;
+      node: THREE.Object3D;
+      /** Local delta in the rig frame relative to the nearest driven joint above. */
+      delta: THREE.Quaternion;
+    }
+
+    const entries: Target[] = [];
+    for (const [rawName, tuple] of Object.entries(pose.rotations)) {
+      const name = canonicalHumanoidBoneName(rawName, metaVersion);
       if (isProtectedNeuroBone(name)) continue;
       const q = quatFromTuple(tuple);
       if (!q) continue;
       const node = humanoid.getNormalizedBoneNode(name as never);
       if (!node) continue;
-      if (!originals.has(name)) originals.set(name, { node, quat: node.quaternion.clone() });
-      blendQuaternion(node.quaternion, q, weight, maxStepRad, tmp);
-      node.quaternion.copy(tmp);
+      entries.push({ name, node, delta: canonicalDeltaToRigLocal(q, basis) });
+    }
+    if (entries.length === 0) return;
+
+    // Snapshot the baseline rotations before writing anything: a child target may need the
+    // baseline rotation of an ancestor the producer does not drive (hips under spine).
+    const baseline = new Map<THREE.Object3D, THREE.Quaternion>();
+    const remember = (start: THREE.Object3D): void => {
+      let cur: THREE.Object3D | null = start;
+      while (cur && cur !== root) {
+        if (!baseline.has(cur)) baseline.set(cur, cur.quaternion.clone());
+        cur = cur.parent;
+      }
+    };
+    for (const e of entries) {
+      remember(e.node);
+      if (e.node.parent) remember(e.node.parent);
+    }
+
+    function baselineCumulative(node: THREE.Object3D): THREE.Quaternion {
+      const chain: THREE.Object3D[] = [];
+      let cur: THREE.Object3D | null = node;
+      while (cur && cur !== root) {
+        chain.push(cur);
+        cur = cur.parent;
+      }
+      const acc = new THREE.Quaternion();
+      for (let i = chain.length - 1; i >= 0; i -= 1) {
+        acc.multiply(baseline.get(chain[i]!) ?? IDENTITY_QUAT);
+      }
+      return acc;
+    }
+
+    const byName = new Map(entries.map((e) => [e.name, e]));
+    const drivenByNode = new Map<THREE.Object3D, string>();
+    for (const e of entries) drivenByNode.set(e.node, e.name);
+
+    // Cumulative rig-frame rotation each driven bone must reach: the producer states deltas
+    // relative to the nearest driven joint above, so the chain product reconstructs its absolute
+    // world delta (conjugated into the rig frame).
+    const totals = new Map<string, THREE.Quaternion>();
+    const computing = new Set<string>();
+    function totalFor(name: string): THREE.Quaternion {
+      const cached = totals.get(name);
+      if (cached) return cached;
+      const entry = byName.get(name)!;
+      if (computing.has(name)) return entry.delta; // defensive: a cyclic hierarchy is not valid
+      computing.add(name);
+      let aboveName: string | null = null;
+      let cur = entry.node.parent;
+      while (cur && cur !== root) {
+        const n = drivenByNode.get(cur);
+        if (n) {
+          aboveName = n;
+          break;
+        }
+        cur = cur.parent;
+      }
+      const total = new THREE.Quaternion();
+      if (aboveName) total.copy(totalFor(aboveName)).multiply(entry.delta);
+      else total.copy(entry.delta);
+      computing.delete(name);
+      totals.set(name, total);
+      return total;
+    }
+
+    const local = new THREE.Quaternion();
+    for (const e of entries) {
+      const targetTotal = totalFor(e.name);
+      // The node's local rotation is targetTotal relative to its immediate parent's rotation.
+      // When the producer skips the parent (hips) the parent keeps its VRMA baseline rotation,
+      // so divide it out — the producer's `spine` delta is already absolute in canonical space.
+      const parent = e.node.parent;
+      const parentName = parent && parent !== root ? drivenByNode.get(parent) : undefined;
+      const parentTotal = parentName
+        ? totalFor(parentName)
+        : parent && parent !== root
+          ? baselineCumulative(parent)
+          : IDENTITY_QUAT;
+      local.copy(parentTotal).invert().multiply(targetTotal);
+      if (!originals.has(e.name)) {
+        originals.set(e.name, {
+          node: e.node,
+          quat: (baseline.get(e.node) ?? e.node.quaternion).clone(),
+        });
+      }
+      blendQuaternion(e.node.quaternion, local, weight, maxStepRad, tmp);
+      e.node.quaternion.copy(tmp);
     }
   }
 

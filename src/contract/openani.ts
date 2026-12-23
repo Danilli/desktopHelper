@@ -2,6 +2,30 @@
 
 export type OpenaniState = "off" | "starting" | "ready" | "degraded" | "error";
 
+/**
+ * VRM 0.x humanoid thumb names → the VRM 1.0 names three-vrm's normalized rig uses (spec §3.6).
+ * The producer echoes the avatar's raw humanoid names, so on a VRM 0.x avatar its thumb deltas
+ * arrive as Proximal/Intermediate/Distal; the middle one (`Intermediate`) is not a VRM 1.0 name,
+ * and `Proximal` means VRM 1.0 `Metacarpal` (the root of the thumb chain). Six names: 2 hands × 3.
+ */
+export const VRM0_THUMB_ALIASES: Readonly<Record<string, string>> = {
+  leftThumbProximal: "leftThumbMetacarpal",
+  leftThumbIntermediate: "leftThumbProximal",
+  leftThumbDistal: "leftThumbDistal",
+  rightThumbProximal: "rightThumbMetacarpal",
+  rightThumbIntermediate: "rightThumbProximal",
+  rightThumbDistal: "rightThumbDistal",
+};
+
+/** Maps a producer bone name to the normalized-rig bone name; only VRM 0.x needs the thumb alias. */
+export function canonicalHumanoidBoneName(
+  name: string,
+  metaVersion: string | null | undefined,
+): string {
+  if (metaVersion !== "0") return name;
+  return VRM0_THUMB_ALIASES[name] ?? name;
+}
+
 export interface OpenaniStatus {
   state: OpenaniState;
   session_id?: string;

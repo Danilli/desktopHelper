@@ -1,12 +1,26 @@
 /** What the Motion page reads, each repainting at once, and only while the panel is open. */
 
 import { flushSync } from "react-dom";
+import type { NeuroMotionPreset } from "../../../../config/user-config";
 import type {
   createLipsyncSettings,
   LipsyncSettings,
 } from "../../../../settings/avatar/lipsync-settings";
 import type { ExcludedAppsSettings } from "../../../../settings/playful/excluded-apps-settings";
 import type { SwitchRowStore } from "../switches/store-switch-row";
+import type { OpenaniUiPort } from "./openani-ui-port";
+
+/** The swap of the neuro switch row plus the preset/fidelity fields the panel edits. */
+export interface NeuroMotionPort extends SwitchRowStore {
+  current?(): {
+    motion_preset: NeuroMotionPreset;
+    face: boolean;
+    gestures: boolean;
+    speech: boolean;
+  };
+  setPreset?(preset: NeuroMotionPreset): void;
+  setFidelity?(key: "face" | "gestures" | "speech", on: boolean): void;
+}
 
 type Subscribe = (cb: () => void) => () => void;
 type LipsyncStore = ReturnType<typeof createLipsyncSettings>;
@@ -28,8 +42,10 @@ export interface MotionPorts {
     setGain(gain: number): void;
   };
   /** Each motion switch row's store; an absent one's row is not rendered. */
-  neuroMotion?: SwitchRowStore;
+  neuroMotion?: NeuroMotionPort;
   springbone?: SwitchRowStore;
+  /** OpenANI-1 host panel (status, Retry, path/args, preset, fidelity); absent in bare tests. */
+  openani?: OpenaniUiPort;
   gaze?: SwitchRowStore;
   toolPanels?: SwitchRowStore;
   climb?: SwitchRowStore;
@@ -50,7 +66,8 @@ export interface MotionPorts {
 
 export function createMotionPorts(deps: {
   lipsync: LipsyncStore;
-  neuroMotionSettings?: SwitchRowStore;
+  neuroMotionSettings?: NeuroMotionPort;
+  openani?: OpenaniUiPort;
   springboneSettings?: {
     get(): { use_authored: boolean };
     setUseAuthored(on: boolean): void;
@@ -76,13 +93,14 @@ export function createMotionPorts(deps: {
     (subscribe: Subscribe): Subscribe =>
     (cb) =>
       subscribe(() => flushSync(cb));
-  const rowStore = (store: SwitchRowStore): SwitchRowStore => ({
+  const rowStore = <T extends SwitchRowStore>(store: T): T => ({
     ...store,
     subscribe: whileOpen(store.subscribe),
   });
   return {
     lipsync: { ...lipsync, subscribe: whileOpen(lipsync.subscribe) },
     neuroMotion: deps.neuroMotionSettings && rowStore(deps.neuroMotionSettings),
+    openani: deps.openani,
     springbone: deps.springboneSettings
       ? rowStore({
           get: () => ({ enabled: deps.springboneSettings!.get().use_authored }),

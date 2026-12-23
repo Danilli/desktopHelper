@@ -24,6 +24,7 @@ import { clampPixelRatio, watchPixelRatio } from "./camera/pixel-ratio";
 import { createCameraRig } from "./camera/rig";
 import type { ViewWindow } from "./camera/view-window";
 import { createEmotionCrossfade, type EmotionCrossfade } from "./expression/emotion-crossfade";
+import type { RenderEmotionSignal } from "./expression/emotion-resolver";
 import { createFaceBlink } from "./expression/face-blink";
 import { createFaceKeyLease } from "./expression/face-key-lease";
 import { createFaceLeases } from "./expression/face-leases";
@@ -46,6 +47,7 @@ import { createClipLibrary } from "./motion/clip/clip-library";
 import { createGrounding } from "./motion/grounding/grounding";
 import { createBottomEdgeIk } from "./motion/ik/bottom-edge-ik";
 import { createNeuroLayer } from "./motion/neuro/neuro-motion";
+import type { RenderMotionSignal } from "./motion/playback/motion-controller";
 import { createMotionPlayback } from "./motion/playback/motion-playback";
 import {
   createSpringboneOverride,
@@ -55,7 +57,14 @@ import { createRootYaw } from "./motion/yaw/root-yaw";
 import { createPinController, type PinController } from "./pin-controller";
 import { TOOL_PANELS_LAYER } from "./tool-panels/presentation";
 import { createToolPanelsParticipant } from "./tool-panels/tool-panels";
-import type { BoneOffsetFn, Renderer, RendererOptions, TickFn, VrmLoadResult } from "./types";
+import type {
+  BoneOffsetFn,
+  OpenaniRendererHooks,
+  Renderer,
+  RendererOptions,
+  TickFn,
+  VrmLoadResult,
+} from "./types";
 import { prepareVrm, readVrmMetaName } from "./vrm-loading";
 import { buildVrmParticipants, notifyVrmDisposed, notifyVrmLoaded } from "./vrm-participant";
 
@@ -426,6 +435,48 @@ export function createRenderer(options: RendererOptions): Renderer {
     resize();
   }
 
+  // ── OpenANI-1 event hooks ───────────────────────────────────────────────
+  // YUI motions and face emotions that map onto the producer's 8 gesture presets. Kept small and
+  // explicit; the wire layer ignores unsupported names and rate-limits repeats.
+  let openaniHooks: OpenaniRendererHooks | null = null;
+  const MOTION_GESTURES: Readonly<Record<string, string>> = {
+    hi_01: "wave",
+    hi_02: "wave",
+    happy: "heart",
+    laugh: "heart-send",
+    excited: "wave-both",
+    banzai: "wave-both",
+    peace: "wave-high",
+    shy: "heart-cheek",
+    embarrassed: "heart-cheek",
+    flustered: "heart-cheek",
+    body_tap: "hem",
+    body_tap_closer: "hem",
+    body_tap_distant: "hem",
+    head_pat: "hem",
+  };
+  const EMOTION_GESTURES: Readonly<Record<string, string>> = {
+    happy: "heart",
+    embarrassed: "heart-cheek",
+    relaxed: "wave",
+  };
+  function onMotionEvent(id: string): void {
+    const gesture = MOTION_GESTURES[id];
+    if (gesture) openaniHooks?.gesture?.(gesture);
+  }
+  function onEmotionEvent(id: string): void {
+    const gesture = EMOTION_GESTURES[id];
+    if (gesture) openaniHooks?.gesture?.(gesture);
+  }
+  function showFaceWithHooks(signal: RenderEmotionSignal) {
+    onEmotionEvent(signal.id);
+    return faces.show(signal);
+  }
+  function playMotionWithHooks(signal: RenderMotionSignal | null) {
+    if (signal?.id) onMotionEvent(signal.id);
+    return motion.playMotion(signal);
+  }
+
   return {
     loadVRM,
     onTick(fn) {
@@ -453,9 +504,9 @@ export function createRenderer(options: RendererOptions): Renderer {
       };
     },
     applyDirective(env) {
-      return routeDirective(env, { showFace: faces.show, playMotion: motion.playMotion });
+      return routeDirective(env, { showFace: showFaceWithHooks, playMotion: playMotionWithHooks });
     },
-    showFace: faces.show,
+    showFace: showFaceWithHooks,
     showFaceBeneath: faces.showBeneath,
     setRestingEmotion: faces.setRest,
     setFaceHoldMs: faces.setHoldMs,
@@ -466,7 +517,7 @@ export function createRenderer(options: RendererOptions): Renderer {
       mouth.stop();
     },
     setAmbientBlink: faceBlink.setAmbient,
-    playMotion: motion.playMotion,
+    playMotion: playMotionWithHooks,
     setMotionPaused: motion.setPaused,
     setMotionSpeed: motion.setSpeed,
     releaseKeptMotion: motion.releaseKept,
@@ -475,6 +526,11 @@ export function createRenderer(options: RendererOptions): Renderer {
     getCurrentMotion() {
       const cur = motion.current();
       return cur ? { id: cur.id, vrma_path: cur.vrma_path, kind: cur.kind } : null;
+    },
+    /** VRM meta version of the loaded avatar ("0" | "1"), null when nothing is loaded. */
+    getAvatarMetaVersion() {
+      const meta = currentVrm?.meta as { metaVersion?: string } | undefined;
+      return meta?.metaVersion ?? null;
     },
     setMotionRegistry(registry) {
       motionRegistry = registry;
@@ -584,6 +640,18 @@ export function createRenderer(options: RendererOptions): Renderer {
     },
     setNeuroReader(reader) {
       neuro.setReader(reader);
+    },
+    setOpenaniHooks(hooks) {
+      openaniHooks = hooks;
+    },
+    getCurrentEmotion() {
+      return faces.current();
+    },
+    openaniSpeechAudio(wav, durationMs) {
+      openaniHooks?.speech?.(wav, durationMs);
+    },
+    openaniSpeechClear() {
+      openaniHooks?.clearSpeech?.();
     },
     setGaze(next) {
       gaze.setConfig(next);

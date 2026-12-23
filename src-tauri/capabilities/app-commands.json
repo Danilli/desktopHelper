@@ -60,6 +60,7 @@
     "allow-thread-read",
     "allow-terminal-snapshot",
     "allow-openani-start",
+    "allow-openani-retry",
     "allow-openani-stop",
     "allow-openani-status",
     "allow-openani-sample",

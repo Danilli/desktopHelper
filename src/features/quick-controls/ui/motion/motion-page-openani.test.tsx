@@ -1,0 +1,126 @@
+// @vitest-environment jsdom
+/** Motion page: OpenANI-1 settings panel (status, Retry, path/args, preset, fidelity). */
+
+import { fireEvent, waitFor, within } from "@testing-library/react";
+import { act } from "react";
+import { afterEach, describe, expect, it, vi } from "vitest";
+import type { NeuroMotionConfig } from "../../../../config/user-config";
+import { defaultNeuroMotionConfig } from "../../../../config/user-config";
+import type { Logger } from "../../../../logger";
+import { createLipsyncSettings } from "../../../../settings/avatar/lipsync-settings";
+import { createNeuroMotionSettings } from "../../../../settings/avatar/neuro-motion-settings";
+import {
+  createOpenaniStatusStore,
+  type OpenaniStatusStore,
+} from "../../../../settings/avatar/openani-status-store";
+import { createFlagSettings } from "../../../../settings/persisted-store";
+import { createExcludedAppsSettings } from "../../../../settings/playful/excluded-apps-settings";
+import { setLocale } from "../../../../ui/i18n";
+import { renderPage } from "../test-helpers";
+import { createMotionPage } from "./motion-page";
+import type { OpenaniUiPort } from "./openani-ui-port";
+
+(globalThis as { IS_REACT_ACT_ENVIRONMENT?: boolean }).IS_REACT_ACT_ENVIRONMENT = true;
+
+const pages: { unmount(): void }[] = [];
+
+afterEach(() => {
+  act(() => {
+    for (const page of pages.splice(0)) page.unmount();
+  });
+  document.body.innerHTML = "";
+});
+
+function build(openaniUi: OpenaniUiPort) {
+  const neuroMotionSettings = createNeuroMotionSettings();
+  const log = { debug: vi.fn(), info: vi.fn(), warn: vi.fn(), error: vi.fn() } satisfies Logger;
+  const page = renderPage(
+    createMotionPage({
+      windows: false,
+      idleThrottleSettings: createFlagSettings(true),
+      stepAsidePresentationsSettings: createFlagSettings(true),
+      lipsync: createLipsyncSettings({ storage: { load: () => null, save: () => {} } }),
+      playfulReactionsSettings: createFlagSettings(true),
+      excludedAppsSettings: createExcludedAppsSettings(),
+      neuroMotionSettings,
+      openani: openaniUi,
+      listOpenApps: async () => [],
+      onPreview: vi.fn(),
+      onPreviewEnd: vi.fn(),
+      log,
+    }),
+  );
+  pages.push(page);
+  return { page, neuroMotionSettings };
+}
+
+describe("Motion page — OpenANI-1 panel", () => {
+  it("shows status, reason and stderr tail, and Retry calls the port", async () => {
+    setLocale("en");
+    const status: OpenaniStatusStore = createOpenaniStatusStore();
+    status.set({ state: "error", reason: "program not found", stderr_tail: ["line a", "line b"] });
+    const retry = vi.fn();
+    const saveConfig = vi.fn(async () => {});
+    const { page } = build({
+      status,
+      retry,
+      loadConfig: async () => defaultNeuroMotionConfig(),
+      saveConfig,
+    });
+
+    const block = within(page.el).getByRole("status");
+    expect(block.textContent).toContain("Error");
+    expect(block.textContent).toContain("program not found");
+    expect(block.textContent).toContain("line b");
+
+    act(() => fireEvent.click(within(block).getByRole("button", { name: "Retry" })));
+    expect(retry).toHaveBeenCalledTimes(1);
+
+    act(() => status.set({ state: "ready", ready_ms: 1200 }));
+    expect(within(page.el).getByRole("status").textContent).toContain("Ready");
+  });
+
+  it("loads path/args from user.json, edits preset and fidelity, and saves back", async () => {
+    setLocale("en");
+    const status = createOpenaniStatusStore();
+    const saveConfig = vi.fn(async (_next: NeuroMotionConfig) => {});
+    const config: NeuroMotionConfig = {
+      ...defaultNeuroMotionConfig(),
+      program: "D:\\venv\\python.exe",
+      args: ["producer.py", "--avatar", "{avatar}"],
+    };
+    const { page, neuroMotionSettings } = build({
+      status,
+      retry: vi.fn(),
+      loadConfig: async () => config,
+      saveConfig,
+    });
+
+    const program = (await within(page.el).findByLabelText(
+      "Python executable",
+    )) as HTMLInputElement;
+    expect(program.value).toBe("D:\\venv\\python.exe");
+    const args = within(page.el).getByLabelText("Arguments (one per line)") as HTMLTextAreaElement;
+    expect(args.value).toBe("producer.py\n--avatar\n{avatar}");
+
+    act(() => fireEvent.change(program, { target: { value: "D:\\new\\python.exe" } }));
+    const preset = within(page.el).getByLabelText("Motion preset") as HTMLSelectElement;
+    act(() => fireEvent.change(preset, { target: { value: "lively" } }));
+    expect(neuroMotionSettings.get().motion_preset).toBe("lively");
+
+    const speech = within(page.el).getByRole("checkbox", { name: "Speech" }) as HTMLInputElement;
+    act(() => fireEvent.click(speech));
+    expect(neuroMotionSettings.get().speech).toBe(false);
+
+    act(() => fireEvent.click(within(page.el).getByRole("button", { name: "Save" })));
+    await waitFor(() => expect(saveConfig).toHaveBeenCalledTimes(1));
+    const saved = saveConfig.mock.calls[0]![0];
+    expect(saved.program).toBe("D:\\new\\python.exe");
+    expect(saved.args).toEqual(["producer.py", "--avatar", "{avatar}"]);
+    expect(saved.motion_preset).toBe("lively");
+    expect(saved.fidelity.speech).toBe(false);
+    // Untouched fields survive the save.
+    expect(saved.idle).toEqual(config.idle);
+    expect(saved.timing).toEqual(config.timing);
+  });
+});

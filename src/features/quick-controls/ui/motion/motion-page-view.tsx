@@ -8,6 +8,7 @@ import { StoreSwitchRow } from "../switches/store-switch-row";
 import type { GainPreview } from "./gain/gain-preview";
 import { GainRow } from "./gain/gain-row";
 import type { MotionPorts } from "./motion-ports";
+import { NeuroSettingsPanel } from "./neuro-settings-panel";
 import { ExcludedAppsGroup } from "./playful/excluded-apps-group";
 
 interface MotionPageViewProps {
@@ -171,6 +172,9 @@ export function MotionPageView({ ports, preview, log, windows, revision }: Motio
             />
           ) : null}
         </div>
+        {ports.openani ? (
+          <NeuroSettingsPanel openani={ports.openani} neuro={ports.neuroMotion} log={log} />
+        ) : null}
       </div>
       <div className="yui-sec">
         <SectionHead title={t("playful.section")} />

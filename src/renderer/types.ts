@@ -18,6 +18,17 @@ import type { HeldPillEvent, HeldPillPresentation } from "./held-pill/presentati
 import type { BoneOffsets } from "./motion/bone-offsets/bone-offsets";
 import type { NeuroPoseReader } from "./motion/neuro/neuro-motion";
 import type { RenderMotionSignal } from "./motion/playback/motion-controller";
+
+/** OpenANI-1 producer hooks the renderer calls on YUI events (gesture/emotion, TTS wav). */
+export interface OpenaniRendererHooks {
+  /** A YUI motion or emotion that maps to one of the producer's 8 built-in gestures. */
+  gesture?(name: string): void;
+  /** TTS audio about to play: PCM16 wav bytes and the clip length. */
+  speech?(wav: ArrayBuffer, durationMs: number): void;
+  /** Playback cancelled: tell the producer to clear its speech window. */
+  clearSpeech?(): void;
+}
+
 import type { MotionChangeEvent, MotionClaim } from "./motion/playback/motion-playback";
 import type { PeekTarget } from "./pin-controller";
 import type {
@@ -352,6 +363,16 @@ export interface Renderer {
   setSpringbone?(config: SpringboneConfig): void;
   /** Supplies the OpenANI-1 pose reader; null keeps the neuro layer passive. */
   setNeuroReader?(reader: NeuroPoseReader | null): void;
+  /** VRM meta version of the loaded avatar ("0" | "1"), null when nothing is loaded. */
+  getAvatarMetaVersion?(): string | null;
+  /** Registers the OpenANI-1 event hooks; null on teardown. */
+  setOpenaniHooks?(hooks: OpenaniRendererHooks | null): void;
+  /** Emotion currently on her face (top lease, else rest, else neutral). */
+  getCurrentEmotion?(): EmotionId;
+  /** Forwards TTS playback audio to the OpenANI-1 producer (no-op without hooks). */
+  openaniSpeechAudio?(wav: ArrayBuffer, durationMs: number): void;
+  /** Tells the OpenANI-1 producer that speech playback was cancelled. */
+  openaniSpeechClear?(): void;
   /** Replace the cursor-gaze tracking thresholds; applies from the next frame. */
   setGaze(gaze: GazeKnobs): void;
   /** Hold or release a conversation phase; the gaze arbitrator resolves their priority. */

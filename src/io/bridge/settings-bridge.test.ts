@@ -218,6 +218,13 @@ const rows: Record<keyof typeof channels, Row> = {
     ...same({ sendId: "s1", preset: "p2" }),
   },
   CharacterMenu: { name: "yui://character-menu", scope: "shared", ...same(MENU_OPEN) },
+  OpenaniStatus: {
+    name: "yui://openani-status",
+    scope: "shared",
+    ...same({ state: "ready", ready_ms: 1200 }),
+  },
+  OpenaniStatusAsk: { name: "yui://openani-status-ask", scope: "shared", ...none },
+  OpenaniRetry: { name: "yui://openani-retry", scope: "shared", settled: true, ...none },
 };
 
 type Method = (...args: unknown[]) => unknown;

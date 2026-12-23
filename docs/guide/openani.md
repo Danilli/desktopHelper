@@ -8,12 +8,14 @@ The producer is a separate Python program and is not bundled with the app.
 
 1. Create a Python 3.12 virtual environment at `D:\hermes\openani-venv` with CPU PyTorch, numpy, scipy and safetensors.
 2. Place the OpenANImates `models/openani-1` folder beside it at `D:\hermes\openanimates\models\openani-1`.
-3. On first enable, download the weights from Hugging Face `howdeploy/OpenANI-1`: `openani-1-body.safetensors` (about 119 MB) and `openani-1-face.safetensors` (about 22 MB). Weights are never stored in this repository.
+3. Download the weights from Hugging Face `howdeploy/OpenANI-1` with `python scripts/openani/download_weights.py --dir <path>`. The producer also downloads missing weights itself on first enable. Weights are never stored in this repository.
 
 | Item | License | Credit |
 | --- | --- | --- |
 | OpenANI-1 weights and inference | Apache-2.0 | OpenANI-1 authors |
 | OpenANImates producer code | MIT | OpenANImates authors |
+
+Full Apache-2.0 text and the OpenANI-1 NOTICE are in `third_party/openani-1/`.
 
 ## Settings
 

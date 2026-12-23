@@ -56,6 +56,7 @@ import { createWindowActiveHours, wireFocusEnded } from "../features/active-hour
 import { createPetCharacterMenuRelay, openCharacterMenuWindow } from "../features/character-menu";
 import { createAllCommandsWire } from "../features/local-access";
 import { createMainThreads, wireThreadReactions, wireThreadsChip } from "../features/threads";
+import { publishState } from "../io/bridge/core/state-mirror";
 import { configureTrace } from "../io/chat/record/trace";
 import { appendRecord } from "../io/chat/record/turn-record-log";
 import { micSettingsOpener } from "../io/voice/open-mic-settings";
@@ -68,6 +69,7 @@ import { createDevtoolsWindowOpener } from "../io/window/openers/devtools-window
 import { createSettingsWindowOpener } from "../io/window/openers/settings-window";
 import { excludeOwnOriginFromCorsFetch } from "../io/window/own-origin-fetch";
 import { createLogger, initLogger } from "../logger";
+import { createOpenaniStatusStore } from "../settings/avatar/openani-status-store";
 import { chatPresetOf } from "../settings/backend/chat-provider-presets";
 import {
   createClickThroughSettings,
@@ -272,6 +274,15 @@ async function bootstrap(): Promise<BootstrapHandle> {
   });
   const { vrmSelection, loadVrmSerialized } = vrm;
   const { speakerSelection } = speaker;
+  const openaniStatus = createOpenaniStatusStore();
+  register(
+    publishState({
+      get: openaniStatus.get,
+      subscribe: (cb) => openaniStatus.subscribe((value) => cb(value)),
+      emit: (value) => windowBridge.emitOpenaniStatus(value),
+      onAsk: windowBridge.onOpenaniStatusAsk,
+    }),
+  );
   wireOpenani({
     renderer,
     neuroMotionSettings: settingsStores.neuroMotionSettings,
@@ -279,6 +290,8 @@ async function bootstrap(): Promise<BootstrapHandle> {
     config,
     getAvatarUrl: () => vrmSelection.getActive().url,
     onVrmLoaded: vrm.onVrmLoaded,
+    status: openaniStatus,
+    onRetry: windowBridge.onOpenaniRetry,
     log,
     register,
   });

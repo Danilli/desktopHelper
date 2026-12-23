@@ -21,11 +21,13 @@ import {
   createSettingsStage,
   type LenSettingsPort,
   listOpenApps,
+  type OpenaniUiPort,
 } from "../../features/quick-controls";
 import { createStepAsideClient } from "../../features/step-aside";
 import { createSettingsMotionsSection } from "../../features/user-motions/settings-window";
 import { importVrmFromFile, removeUserVrm } from "../../io/assets/vrm-import";
 import { importVrmaFiles, removeUserVrma } from "../../io/assets/vrma-import";
+import { createStateMirror } from "../../io/bridge/core/state-mirror";
 import { createDelegationHistory } from "../../io/bridge/delegations/delegation-history";
 import { createMirroredDelegations } from "../../io/bridge/delegations/delegations-bridge";
 import { createSettingsBridge } from "../../io/bridge/settings-bridge";
@@ -41,6 +43,7 @@ import {
   wireStorageSync,
 } from "../../io/window/openers/settings-window";
 import { createLogger } from "../../logger";
+import type { OpenaniUiStatus } from "../../settings/avatar/openani-status-store";
 import { createStageMood } from "../../settings/mood/stage-mood";
 import type { PageRequest } from "../../settings/panels/settings-pages";
 import { presetIdForWindow } from "../../settings/preset/active-preset";
@@ -284,6 +287,26 @@ export async function wireSettingsWindow(deps: {
     log: (event, data) => log.info(event, data),
   };
 
+  // OpenANI-1 panel: live status mirrored from the pet window, Retry routed to it, and the
+  // program/args/preset/fidelity fields read and written through user.json.
+  const openaniStatusMirror = createStateMirror<OpenaniUiStatus>({
+    initial: { state: "off" },
+    on: (cb) => bridge.onOpenaniStatus((value) => cb(value as OpenaniUiStatus)),
+    ask: bridge.emitOpenaniStatusAsk,
+  });
+  register(openaniStatusMirror.dispose);
+  const openaniUi: OpenaniUiPort = {
+    status: openaniStatusMirror,
+    retry: () => {
+      void bridge.emitOpenaniRetry();
+    },
+    loadConfig: async () => (await lenSettings.loadUser()).config.neuro_motion,
+    saveConfig: async (next) => {
+      const loaded = await lenSettings.loadUser();
+      await lenSettings.saveUser({ ...loaded.config, neuro_motion: next });
+    },
+  };
+
   // Read once: a locale change rebuilds the panel, and the page stays until the window closes.
   const openOnConnection = opensOnConnection(shared.getEndpoints());
   const localAccess = createSettingsLocalAccessClient();
@@ -393,6 +416,7 @@ export async function wireSettingsWindow(deps: {
       lipsync: lipsyncSettings,
       neuroMotionSettings,
       springboneSettings,
+      openaniUi,
       vad: vadSettings,
       fillerSettings,
       ttsParamsSettings,

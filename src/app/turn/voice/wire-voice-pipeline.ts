@@ -41,6 +41,8 @@ type VoiceRenderer = Pick<
   | "playMotion"
   | "endStateMotion"
   | "setAttentionPhase"
+  | "openaniSpeechAudio"
+  | "openaniSpeechClear"
 >;
 
 type VoiceSurfaces = Pick<
@@ -246,7 +248,26 @@ export function wireVoicePipeline(deps: VoicePipelineDeps): VoicePipeline {
     },
     onUtteranceEnd: deps.onUtteranceEnd,
     pipeline: {
-      sink: createWebAudioSink({ getGain: () => deps.lipsyncSettings.get().gain }),
+      sink: (() => {
+        const base = createWebAudioSink({ getGain: () => deps.lipsyncSettings.get().gain });
+        // OpenANI-1 wants the wav path before playback starts; hand it the clip at onStart and tell
+        // it to clear its speech window when playback is cancelled (interrupt/stop/dispose).
+        return {
+          play: (
+            wav: ArrayBuffer,
+            onAmplitude?: (mouthOpen: number) => void,
+            onStart?: (durationMs: number) => void,
+          ) =>
+            base.play(wav, onAmplitude, (durationMs) => {
+              deps.renderer.openaniSpeechAudio?.(wav, durationMs);
+              onStart?.(durationMs);
+            }),
+          stop: () => {
+            deps.renderer.openaniSpeechClear?.();
+            base.stop();
+          },
+        };
+      })(),
       gate: createVoiceGate({ enabled: () => deps.oneVoiceSettings.get().enabled }),
       maxInflight: () => deps.getEndpoints().tts_max_inflight ?? 1,
       synth,

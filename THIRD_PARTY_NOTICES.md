@@ -121,8 +121,9 @@ retarget, не зависящий от модели).
 | Лицензия | Веса и инференс — Apache-2.0; код OpenANImates — MIT |
 | Что взято | Внешний Python-producer `openani_producer.py` и веса `howdeploy/OpenANI-1` (в репозиторий не входят, скачиваются отдельно) |
 
-Полный текст лицензии Apache-2.0 и NOTICE OpenANI-1 прикладываются при скачивании весов; кредит
-OpenANImates (MIT) указан в [`docs/guide/openani.md`](docs/guide/openani.md).
+Полные тексты лицензии Apache-2.0 и NOTICE OpenANI-1 лежат в [`third_party/openani-1/LICENSE`](third_party/openani-1/LICENSE)
+и [`third_party/openani-1/NOTICE`](third_party/openani-1/NOTICE). Кредит OpenANImates (MIT) указан в
+[`docs/guide/openani.md`](docs/guide/openani.md).
 
 ## 6. Программные зависимости и прочие файлы
 

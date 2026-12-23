@@ -17,6 +17,8 @@ import {
 import { createLogger } from "../../logger";
 import type { BasePace } from "../../settings/active-hours/base-pace-settings";
 import { PACES } from "../../settings/active-hours/spans";
+import type { OpenaniUiStatus } from "../../settings/avatar/openani-status-store";
+import { toOpenaniUiStatus } from "../../settings/avatar/openani-status-store";
 import type { SettingsFocus, SettingsPage } from "../../settings/panels/settings-pages";
 import { isSettingsFocus, isSettingsPage } from "../../settings/panels/settings-pages";
 import { isRestChoice, type RestChoice, type RestState } from "../../settings/rest/rest-choices";
@@ -192,7 +194,10 @@ export type CharacterMenuAction =
   | { action: "pace"; value: BasePace }
   | { action: "settings"; value?: "body" | "voice" }
   | { action: "threads"; value: ThreadsTab }
-  | { action: "stepAside" | "reset" | "turnOff" | "quit" | "lenActions" | "dances"; value?: undefined }
+  | {
+      action: "stepAside" | "reset" | "turnOff" | "quit" | "lenActions" | "dances";
+      value?: undefined;
+    }
   | { action: "take"; value: "left" | "right" }
   | { action: "putBack"; value?: undefined }
   | { action: "hover"; value: "slot" | "held" | null };
@@ -878,6 +883,19 @@ export const channels = {
       }
     },
   },
+  /** OpenANI-1 host status, owned by the pet window and mirrored into the settings window. */
+  OpenaniStatus: {
+    name: "yui://openani-status",
+    scope: "shared",
+    read(value, deliver) {
+      if (value && typeof value === "object") deliver(toOpenaniUiStatus(value as OpenaniUiStatus));
+    },
+    mirror: { ask: "OpenaniStatusAsk" as const, initial: { state: "off" } as OpenaniUiStatus },
+  },
+  /** A settings window asking the pet window for its current OpenANI-1 status. */
+  OpenaniStatusAsk: { name: "yui://openani-status-ask", scope: "shared" },
+  /** The settings window's Retry press: the pet window owns the producer session and restarts it. */
+  OpenaniRetry: { name: "yui://openani-retry", scope: "shared", settled: true },
   /** The Character menu window's opens, closes and picks; delivered to every window, receivers filter on `id`. */
   CharacterMenu: {
     name: "yui://character-menu",

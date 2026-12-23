@@ -52,6 +52,7 @@ pub const SUPPORTED_BONES: &[&str] = &[
     "rightToes",
     "leftThumbMetacarpal",
     "leftThumbProximal",
+    "leftThumbIntermediate",
     "leftThumbDistal",
     "leftIndexProximal",
     "leftIndexIntermediate",
@@ -67,6 +68,7 @@ pub const SUPPORTED_BONES: &[&str] = &[
     "leftLittleDistal",
     "rightThumbMetacarpal",
     "rightThumbProximal",
+    "rightThumbIntermediate",
     "rightThumbDistal",
     "rightIndexProximal",
     "rightIndexIntermediate",
@@ -416,10 +418,21 @@ impl HostState {
     }
 }
 
+/// The parameters of the most recent `start` attempt, kept so `openani_retry` can replay them.
+#[derive(Clone)]
+struct StoredStart {
+    avatar_path: String,
+    bones: Vec<String>,
+    program: String,
+    args: Vec<String>,
+    env: HashMap<String, String>,
+}
+
 #[derive(Clone)]
 pub struct OpenaniHost {
     inner: Arc<Mutex<HostState>>,
     counter: Arc<AtomicU64>,
+    last_start: Arc<Mutex<Option<StoredStart>>>,
 }
 
 static HOST: OnceLock<Arc<OpenaniHost>> = OnceLock::new();
@@ -429,6 +442,7 @@ pub fn host() -> Arc<OpenaniHost> {
         Arc::new(OpenaniHost {
             inner: Arc::new(Mutex::new(HostState::new())),
             counter: Arc::new(AtomicU64::new(1)),
+            last_start: Arc::new(Mutex::new(None)),
         })
     })
     .clone()
@@ -457,6 +471,17 @@ impl OpenaniHost {
         app_data_vrms: Option<&Path>,
         resource_vrms: Option<&Path>,
     ) -> Result<(String, HostStateKind), String> {
+        // Remember the last start parameters so a retry can replay them verbatim.
+        {
+            let mut last = self.last_start.lock().unwrap();
+            *last = Some(StoredStart {
+                avatar_path: avatar_path.to_string(),
+                bones: bones.to_vec(),
+                program: program.to_string(),
+                args: args.to_vec(),
+                env: env.clone(),
+            });
+        }
         let resolved_avatar = match resolve_avatar_path(avatar_path, app_data_vrms, resource_vrms) {
             Ok(p) => p,
             Err(e) => {
@@ -636,40 +661,37 @@ impl OpenaniHost {
             tauri::async_runtime::spawn(async move {
                 loop {
                     tokio::time::sleep(Duration::from_millis(50)).await;
-                    let alive = {
-                        let mut st = host.inner.lock().unwrap();
-                        if st.session_id.as_deref() != Some(id.as_str()) {
-                            false
-                        } else {
-                            if let Some(since) = st.pending_since {
-                                if since.elapsed() >= SAMPLE_TIMEOUT {
-                                    st.pending_time = None;
-                                    st.pending_since = None;
-                                    if st.state == HostStateKind::Ready {
-                                        st.state = HostStateKind::Degraded;
-                                        st.reason = Some("sample timeout".into());
-                                    }
-                                }
-                            }
-                            if let Some(at) = st.last_pose_at {
-                                if at.elapsed() >= STALE_FALLBACK
-                                    && st.state == HostStateKind::Ready
-                                {
-                                    st.state = HostStateKind::Degraded;
-                                    st.reason = Some("stale pose".into());
-                                }
-                            }
-                            host.pump_sample_locked(&mut st);
-                            true
-                        }
-                    };
-                    if !alive {
+                    if !host.watchdog_check(&id) {
                         break;
                     }
                 }
             });
         }
         Ok((session_id, HostStateKind::Starting))
+    }
+
+    /// Replays the most recent `start` call with its original parameters.
+    pub async fn retry(
+        &self,
+        app_data_vrms: Option<&Path>,
+        resource_vrms: Option<&Path>,
+    ) -> Result<(String, HostStateKind), String> {
+        let stored = self
+            .last_start
+            .lock()
+            .unwrap()
+            .clone()
+            .ok_or_else(|| "no previous start to retry".to_string())?;
+        self.start(
+            &stored.avatar_path,
+            &stored.bones,
+            &stored.program,
+            &stored.args,
+            &stored.env,
+            app_data_vrms,
+            resource_vrms,
+        )
+        .await
     }
 
     fn push_stderr(&self, id: &str, line: String) {
@@ -800,6 +822,33 @@ impl OpenaniHost {
         st.pending_time = None;
         st.pending_since = None;
         st.queued_time = None;
+    }
+
+    /// Synchronous watchdog tick: degrades Ready on a sample timeout or stale pose.
+    /// Returns false when the session id no longer matches (the loop should exit).
+    fn watchdog_check(&self, id: &str) -> bool {
+        let mut st = self.inner.lock().unwrap();
+        if st.session_id.as_deref() != Some(id) {
+            return false;
+        }
+        if let Some(since) = st.pending_since {
+            if since.elapsed() >= SAMPLE_TIMEOUT {
+                st.pending_time = None;
+                st.pending_since = None;
+                if st.state == HostStateKind::Ready {
+                    st.state = HostStateKind::Degraded;
+                    st.reason = Some("sample timeout".into());
+                }
+            }
+        }
+        if let Some(at) = st.last_pose_at {
+            if at.elapsed() >= STALE_FALLBACK && st.state == HostStateKind::Ready {
+                st.state = HostStateKind::Degraded;
+                st.reason = Some("stale pose".into());
+            }
+        }
+        self.pump_sample_locked(&mut st);
+        true
     }
 
     /// Sends the latest queued sample when nothing is in flight.
@@ -1032,6 +1081,21 @@ pub async fn openani_start(
 }
 
 #[tauri::command]
+pub async fn openani_retry(app: tauri::AppHandle) -> Result<StartResponse, String> {
+    use tauri::Manager;
+    let app_data_vrms = app.path().app_data_dir().ok().map(|d| d.join("vrms"));
+    let resource_vrms = app.path().resource_dir().ok().map(|d| d.join("vrms"));
+    let host = host();
+    let (session_id, state) = host
+        .retry(app_data_vrms.as_deref(), resource_vrms.as_deref())
+        .await?;
+    Ok(StartResponse {
+        session_id,
+        state: state.as_str().to_string(),
+    })
+}
+
+#[tauri::command]
 pub async fn openani_stop(session_id: String) -> Result<serde_json::Value, String> {
     let host = host();
     let matches = {
@@ -1081,13 +1145,35 @@ pub fn openani_speech(
     session_id: String,
     wav_path: String,
     start_ms: u64,
+    wav_base64: Option<String>,
 ) -> AcceptedResponse {
-    if wav_path.trim().is_empty() {
-        return AcceptedResponse { accepted: false };
-    }
+    use base64::Engine as _;
+    let resolved_path = if let Some(encoded) = wav_base64.filter(|s| !s.trim().is_empty()) {
+        // TTS audio arrives as bytes in the webview: write it to a temp `openani-speech-*.wav`
+        // (the name pattern the producer deletes after reading) and forward that path.
+        let payload = encoded.rsplit(',').next().unwrap_or(&encoded).trim();
+        let bytes = match base64::engine::general_purpose::STANDARD.decode(payload) {
+            Ok(b) => b,
+            Err(_) => return AcceptedResponse { accepted: false },
+        };
+        let file = std::env::temp_dir().join(format!(
+            "openani-speech-{}-{}.wav",
+            std::process::id(),
+            now_ms()
+        ));
+        if std::fs::write(&file, bytes).is_err() {
+            return AcceptedResponse { accepted: false };
+        }
+        file.to_string_lossy().to_string()
+    } else {
+        if wav_path.trim().is_empty() {
+            return AcceptedResponse { accepted: false };
+        }
+        wav_path
+    };
     let line = serde_json::json!({
         "type": "speech",
-        "wav_path": wav_path,
+        "wav_path": resolved_path,
         "start_ms": start_ms,
     })
     .to_string();
@@ -1316,5 +1402,211 @@ mod tests {
         assert!(ENV_ALLOWLIST.contains(&"PATH"));
         assert!(ENV_ALLOWLIST.contains(&"HF_TOKEN"));
         assert!(!ENV_ALLOWLIST.contains(&"RANDOM_SECRET"));
+    }
+
+    fn test_host() -> OpenaniHost {
+        OpenaniHost {
+            inner: Arc::new(Mutex::new(HostState::new())),
+            counter: Arc::new(AtomicU64::new(1)),
+            last_start: Arc::new(Mutex::new(None)),
+        }
+    }
+
+    /// Builds a host whose producer already reported `ready`, exposing its stdin tx for observation.
+    fn ready_host_with_tx() -> (OpenaniHost, tokio::sync::mpsc::UnboundedReceiver<String>) {
+        let host = test_host();
+        let (tx, rx) = tokio::sync::mpsc::unbounded_channel::<String>();
+        {
+            let mut st = host.inner.lock().unwrap();
+            st.session_id = Some("s1".to_string());
+            st.state = HostStateKind::Starting;
+            st.started_at = Some(Instant::now());
+            st.tx = Some(tx);
+        }
+        host.on_stdout_line(
+            "s1",
+            r#"{"type":"ready","version":1,"face":true,"gestures":["wave"]}"#,
+        );
+        (host, rx)
+    }
+
+    #[test]
+    fn ready_message_transitions_to_ready() {
+        let (host, _rx) = ready_host_with_tx();
+        let st = host.inner.lock().unwrap();
+        assert_eq!(st.state, HostStateKind::Ready);
+        assert!(st.face);
+        assert_eq!(st.gestures, vec!["wave".to_string()]);
+        assert!(st.reason.is_none());
+    }
+
+    #[test]
+    fn sample_sets_pending_and_returns_null_before_pose() {
+        let (host, mut rx) = ready_host_with_tx();
+        let resp = host.sample(250, serde_json::json!({ "pose": "Front" }));
+        assert!(resp.pose.is_none());
+        assert_eq!(resp.age_ms, 0);
+        {
+            let st = host.inner.lock().unwrap();
+            assert_eq!(st.pending_time, Some(250));
+            assert!(st.pending_since.is_some());
+        }
+        // The sample line reached the producer; a second sample is queued, still no pose yet.
+        assert!(rx.try_recv().is_ok());
+        let resp2 = host.sample(600, serde_json::json!({ "pose": "Front" }));
+        assert!(resp2.pose.is_none());
+        {
+            let st = host.inner.lock().unwrap();
+            assert_eq!(st.queued_time, Some(600));
+        }
+    }
+
+    #[test]
+    fn matching_pose_is_accepted_and_clears_pending() {
+        let (host, mut rx) = ready_host_with_tx();
+        host.sample(250, serde_json::json!({ "pose": "Front" }));
+        let _ = rx.try_recv(); // discard the queued sample line
+        host.on_stdout_line("s1", &pose_json(serde_json::json!({})));
+        let st = host.inner.lock().unwrap();
+        assert!(st.last_pose.is_some());
+        assert_eq!(st.last_pose.as_ref().unwrap().time_ms, 250);
+        assert_eq!(st.pending_time, None);
+        assert_eq!(st.pending_since, None);
+        assert_eq!(st.invalid_streak, 0);
+        assert_eq!(st.state, HostStateKind::Ready);
+    }
+
+    #[test]
+    fn five_invalid_poses_in_a_row_error_and_stop() {
+        let (host, mut rx) = ready_host_with_tx();
+        host.sample(250, serde_json::json!({ "pose": "Front" }));
+        let _ = rx.try_recv(); // discard the queued sample line
+        let mut face65 = serde_json::Map::new();
+        for i in 0..=64 {
+            face65.insert(format!("c{i}"), serde_json::json!(0.5));
+        }
+        let bad: [String; 5] = [
+            // time_ms mismatch
+            pose_json(serde_json::json!({ "time_ms": 251 })),
+            // non-numeric (NaN-like) rotation element
+            serde_json::json!({ "type": "pose", "time_ms": 250, "rotations": { "spine": [0.0, 0.0, "x", 1.0] } }).to_string(),
+            // quaternion norm 0.5
+            serde_json::json!({ "type": "pose", "time_ms": 250, "rotations": { "spine": [0.5, 0.0, 0.0, 0.0] } }).to_string(),
+            // unsupported bone
+            serde_json::json!({ "type": "pose", "time_ms": 250, "rotations": { "tail": [0.0, 0.0, 0.0, 1.0] } }).to_string(),
+            // >64 face channels
+            pose_json(serde_json::json!({ "face": face65 })),
+        ];
+        for (i, line) in bad.iter().enumerate() {
+            host.on_stdout_line("s1", line);
+            let st = host.inner.lock().unwrap();
+            assert_eq!(st.invalid_streak, (i + 1) as u32);
+            drop(st);
+        }
+        let st = host.inner.lock().unwrap();
+        assert_eq!(st.state, HostStateKind::Error);
+        assert!(st.reason.as_deref().unwrap_or("").contains("invalid frames"));
+        drop(st);
+        // A stop message was pushed onto the producer stdin channel.
+        assert_eq!(rx.try_recv().unwrap(), r#"{"type":"stop"}"#);
+    }
+
+    #[test]
+    fn overlong_line_is_rejected_at_state_level() {
+        let (host, _rx) = ready_host_with_tx();
+        let mut long = pose_json(serde_json::json!({}));
+        while long.len() <= MAX_LINE_BYTES {
+            long.push(' ');
+        }
+        host.on_stdout_line("s1", &long);
+        let st = host.inner.lock().unwrap();
+        assert_eq!(st.invalid_streak, 1);
+    }
+
+    #[test]
+    fn pending_sample_timeout_degrades() {
+        let (host, mut rx) = ready_host_with_tx();
+        host.sample(250, serde_json::json!({ "pose": "Front" }));
+        let _ = rx.try_recv();
+        {
+            let mut st = host.inner.lock().unwrap();
+            st.pending_since = Some(Instant::now() - SAMPLE_TIMEOUT - Duration::from_millis(1));
+        }
+        host.watchdog_check("s1");
+        let st = host.inner.lock().unwrap();
+        assert_eq!(st.state, HostStateKind::Degraded);
+        assert_eq!(st.reason.as_deref(), Some("sample timeout"));
+        assert_eq!(st.pending_time, None);
+        assert_eq!(st.pending_since, None);
+    }
+
+    #[test]
+    fn stale_pose_degrades() {
+        let (host, _rx) = ready_host_with_tx();
+        let frame = decode_pose_line(&pose_json(serde_json::json!({})), 250, 1).unwrap();
+        {
+            let mut st = host.inner.lock().unwrap();
+            st.last_pose = Some(frame);
+            st.last_pose_at = Some(Instant::now() - STALE_FALLBACK - Duration::from_millis(1));
+        }
+        host.watchdog_check("s1");
+        let st = host.inner.lock().unwrap();
+        assert_eq!(st.state, HostStateKind::Degraded);
+        assert_eq!(st.reason.as_deref(), Some("stale pose"));
+    }
+
+    #[test]
+    fn process_exit_sets_error_with_reason() {
+        let (host, _rx) = ready_host_with_tx();
+        host.on_process_exit("s1", "exit code 42".to_string());
+        let st = host.inner.lock().unwrap();
+        assert_eq!(st.state, HostStateKind::Error);
+        assert_eq!(st.reason.as_deref(), Some("exit code 42"));
+        assert!(st.tx.is_none());
+        assert_eq!(st.pending_time, None);
+    }
+
+    #[test]
+    fn status_reports_stderr_gestures_and_face() {
+        let (host, _rx) = ready_host_with_tx();
+        host.push_stderr("s1", "err one".to_string());
+        host.push_stderr("s1", "err two".to_string());
+        let status = host.status();
+        assert_eq!(status.state.as_str(), "ready");
+        assert_eq!(status.face, Some(true));
+        assert_eq!(status.gestures, Some(vec!["wave".to_string()]));
+        assert_eq!(
+            status.stderr_tail,
+            Some(vec!["err one".to_string(), "err two".to_string()])
+        );
+    }
+
+    #[test]
+    fn send_line_only_in_ready_or_degraded() {
+        let (host, mut rx) = ready_host_with_tx();
+        assert!(host.send_line("s1", "{\"type\":\"gesture\",\"name\":\"wave\"}".to_string()));
+        let _ = rx.try_recv();
+        // Wrong session id is rejected.
+        assert!(!host.send_line("s2", "{\"type\":\"x\"}".to_string()));
+        // After an error the session is no longer ready.
+        host.on_process_exit("s1", "boom".to_string());
+        assert!(!host.send_line("s1", "{\"type\":\"x\"}".to_string()));
+    }
+
+    #[test]
+    fn thumb_intermediate_aliases_are_supported() {
+        assert!(SUPPORTED_BONES.contains(&"leftThumbIntermediate"));
+        assert!(SUPPORTED_BONES.contains(&"rightThumbIntermediate"));
+        assert!(is_supported_bone("leftThumbIntermediate"));
+        assert!(is_supported_bone("rightThumbIntermediate"));
+        let mut rotations = serde_json::Map::new();
+        rotations.insert("leftThumbIntermediate".to_string(), serde_json::json!([0.0, 0.0, 0.0, 1.0]));
+        rotations.insert("rightThumbIntermediate".to_string(), serde_json::json!([0.0, 0.0, 0.0, 1.0]));
+        assert!(decode_pose_line(
+            &pose_json(serde_json::json!({ "rotations": rotations })),
+            250,
+            1
+        )
+        .is_ok());
     }
 }

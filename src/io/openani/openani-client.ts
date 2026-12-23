@@ -13,6 +13,8 @@ export interface OpenaniStartParams {
 
 export interface OpenaniClient {
   start(params: OpenaniStartParams): Promise<{ session_id: string; state: string }>;
+  /** Restarts the last session with the params Rust stored from the last start (spec §3.8 Retry). */
+  retry(): Promise<{ session_id: string; state: string }>;
   stop(sessionId: string): Promise<{ ok: boolean }>;
   status(): Promise<OpenaniStatus>;
   sample(timeMs: number, state: SampleState): Promise<OpenaniSampleResponse>;
@@ -22,7 +24,12 @@ export interface OpenaniClient {
     startMs: number,
     durationSec: number,
   ): Promise<{ accepted: boolean }>;
-  speech(sessionId: string, wavPath: string, startMs: number): Promise<{ accepted: boolean }>;
+  speech(
+    sessionId: string,
+    wavPath: string,
+    startMs: number,
+    wavBase64?: string,
+  ): Promise<{ accepted: boolean }>;
   clearSpeech(sessionId: string): Promise<{ accepted: boolean }>;
 }
 
@@ -50,6 +57,9 @@ export function createOpenaniClient(
     stop(sessionId) {
       return call("openani_stop", { sessionId });
     },
+    retry() {
+      return call("openani_retry");
+    },
     async status() {
       if (!invokeFn && !isTauri()) return OFF_STATUS;
       return call<OpenaniStatus>("openani_status");
@@ -61,8 +71,10 @@ export function createOpenaniClient(
     gesture(sessionId, name, startMs, durationSec) {
       return call("openani_gesture", { sessionId, name, startMs, durationSec });
     },
-    speech(sessionId, wavPath, startMs) {
-      return call("openani_speech", { sessionId, wavPath, startMs });
+    speech(sessionId, wavPath, startMs, wavBase64) {
+      const args: Record<string, unknown> = { sessionId, wavPath, startMs };
+      if (wavBase64 !== undefined) args.wavBase64 = wavBase64;
+      return call("openani_speech", args);
     },
     clearSpeech(sessionId) {
       return call("openani_clear_speech", { sessionId });
@@ -70,7 +82,12 @@ export function createOpenaniClient(
   };
 }
 
-/** Humanoid joints which travel in the `init` message (43 on Kagamine Len, spec §3.6). */
+/**
+ * Humanoid joints which travel in the `init` message (43 on Kagamine Len, spec §3.6).
+ * Canonical (VRM 1.0) names; use `openaniBonesFor` to adapt the thumb names for VRM 0.x avatars:
+ * the producer filters its own joints by exact raw humanoid names, and a VRM 0.x file calls them
+ * Proximal/Intermediate/Distal (see `VRM0_THUMB_ALIASES`).
+ */
 export const OPENANI_BONES: readonly string[] = [
   "spine",
   "chest",
@@ -116,3 +133,19 @@ export const OPENANI_BONES: readonly string[] = [
   "rightLittleIntermediate",
   "rightLittleDistal",
 ];
+
+/**
+ * The `init` bone list for the loaded avatar. VRM 0.x files name the thumb joints
+ * Proximal/Intermediate/Distal, so the producer only emits the ones whose raw name we sent;
+ * three-vrm then addresses them through the alias table.
+ */
+export function openaniBonesFor(metaVersion: string | null | undefined): string[] {
+  if (metaVersion !== "0") return [...OPENANI_BONES];
+  const vrm0: Record<string, string> = {
+    leftThumbMetacarpal: "leftThumbProximal",
+    leftThumbProximal: "leftThumbIntermediate",
+    rightThumbMetacarpal: "rightThumbProximal",
+    rightThumbProximal: "rightThumbIntermediate",
+  };
+  return OPENANI_BONES.map((name) => vrm0[name] ?? name);
+}

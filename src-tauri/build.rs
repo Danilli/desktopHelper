@@ -113,6 +113,7 @@ const COMMANDS: &[&str] = &[
     "local_access_activate_dropped",
     "local_access_discard_dropped",
     "openani_start",
+    "openani_retry",
     "openani_stop",
     "openani_status",
     "openani_sample",
