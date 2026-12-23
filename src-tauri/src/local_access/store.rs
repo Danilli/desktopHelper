@@ -6,6 +6,7 @@ use super::path_guard::{
     display_path, folder_for_request, map_io_error, resolve_existing_parent,
     resolve_parent_and_name,
 };
+use crate::os_event_watcher::epoch_ms;
 use crate::process::tree::Tree;
 use cap_std::fs::Dir;
 use process_wrap::tokio::ChildWrapper;
@@ -15,7 +16,7 @@ use std::ffi::OsStr;
 use std::io::ErrorKind;
 use std::path::{Path, PathBuf};
 use std::sync::{Condvar, Mutex, MutexGuard, PoisonError};
-use std::time::{Duration, Instant, SystemTime, UNIX_EPOCH};
+use std::time::{Duration, Instant};
 use tokio::sync::oneshot;
 
 const ONCE_LIMIT: Duration = Duration::from_secs(10);
@@ -474,13 +475,6 @@ fn path_name(path: &Path) -> String {
         .unwrap_or_else(|| display_path(path))
 }
 
-fn now_ms() -> u64 {
-    SystemTime::now()
-        .duration_since(UNIX_EPOCH)
-        .unwrap_or_default()
-        .as_millis() as u64
-}
-
 fn ask_label(window_label: &str) -> Option<String> {
     if window_label == "main" {
         Some("ask".into())
@@ -772,7 +766,7 @@ impl LocalAccessStore {
             target_path: display_path(&display_target),
             command: None,
             why: why.map(str::to_owned),
-            deadline: now_ms() + self.limit.as_millis() as u64,
+            deadline: epoch_ms() as u64 + self.limit.as_millis() as u64,
         };
         state.pending.push(Pending {
             request: request.clone(),
@@ -1144,7 +1138,7 @@ impl LocalAccessStore {
             target_path: String::new(),
             command: Some(args.command.to_owned()),
             why: args.why.map(str::to_owned),
-            deadline: now_ms() + self.limit.as_millis() as u64,
+            deadline: epoch_ms() as u64 + self.limit.as_millis() as u64,
         };
         state.pending.push(Pending {
             request: request.clone(),

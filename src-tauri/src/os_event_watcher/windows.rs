@@ -352,14 +352,19 @@ pub fn move_window_horiz(window_number: u32, dx: f64) -> Result<WindowAtPoint, &
     window_bounds(window_number).ok_or("gone")
 }
 
-/// True when `hwnd` is the primary or a secondary taskbar.
-fn is_taskbar(hwnd: HWND) -> bool {
+/// The window class name of `hwnd`, `None` when `GetClassNameW` cannot read it.
+fn window_class_name(hwnd: HWND) -> Option<String> {
     let mut buf = [0u16; 256];
     let len = unsafe { GetClassNameW(hwnd, &mut buf) };
     if len <= 0 {
-        return false;
+        return None;
     }
-    TASKBAR_CLASSES.contains(&String::from_utf16_lossy(&buf[..len as usize]).as_str())
+    Some(String::from_utf16_lossy(&buf[..len as usize]))
+}
+
+/// True when `hwnd` is the primary or a secondary taskbar.
+fn is_taskbar(hwnd: HWND) -> bool {
+    window_class_name(hwnd).is_some_and(|class| TASKBAR_CLASSES.contains(&class.as_str()))
 }
 
 /// `EnumWindows` callback: collects the visible taskbars thick enough to sit on.
@@ -405,13 +410,7 @@ pub(super) fn platform_taskbars() -> Vec<WindowAtPoint> {
 
 /// True when `hwnd`'s window class matches the shell-chrome blocklist.
 fn is_shell_chrome(hwnd: HWND) -> bool {
-    let mut buf = [0u16; 256];
-    let len = unsafe { GetClassNameW(hwnd, &mut buf) };
-    if len <= 0 {
-        return false;
-    }
-    let class_name = String::from_utf16_lossy(&buf[..len as usize]);
-    SHELL_CLASS_BLOCKLIST.contains(&class_name.as_str())
+    window_class_name(hwnd).is_some_and(|class| SHELL_CLASS_BLOCKLIST.contains(&class.as_str()))
 }
 
 /// True when DWM reports `hwnd` as cloaked (suspended UWP ghost window).

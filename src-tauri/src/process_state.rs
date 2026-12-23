@@ -7,10 +7,7 @@ static STARTED_AT_MS: AtomicU64 = AtomicU64::new(0);
 
 /// Record the process start epoch ms; a later call never moves it.
 pub fn record_started_at() {
-    let now_ms = std::time::SystemTime::now()
-        .duration_since(std::time::UNIX_EPOCH)
-        .map(|d| d.as_millis() as u64)
-        .unwrap_or(0);
+    let now_ms = crate::os_event_watcher::epoch_ms() as u64;
     STARTED_AT_MS
         .compare_exchange(0, now_ms, Ordering::Relaxed, Ordering::Relaxed)
         .ok();
