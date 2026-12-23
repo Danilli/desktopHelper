@@ -1,0 +1,40 @@
+# OpenANI-1 neuro-motion and SpringBone physics
+
+OpenANI-1 adds a local neural motion source for her body while idle, plus optional ARKit-mapped facial motion. SpringBone physics improves the cloak and hair on the Kagamine Len model.
+
+## Setup
+
+The producer is a separate Python program and is not bundled with the app.
+
+1. Create a Python 3.12 virtual environment at `D:\hermes\openani-venv` with CPU PyTorch, numpy, scipy and safetensors.
+2. Place the OpenANImates `models/openani-1` folder beside it at `D:\hermes\openanimates\models\openani-1`.
+3. On first enable, download the weights from Hugging Face `howdeploy/OpenANI-1`: `openani-1-body.safetensors` (about 119 MB) and `openani-1-face.safetensors` (about 22 MB). Weights are never stored in this repository.
+
+| Item | License | Credit |
+| --- | --- | --- |
+| OpenANI-1 weights and inference | Apache-2.0 | OpenANI-1 authors |
+| OpenANImates producer code | MIT | OpenANImates authors |
+
+## Settings
+
+Settings live in `configs/user.json` under `neuro_motion` and `springbone`. Both toggles default to off.
+
+| Field | Meaning |
+| --- | --- |
+| `neuro_motion.enabled` | Starts the producer on boot; off by default |
+| `neuro_motion.program` | Path to the Python executable |
+| `neuro_motion.args` | Arguments; `{avatar}` is replaced by the active VRM path |
+| `neuro_motion.motion_preset` | `calm`, `lively` or `weight-shift` |
+| `neuro_motion.fidelity` | `face`, `gestures`, `speech` sub-switches |
+| `neuro_motion.timing` | Startup 60 s, sample 2 s, hold 500 ms, fallback 1500 ms |
+| `springbone.preset` | `coat_hair` (cloak and hair) |
+| `springbone.use_authored` | Restores the VRM's own physics values |
+| `springbone.hair_tune` | Optional long-chain hair tweak, off by default |
+
+## Turning it off
+
+Use the two switches in Settings → Motion: "Neural motion (OpenANI-1)" and "Physics: authored VRM settings". With the first off no producer process starts and motion matches 0.8.1; with the second on the cloak and hair use the model's authored SpringBone values.
+
+## Reading the status
+
+The status command returns `state` (`off`, `starting`, `ready`, `degraded`, `error`), a reason on failure, the last stderr lines, startup `ready_ms`, accepted bone count, producer gestures, face availability and the age of the last pose. There is no automatic restart after an error; use Retry.

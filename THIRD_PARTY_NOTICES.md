@@ -113,13 +113,24 @@ retarget, не зависящий от модели).
 
 Полные тексты лицензий и строки об авторских правах — [`public/vad/LICENSE-VAD.txt`](public/vad/LICENSE-VAD.txt).
 
-## 5. Программные зависимости и прочие файлы
+## 5. OpenANI-1 (neuro-motion producer)
+
+| | |
+| --- | --- |
+| Компонент | OpenANI-1 weights + inference, OpenANImates producer code |
+| Лицензия | Веса и инференс — Apache-2.0; код OpenANImates — MIT |
+| Что взято | Внешний Python-producer `openani_producer.py` и веса `howdeploy/OpenANI-1` (в репозиторий не входят, скачиваются отдельно) |
+
+Полный текст лицензии Apache-2.0 и NOTICE OpenANI-1 прикладываются при скачивании весов; кредит
+OpenANImates (MIT) указан в [`docs/guide/openani.md`](docs/guide/openani.md).
+
+## 6. Программные зависимости и прочие файлы
 
 Пакеты из `package.json` и `Cargo.toml` распространяются под своими лицензиями из их манифестов; версии
 зафиксированы в `pnpm-lock.yaml` и `Cargo.lock`. Среди основных: `three`, `@pixiv/three-vrm`, `react` —
 MIT; `@ricky0123/vad-web` — ISC.
 
-## 6. Что не входит в этот файл
+## 7. Что не входит в этот файл
 
 Модели, голоса и музыка, которые пользователь сам загружает в приложение (`resources/vrms/`, папка
 `dances` в каталоге данных приложения, голосовой сервер), находятся вне репозитория и идут по условиям
