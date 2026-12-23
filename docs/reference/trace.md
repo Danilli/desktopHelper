@@ -45,7 +45,7 @@ Each span is one JSON object on one line, written in one call. A missing writer 
 | `attrs` | object | Whitelisted scalar attributes, listed below. |
 | `truncated` | `true` | Present only when the `attrs` were dropped to fit `max_record_bytes`. |
 
-Span names: `turn.arrive`, `context.build`, `capture.screen`, `transport.send_turn`, `transport.first_frame`, `llm.first_token`, `llm.done`, `tool_call`, `mcp.start`, `mcp.call`, `ttl.wait`, `render.start`, `render.end`, `tts.first_audio`, `rdp.step`, `ws.reconnect`.
+Span names: `turn.arrive`, `context.build`, `capture.screen`, `transport.send_turn`, `transport.first_frame`, `llm.first_token`, `llm.done`, `tool_call`, `mcp.start`, `mcp.call`, `mcp.cancel`, `mcp.exit`, `ttl.wait`, `render.start`, `render.end`, `tts.first_audio`, `rdp.step`, `ws.reconnect`.
 
 ## Attribute whitelist
 
@@ -57,6 +57,7 @@ Any key outside this list is dropped by the serializer. Values are finite number
 | `tools_n` | Number of tools offered. |
 | `screenshot` | `attached`, or `omitted:<reason>` |
 | `wait_ms` | Wait duration in ms. |
+| `result_bytes` | Serialized response size in bytes, never the contents. |
 | `chars` | Length of the output text, never the text. |
 | `plugin` | Plugin name. |
 | `tool` | Tool name. |
@@ -91,8 +92,8 @@ A span whose closed endpoint is missing, or whose outcome is a failure, carries 
 | `render-turn.ts` | `render.start`, `render.end` |
 | `tts-pipeline.ts` | `tts.first_audio` |
 | `src-tauri/src/screenshot.rs` | `capture.screen` with `dur_ms` and `attrs.screenshot`, only while `trace.enabled` is true |
-| `src-tauri/src/mcp_host/calls.rs` | `mcp.call` with `attrs.tool`, `attrs.wait_ms`, `status`, `err_code` (`server_exited` when the server ended) |
-| `src-tauri/src/mcp_host/lifecycle.rs` | `mcp.start` with `attrs.plugin`; a failed start carries the phase word as `err_code` |
+| `src-tauri/src/mcp_host/calls.rs` | `mcp.call` with `attrs.plugin`, `attrs.tool`, `attrs.wait_ms`, `attrs.result_bytes`, `status`, `err_code` (`server_exited` when the server ended); `mcp.cancel` with `attrs.plugin`, `attrs.tool` and the cancel latency |
+| `src-tauri/src/mcp_host/lifecycle.rs` | `mcp.start` with `attrs.plugin` and `attrs.tools_n`; a failed start carries the phase word as `err_code`; `mcp.exit` with `attrs.plugin` and the exit-detection latency |
 
 Timestamps come from the client clock in ms. A span with no explicit `trace_id` takes the ambient turn id, or `-` when no turn is open.
 

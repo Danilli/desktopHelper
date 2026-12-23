@@ -5,6 +5,7 @@ use super::launch;
 use super::manifest::ServerSpec;
 use super::orphans::{ProcessGroup, ProcessGroups};
 use crate::log_rotation::DateRotatingFile;
+use crate::os_event_watcher::epoch_ms;
 use crate::process::tree::Tree;
 use process_wrap::tokio::ChildWrapper;
 use rmcp::model::Tool;
@@ -240,12 +241,13 @@ pub fn spawn(
     })
 }
 
-/// Initializes and lists tools under `deadline`; `on_exit` gets the reason of a later exit.
+/// Initializes and lists tools under `deadline`; `on_exit` gets the reason and the epoch ms the
+/// child's death was detected, for a later exit.
 pub async fn connect(
     spawned: Spawned,
     deadline: Duration,
     handler: HostClient,
-    on_exit: impl FnOnce(String) + Send + 'static,
+    on_exit: impl FnOnce(String, i64) + Send + 'static,
 ) -> Result<Server, Failure> {
     let Spawned {
         mut child,
@@ -299,6 +301,7 @@ pub async fn connect(
                 .map_or_else(|| status.to_string(), |code| format!("exit code {code}")),
             Err(e) => e.to_string(),
         };
+        let detected_at = epoch_ms();
         if watch_stopping.load(Ordering::SeqCst) {
             return;
         }
@@ -308,7 +311,7 @@ pub async fn connect(
             "mcp_server_exited plugin={} server={watch_name} reason={reason}",
             watch_log.plugin_id
         );
-        on_exit(reason);
+        on_exit(reason, detected_at);
     });
     Ok(Server {
         client,
@@ -500,7 +503,7 @@ mod tests {
             &BTreeMap::new(),
         ));
         let (tx, exit) = tokio::sync::oneshot::channel();
-        let on_exit = move |reason| {
+        let on_exit = move |reason, _detected_at| {
             let _ = tx.send(reason);
         };
         let result = match spawn(

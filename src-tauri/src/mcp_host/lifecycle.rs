@@ -238,21 +238,35 @@ impl Host {
                             epoch_ms(),
                             "cancelled",
                             Some("stopped"),
+                            None,
                         );
                         return;
                     }
                 }
-                server::connect(spawned, STARTUP_DEADLINE, client, move |reason| {
-                    if let Some(host) = host.upgrade() {
-                        host.exited(&plugin_id, &server_id, epoch, reason);
-                    }
-                })
+                server::connect(
+                    spawned,
+                    STARTUP_DEADLINE,
+                    client,
+                    move |reason, detected_at| {
+                        if let Some(host) = host.upgrade() {
+                            host.exited(&plugin_id, &server_id, epoch, reason, detected_at);
+                        }
+                    },
+                )
                 .await
             }
             Err(failure) => Err(failure),
         };
         match &started {
-            Ok(_) => record_start_span(&self.trace, &ticket, started_at, epoch_ms(), "ok", None),
+            Ok(server) => record_start_span(
+                &self.trace,
+                &ticket,
+                started_at,
+                epoch_ms(),
+                "ok",
+                None,
+                Some(server.tools.len()),
+            ),
             Err(failure) => record_start_span(
                 &self.trace,
                 &ticket,
@@ -260,6 +274,7 @@ impl Host {
                 epoch_ms(),
                 "error",
                 Some(failure.phase.as_str()),
+                None,
             ),
         }
         let stale = {
@@ -309,22 +324,35 @@ impl Host {
         enabled && inner.server_mut(plugin_id, server_id, epoch).is_some()
     }
 
-    fn exited(&self, plugin_id: &str, server_id: &str, epoch: u64, reason: String) {
-        let mut inner = self.lock();
-        let Some(ls) = inner.server_mut(plugin_id, server_id, epoch) else {
-            return;
-        };
-        ls.entry.status = Status::Exited;
-        ls.entry.reason = Some(reason);
-        // The child is gone; dropping the handle releases the connection.
-        drop(ls.running.take());
-        self.publish(&mut inner);
+    fn exited(
+        &self,
+        plugin_id: &str,
+        server_id: &str,
+        epoch: u64,
+        reason: String,
+        detected_at: i64,
+    ) {
+        {
+            let mut inner = self.lock();
+            let Some(ls) = inner.server_mut(plugin_id, server_id, epoch) else {
+                return;
+            };
+            ls.entry.status = Status::Exited;
+            ls.entry.reason = Some(reason);
+            // The child is gone; dropping the handle releases the connection.
+            drop(ls.running.take());
+            self.publish(&mut inner);
+        }
+        // `mcp.exit`: from the child's death being detected to the `exited` snapshot's publish.
+        let span = TraceSpan::new("mcp.exit", "mcp", "ok", detected_at, epoch_ms())
+            .with_attr("plugin", plugin_id.to_string());
+        self.trace.record_span(span);
     }
 }
 
-/// Emits the `mcp.start` span (GR-P0-1 R4): plugin name and the failing phase word only;
-/// the launcher command and failure text stay out of the record. No turn is open at start,
-/// so `trace_id` is `-`.
+/// Emits the `mcp.start` span (GR-P0-1 R4 / GR-P0-8 R1): plugin name, the tool count after
+/// `tools/list` and the failing phase word only; the launcher command and failure text stay out
+/// of the record. No turn is open at start, so `trace_id` is `-`.
 fn record_start_span(
     trace: &TraceLog,
     ticket: &Ticket,
@@ -332,9 +360,13 @@ fn record_start_span(
     t_end: i64,
     status: &'static str,
     err_code: Option<&'static str>,
+    tools_n: Option<usize>,
 ) {
     let mut span = TraceSpan::new("mcp.start", "mcp", status, t_start, t_end)
         .with_attr("plugin", ticket.plugin_id.clone());
+    if let Some(n) = tools_n {
+        span = span.with_attr("tools_n", n as u64);
+    }
     if let Some(code) = err_code {
         span = span.with_err_code(code);
     }

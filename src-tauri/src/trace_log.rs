@@ -27,7 +27,7 @@ pub const DEFAULT_KEEP_DAYS: u32 = 7;
 pub const MAX_RECORD_BYTES: usize = 2048;
 
 /// Span names, mirrored from TS `TRACE_NAMES` (R3 enum); a contract change touches both sides.
-pub const TRACE_NAMES: [&str; 16] = [
+pub const TRACE_NAMES: [&str; 18] = [
     "turn.arrive",
     "context.build",
     "capture.screen",
@@ -38,6 +38,8 @@ pub const TRACE_NAMES: [&str; 16] = [
     "tool_call",
     "mcp.start",
     "mcp.call",
+    "mcp.cancel",
+    "mcp.exit",
     "ttl.wait",
     "render.start",
     "render.end",
@@ -50,11 +52,12 @@ pub const TRACE_NAMES: [&str; 16] = [
 pub const TRACE_STATUSES: [&str; 5] = ["ok", "error", "cancelled", "timeout", "skipped"];
 
 /// The only attr keys a record may carry, mirrored from TS `TRACE_ATTR_KEYS` (R3 whitelist).
-pub const TRACE_ATTR_KEYS: [&str; 11] = [
+pub const TRACE_ATTR_KEYS: [&str; 12] = [
     "backend",
     "tools_n",
     "screenshot",
     "wait_ms",
+    "result_bytes",
     "chars",
     "plugin",
     "tool",
@@ -527,5 +530,19 @@ mod tests {
         let v: serde_json::Value = serde_json::from_str(content.trim()).unwrap();
         assert_eq!(v["name"], "capture.screen");
         assert_eq!(v["dur_ms"], 15);
+    }
+
+    #[test]
+    fn mcp_cancel_exit_and_result_bytes_are_in_the_contract() {
+        assert!(TRACE_NAMES.contains(&"mcp.cancel"));
+        assert!(TRACE_NAMES.contains(&"mcp.exit"));
+        assert!(TRACE_ATTR_KEYS.contains(&"result_bytes"));
+
+        let span = TraceSpan::new("mcp.exit", "mcp", "ok", 500, 515).with_attr("plugin", "browser");
+        let v: serde_json::Value = serde_json::from_str(&serialize_span(&span)).unwrap();
+        assert_eq!(v["name"], "mcp.exit");
+        assert_eq!(v["route"], "mcp");
+        assert_eq!(v["dur_ms"], 15);
+        assert_eq!(v["attrs"]["plugin"], "browser");
     }
 }

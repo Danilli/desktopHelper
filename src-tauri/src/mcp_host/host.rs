@@ -313,10 +313,12 @@ impl Host {
         trace_id: Option<&str>,
     ) -> Result<serde_json::Value, String> {
         let t_start = epoch_ms();
-        // Registered under the host lock, so a stop that takes this server afterwards cancels it.
-        let (call, peer, tool) = {
+        // The tool is found, `wait_ms` validated and the call registered under the host lock, so
+        // a stop that takes this server afterwards cancels it, and an invalid `wait_ms` is refused
+        // before the call registers or reaches the server (R6/AC-ARCH-85).
+        let (call, peer, tool, wait_ms) = {
             let inner = self.lock();
-            inner
+            let Some((peer, tool)) = inner
                 .published
                 .plugins
                 .iter()
@@ -329,19 +331,55 @@ impl Host {
                         .find_map(|ls| ls.running.as_ref())?;
                     Some((server.peer().clone(), tool.clone()))
                 })
-                .ok_or_else(|| format!("unknown plugin tool: {name}"))
-                .and_then(|(peer, tool)| {
-                    let call = self.calls.register(window, call_id, &tool.server)?;
-                    Ok((call, peer, tool))
-                })?
+            else {
+                return Err(format!("unknown plugin tool: {name}"));
+            };
+            let wait_ms = match super::calls::parse_wait_ms(&tool) {
+                Ok(ms) => ms,
+                Err(e) => {
+                    drop(inner);
+                    let t_end = epoch_ms();
+                    super::calls::record_call_span(
+                        &self.trace,
+                        trace_id,
+                        &tool,
+                        t_start,
+                        t_end,
+                        "error",
+                        Some(super::calls::BAD_ARGS),
+                        0,
+                        0,
+                    );
+                    return Err(e);
+                }
+            };
+            let call = match self.calls.register(window, call_id, &tool.server) {
+                Ok(call) => call,
+                Err(e) => return Err(e),
+            };
+            (call, peer, tool, wait_ms)
         };
         let result = self
             .calls
-            .call(call, &peer, &tool, arguments, preset_id)
+            .call(
+                call,
+                &peer,
+                &tool,
+                arguments,
+                preset_id,
+                wait_ms,
+                &self.trace,
+                trace_id,
+            )
             .await;
         let t_end = epoch_ms();
         let exited = self.server_exited(&tool.server);
         let (status, err_code) = super::calls::outcome_of(&result, exited);
+        let result_bytes = result
+            .as_ref()
+            .ok()
+            .and_then(|value| serde_json::to_string(value).ok())
+            .map_or(0, |serialized| serialized.len() as u64);
         super::calls::record_call_span(
             &self.trace,
             trace_id,
@@ -350,6 +388,8 @@ impl Host {
             t_end,
             status,
             err_code,
+            wait_ms,
+            result_bytes,
         );
         result
     }

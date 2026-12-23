@@ -664,7 +664,12 @@ mod windows_tests {
             host: std::sync::Weak::new(),
             signals: Arc::new(|_| {}),
         };
-        let start = tokio::spawn(connect(spawned, Duration::from_secs(30), handler, |_| {}));
+        let start = tokio::spawn(connect(
+            spawned,
+            Duration::from_secs(30),
+            handler,
+            |_, _| {},
+        ));
         tokio::time::sleep(Duration::from_millis(500)).await;
 
         stopper.stop();
