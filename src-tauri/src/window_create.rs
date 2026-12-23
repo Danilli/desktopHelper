@@ -2,6 +2,52 @@
 
 use tauri::{utils::config::WindowConfig, WebviewUrl, WebviewWindowBuilder};
 
+/// `WS_EX_NOACTIVATE` bit (Win32 EXSTYLE flag 0x08000000).
+#[cfg_attr(not(target_os = "windows"), allow(dead_code))]
+const WS_EX_NOACTIVATE: u32 = 0x0800_0000;
+
+/// The pages that sit over another app's window and so must not take the OS foreground
+/// (GR-P0-4 R3 / AC-ARCH-46): showing or re-ordering them keeps the foreground window as it was.
+const NO_ACTIVATE_PAGES: [&str; 4] = [
+    "len-overlay.html",
+    "message.html",
+    "threads.html",
+    "character-menu.html",
+];
+
+/// True when `page` must be created without activation on Windows.
+#[cfg_attr(not(target_os = "windows"), allow(dead_code))]
+pub(crate) fn no_activate_page(page: &str) -> bool {
+    NO_ACTIVATE_PAGES.contains(&page)
+}
+
+/// Desired `GWL_EXSTYLE` once the no-activate bit is added; pure so it is testable without FFI.
+#[cfg_attr(not(target_os = "windows"), allow(dead_code))]
+pub(crate) fn with_no_activate(exstyle: u32) -> u32 {
+    exstyle | WS_EX_NOACTIVATE
+}
+
+/// Adds `WS_EX_NOACTIVATE` to the created window's extended style on Windows.
+#[cfg(target_os = "windows")]
+fn apply_no_activate<R: tauri::Runtime>(window: &tauri::WebviewWindow<R>) {
+    use windows::Win32::Foundation::HWND;
+    use windows::Win32::UI::WindowsAndMessaging::{
+        GetWindowLongPtrW, GWL_EXSTYLE, SetWindowLongPtrW,
+    };
+
+    let Ok(hwnd) = window.hwnd() else { return };
+    let hwnd = HWND(hwnd.0);
+    // SAFETY: `hwnd` is the live top-level window of `window`; the EXSTYLE query and write are
+    // valid for it. The bit is additive, so WebView2's own style bits stay untouched.
+    unsafe {
+        let current = GetWindowLongPtrW(hwnd, GWL_EXSTYLE) as u32;
+        SetWindowLongPtrW(hwnd, GWL_EXSTYLE, with_no_activate(current) as isize);
+    }
+}
+
+#[cfg(not(target_os = "windows"))]
+fn apply_no_activate<R: tauri::Runtime>(_window: &tauri::WebviewWindow<R>) {}
+
 /// The page `label` loads when `caller` may create it, else `None`.
 pub fn page_for(caller: &str, label: &str) -> Option<&'static str> {
     if caller == "main" {
@@ -61,10 +107,13 @@ pub async fn create_app_window(
     if !loads_page(&options.url, page) {
         return Err(format!("error: {} does not load {page}", options.label));
     }
-    WebviewWindowBuilder::from_config(&app, &options)
+    let window = WebviewWindowBuilder::from_config(&app, &options)
         .and_then(|builder| builder.build())
-        .map(|_| ())
-        .map_err(|error| error.to_string())
+        .map_err(|error| error.to_string())?;
+    if no_activate_page(page) {
+        apply_no_activate(&window);
+    }
+    Ok(())
 }
 
 #[cfg(test)]
@@ -99,6 +148,30 @@ mod tests {
         ] {
             assert_eq!(page_for(caller, label), page, "{caller} -> {label}");
         }
+    }
+
+    #[test]
+    fn overlay_pages_are_created_without_activation() {
+        for (page, no_activate) in [
+            ("len-overlay.html", true),
+            ("message.html", true),
+            ("threads.html", true),
+            ("character-menu.html", true),
+            ("settings.html", false),
+            ("index.html", false),
+            ("ask.html", false),
+            ("len-overlay.html?x=1", false),
+        ] {
+            assert_eq!(no_activate_page(page), no_activate, "{page}");
+        }
+    }
+
+    #[test]
+    fn the_no_activate_bit_is_additive() {
+        // WS_EX_NOACTIVATE is 0x08000000; existing bits survive untouched.
+        assert_eq!(with_no_activate(0), 0x0800_0000);
+        assert_eq!(with_no_activate(0x0000_0008), 0x0800_0008);
+        assert_eq!(with_no_activate(with_no_activate(0x0000_0001)), 0x0800_0001);
     }
 
     #[test]
