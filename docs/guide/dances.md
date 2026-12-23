@@ -94,6 +94,6 @@ The window keeps its state in browser storage under `yui.dances-settings`.
 
 ## Next
 
-- [Len UX](len-ux.md)
+- [Helper UX](helper-ux.md)
 - [Motions](motions.md)
 - [Controls](controls.md)

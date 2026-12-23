@@ -28,7 +28,7 @@ A namespace may differ from its file name only in the file that `KNOWN` in `scri
 | `tts-pipeline.ts` | `"tts-pipeline"` |
 | `dispatcher/backend/backend-caller.ts` | `"backend-caller"` |
 
-Some modules log under a namespace taken from the file name, while their event names carry the domain. `cover-rescue.ts` writes `window_sugar.*`, and `perch-watch.ts` writes `perch.*` and `drop.*` under `window-drop`. Several pet-window features log through the `bootstrap` logger: Len UX reactions and dances wiring, and the dances leave-perch steps.
+Some modules log under a namespace taken from the file name, while their event names carry the domain. `cover-rescue.ts` writes `window_sugar.*`, and `perch-watch.ts` writes `perch.*` and `drop.*` under `window-drop`. Several pet-window features log through the `bootstrap` logger: Helper UX reactions and dances wiring, and the dances leave-perch steps.
 
 ## Levels
 
@@ -41,7 +41,7 @@ Some modules log under a namespace taken from the file name, while their event n
 
 The level is `debug` in a development build and `warn` in a release build, unless `VITE_YUI_LOG_LEVEL` overrides it. A release log therefore holds only `warn` and `error` lines: `dance_leave_perch`, `reaction`, and the debug lines below do not appear in it, while `perch.cover`, `window_sugar.skipped`, and `dance_skipped` do.
 
-## Len UX and dances events
+## Helper UX and dances events
 
 | Namespace | Event | Level | Fields |
 | --- | --- | --- | --- |

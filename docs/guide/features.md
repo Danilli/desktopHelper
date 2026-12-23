@@ -13,7 +13,7 @@ Everything YUI does, grouped by area. [What she can do](capabilities.md) covers 
 | Idle liveliness | Blinking, swaying, breathing, looking around, and small eye saccades at rest, quieter under reduced motion |
 | Camera | Auto-framing, zoom with the wheel, orbit with Shift+drag, and a reset to the front view |
 | Relations | Her feelings toward you and the other characters, set by hand or by the backend |
-| Helper UX panel | A status bubble above her head in 10 states, with a thought cloud of the latest `helper.thought` lines, up to 60 characters each and a full-text tooltip ([Helper UX](len-ux.md)) |
+| Helper UX panel | A status bubble above her head in 10 states, with a thought cloud of the latest `helper.thought` lines, up to 60 characters each and a full-text tooltip ([Helper UX](helper-ux.md)) |
 | Motions settings | On Settings › Движения: the bubble phrases, the reaction cards, and her avatar scale from 60% to 120% ([Settings](settings.md#motions)) |
 
 The backend can pick all 10 emotions and the motions each character allows (8 shipped, plus the user's custom motions). Each emotion has a fallback.
@@ -92,7 +92,7 @@ On a terminal, her first read or write asks you for Allow. That approval lasts u
 
 | Feature | What it does |
 | --- | --- |
-| Languages | English, Japanese, and Korean UI, with the OS language first. The Len page, the actions panel, the STOP plank, the confirmation card, the Dances window, and the built-in dance names use Russian labels in every UI language |
+| Languages | English, Japanese, and Korean UI, with the OS language first. The Движения page, the actions panel, the STOP plank, the confirmation card, the Dances window, and the built-in dance names use Russian labels in every UI language |
 | Appearance | Dawn and Hearth themes, following the OS by default |
 | Text size | Bubbles, chips, Threads, and settings scale; the terminal keeps its own size |
 | Configuration | Settings validated at load, with hot-reload in development |

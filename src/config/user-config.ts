@@ -1,9 +1,10 @@
 /**
- * Len user config — `<app_data>/configs/user.json` (83 §1): only overrides on top of the shipped
+ * Helper user config — `<app_data>/configs/user.json` (83 §1): only overrides on top of the shipped
  * configs (diff, not a full copy). Pure parse / merge helpers + the native I/O adapter.
  *
- * A broken user file never breaks Len: parse failures fall back to defaults, a bad override is
- * skipped field-by-field, and only a well-formed override replaces a rule's `do` field wholesale.
+ * A broken user file never breaks the helper: parse failures fall back to defaults, a bad
+ * override is skipped field-by-field, and only a well-formed override replaces a rule's `do`
+ * field wholesale.
  */
 import type { EmotionId } from "../contract";
 import { isTauri } from "../tauri-env";

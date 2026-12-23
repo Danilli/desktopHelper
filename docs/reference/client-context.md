@@ -586,7 +586,7 @@ Exactly one headline `trigger: …` line describes what fired the turn. The clie
 | `user` | User spoke or typed; from the unified chat window the message keeps the visible `@name` |
 | `schedule` | A user-configured time-of-day cue fired |
 | `proactive` | A configured engagement cue or screen transition fired |
-| `touch` | The user tapped or patted her: `head_pat` (with its hold duration), `tap_bored`, or `touch_*`. With Len reactions on, a plain tap is a local reaction and sends no `touch_*` turn |
+| `touch` | The user tapped or patted her: `head_pat` (with its hold duration), `tap_bored`, or `touch_*`. With helper reactions on, a plain tap is a local reaction and sends no `touch_*` turn |
 | `moved` | The user moved her: `window_sit`, `peek`, or `drag_held` |
 | `fell` | She fell or the user dropped her: `proactive.dropped` |
 | `menu` | The user resisted a menu item or put the Quit pill back |
@@ -717,7 +717,7 @@ The label follows the word `cue`, quoted verbatim and collapsed to one line. Sch
 
 A head pat carries the hold duration in whole seconds: `trigger: touch cue "head patted" (held for 2s)`. The producer sends `duration_s`, at least 1.
 
-A tap-boredom streak sends its `tap_bored` cue. With Len reactions on, a plain tap plays a local reaction from `configs/reactions.json` and sends no turn. The `touch_*` cues fire only when reactions are off.
+A tap-boredom streak sends its `tap_bored` cue. With helper reactions on, a plain tap plays a local reaction from `configs/reactions.json` and sends no turn. The `touch_*` cues fire only when reactions are off.
 
 A second `cue note (written by the user):` line follows only when `cue.context` is present. It holds free-text intent that the user authored for that cue.
 

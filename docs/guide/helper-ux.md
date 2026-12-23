@@ -6,7 +6,7 @@ The layer reads `helper.*` frames from a WebSocket backend (the legacy `len.*` n
 
 ## Status bubble
 
-A small bubble above her head shows what Len is doing. Its dot carries the tone: calm, work, attention, alarm, or offline.
+A small bubble above her head shows what the helper is doing. Its dot carries the tone: calm, work, attention, alarm, or offline.
 
 | State | Line 1 | Tone |
 | --- | --- | --- |
@@ -31,11 +31,11 @@ A cloud beside her head shows the latest `helper.thought` lines, one at a time, 
 
 A thought stays at least 1.2 s and at most 8 s. Up to five wait; more than five, or a thought waiting over 10 s, fold into a «+N ещё» badge. A finished turn clears the cloud within a second.
 
-The cloud hides while a confirmation card or the STOP plank is up, and while Len is offline.
+The cloud hides while a confirmation card or the STOP plank is up, and while the helper is offline.
 
 ## Confirmation card
 
-An L2 action from Len opens a card 720 px wide in its own overlay window over the monitor. A dim covers the rest of the screen, and the card cannot be closed with a click on the dim or with `Esc`.
+An L2 action from the helper opens a card 720 px wide in its own overlay window over the monitor. A dim covers the rest of the screen, and the card cannot be closed with a click on the dim or with `Esc`.
 
 | Part | What it shows |
 | --- | --- |
@@ -64,7 +64,7 @@ Middle-click the character, or choose «Действия: {name}…» (the perso
 | Подбодрить | Sends the `encourage` reaction |
 | Погладить | Sends the `pat` reaction |
 | Похвалить | Sends the `praise` reaction |
-| Остановить ход | Stops Len's current turn; disabled when no turn is active |
+| Остановить ход | Stops the helper's current turn; disabled when no turn is active |
 | Позвать | Opens the text input |
 | Отдохнуть | Starts Rest |
 | Танцы | Opens the [Dances](dances.md) window |
@@ -72,7 +72,7 @@ Middle-click the character, or choose «Действия: {name}…» (the perso
 
 The panel closes on a second middle-click, `Esc`, the × button, a right-click, a click outside it, or an action. The click outside is swallowed, so it does not trigger a body reaction.
 
-The panel is hidden while a confirmation card or the STOP plank is up. While Len is offline, the action tiles are disabled and СТОП stays pressable.
+The panel is hidden while a confirmation card or the STOP plank is up. While the helper is offline, the action tiles are disabled and СТОП stays pressable.
 
 ## Touch reactions
 

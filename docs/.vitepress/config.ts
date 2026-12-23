@@ -39,7 +39,7 @@ const USE: DocGroup = {
     { text: 'Features', link: '/guide/features' },
     { text: 'Controls', link: '/guide/controls' },
     { text: 'Settings', link: '/guide/settings' },
-    { text: 'Helper UX', link: '/guide/len-ux' },
+    { text: 'Helper UX', link: '/guide/helper-ux' },
     { text: 'Dances', link: '/guide/dances' },
     { text: 'Cards', link: '/guide/cards' },
     { text: 'Plugins', link: '/guide/plugins' },

@@ -87,8 +87,8 @@ These references are allowed; any other name fails validation:
 
 | Reference | Type | Meaning |
 | --- | --- | --- |
-| `status` | string | Current Len state (`idle`, `thinking`, `reading`, `typing`, `running`, `waiting_confirmation`, `success`, `error`, `stopped`, `offline`) |
-| `turn_active` | bool | Whether a Len turn is running |
+| `status` | string | Current helper state (`idle`, `thinking`, `reading`, `typing`, `running`, `waiting_confirmation`, `success`, `error`, `stopped`, `offline`) |
+| `turn_active` | bool | Whether a helper turn is running |
 | `pending` | number | Actions waiting for confirmation |
 | `panic` | bool | STOP is on |
 | `offline` | bool | LenHub or LenExec is unreachable |
@@ -121,9 +121,9 @@ count("action.praise") >= 4 and recent("action.praise", 60000) >= 3
 zone == "head" and chance(0.25)
 ```
 
-## Settings › Лен cards
+## Settings › Движения cards
 
-The Лен page shows the shipped rules as fourteen cards. A `pat.*` rule and its `action.pat.*` twin with the same condition and effect collapse into one card that writes both ids.
+The Движения page shows the shipped rules as fourteen cards. A `pat.*` rule and its `action.pat.*` twin with the same condition and effect collapse into one card that writes both ids.
 
 | Card | Rule ids | Trigger |
 | --- | --- | --- |
@@ -142,7 +142,7 @@ The Лен page shows the shipped rules as fourteen cards. A `pat.*` rule and it
 | Похвалить · перебор | `action.praise.shy` | Action `praise`, four or more in total and three in a minute |
 | Отдохнуть | `action.rest` | Action `rest` |
 
-The hidden pat charge adds one on each pat and on each `pat` action, and decays after `decay_ms`. A panic resets it. The Лен page does not show it.
+The hidden pat charge adds one on each pat and on each `pat` action, and decays after `decay_ms`. A panic resets it. The Движения page does not show it.
 
 ## Runtime behaviour
 

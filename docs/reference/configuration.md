@@ -365,6 +365,6 @@ Bare paths (`/signals`, `/avatar/state`, `/avatar/perch-targets`, `/avatar/comma
 ## Platform notes
 
 - Idle watching works on both platforms. `os_idle_ms` polling is implemented on macOS and Windows, so idle-triggered and co-working proactive cues fire on either.
-- Window push-back and the Len UX layer are Windows-only. Elsewhere a cover skips the rescue with `unsupported`, and the L2 card and STOP cannot reach LenExec.
+- Window push-back and the Helper UX layer are Windows-only. Elsewhere a cover skips the rescue with `unsupported`, and the L2 card and STOP cannot reach LenExec.
 - Screenshot context needs Screen Recording permission on macOS, granted in System Settings → Privacy & Security. When macOS denies it, YUI skips the screenshot image and the status label offers Open screen settings.
 - CI builds the Windows bundles, and they are tested on Windows.

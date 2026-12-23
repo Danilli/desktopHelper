@@ -498,7 +498,7 @@ _Avoid_: sender, emitter
 ### Configuration
 
 **Reaction zone**:
-A part of the character's body — head, shoulders, chest, hands, hips, or legs — that a click is matched against. Each zone plays its own local reaction and is edited on Settings › Лен.
+A part of the character's body — head, shoulders, chest, hands, hips, or legs — that a click is matched against. Each zone plays its own local reaction and is edited on Settings › Движения.
 
 **Reaction rule**:
 One entry that says when a click, pat, or action button plays a given emotion, motion, and line. The shipped rules live in `configs/reactions.json`; the user's changes are kept in `user.json`.
@@ -509,8 +509,8 @@ What she does when an active window covers the window she sits on: she peeks out
 **Dance**:
 A clip played in the Dances window, either one of the thirteen built-in dances or a `.vrma` file in the user's dances folder, with optional music. A dance is not part of the motion catalog.
 
-**Len panel**:
-The layer for a Len backend: a status bubble and thought cloud beside her, a confirmation card for risky actions, an emergency STOP, and the actions panel. It is described in `docs/guide/len-ux.md`.
+**Helper panel**:
+The layer for a helper backend: a status bubble and thought cloud beside her, a confirmation card for risky actions, an emergency STOP, and the actions panel. It is described in `docs/guide/helper-ux.md`.
 
 **Tunable**:
 A numeric or enum knob the client reads at boot (peek distances, jump gravity, gaze curve, attachment caps). Its one home is `configs/*.json`; the validator requires the section and the consuming module reads the validated value.

@@ -17,7 +17,7 @@ The settings window opens from **Settings…** in the tray menu or from **Settin
 | Plugins | MCP servers and skills for every character's backend; install from the catalog, then Allow each one before it runs ([Plugins](plugins.md)) |
 | Proactive | When she speaks first, and the workflows she fires on demand ([Features](features.md#proactive-and-context)) |
 | Desktop | How she enters on launch, moves, climbs, falls, and spends power; a motion you turn off drops out of her vocabulary. Also holds the **Window push-back** switch (`yui.window-sugar`) for a window that covers her seat |
-| Движения | Answers on touch and buttons, base phrases, and her size. Three segments: **Фразы**, **Реакции**, and **Аватар** ([Helper UX](len-ux.md)) |
+| Движения | Answers on touch and buttons, base phrases, and her size. Three segments: **Фразы**, **Реакции**, and **Аватар** ([Helper UX](helper-ux.md)) |
 | General | Language, Appearance, Text size, Your name, Developer Tools with the context inspector and the motion preview, and Help with its guides and First conversation Replay, for this device |
 
 ## Motions
