@@ -33,12 +33,7 @@ interface PlacementDeps {
   getPeekConfig: () => PeekConfig;
   /** Stop the follow of an armed sit before the placement moves the pet window itself. */
   stopFollow(): void;
-  commitSit(
-    dropped: WindowRect,
-    pos: { x: number; y: number },
-    charHpx: number,
-    suppressCue: boolean,
-  ): Promise<CommitOutcome>;
+  commitSit(dropped: WindowRect, charHpx: number, suppressCue: boolean): Promise<CommitOutcome>;
   commitPeek(
     target: WindowRect,
     side: "left" | "right",
@@ -156,7 +151,7 @@ export function createPlacement(
       return { ok: false, reason: "interrupted" };
     }
     if (request.kind === "sit") {
-      const outcome = await commitSit(target, at, footprint.box.height, true);
+      const outcome = await commitSit(target, footprint.box.height, true);
       if (outcome.kind === "interrupted") return { ok: false, reason: "interrupted" };
       if (outcome.kind === "none") return { ok: false, reason: "not_found" };
     } else {

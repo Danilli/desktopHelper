@@ -8,6 +8,7 @@ import type { Sitter } from "../ambient/locomotion/sitter";
 import { resolveUserFileSrcSync } from "../config/asset-url";
 import type { AppConfig } from "../config/load";
 import { STT_API_KEY_SECRET } from "../config/secrets";
+import { seatLiftPx as seatLiftPxFor } from "../config/validators/avatar/window-sit";
 import { isChatConfigured } from "../dispatcher/backend/backend-caller";
 import type { BusEnvelope } from "../dispatcher/core/event-bus";
 import type { Guardrails } from "../dispatcher/core/guardrails";
@@ -27,6 +28,7 @@ import {
   quitApp,
   wireCharacterMenu,
 } from "../features/character-menu";
+import { createLeavePerch } from "../features/dances/wire/leave-perch";
 import type { Entrance } from "../features/entrance";
 import {
   createDropCue,
@@ -77,8 +79,8 @@ import type { ScreenCapturer } from "../io/window/capture/screen-source-provider
 import { subscribeFileDrop } from "../io/window/file-drop/file-drop";
 import { createFrontmostTracker } from "../io/window/frontmost-tracker";
 import { createFootprintReader } from "../io/window/geometry/footprint";
-import { screenWindow } from "../io/window/geometry/tauri-frame-window";
 import { PET_CHROME } from "../io/window/geometry/pet-chrome";
+import { screenWindow } from "../io/window/geometry/tauri-frame-window";
 import { createUnifiedWindowController } from "../io/window/openers/unified-window";
 import { createCursorSource } from "../io/window/pet/cursor-source";
 import type { ShortcutBinding } from "../io/window/pet/shortcut-registry";
@@ -114,7 +116,6 @@ import { wireMotionCatalog } from "./settings/wire-motion-catalog";
 import { claimEntranceLaunch, shouldAttemptEntrance, wireEntrance } from "./stage/wire-entrance";
 import { wireStageGestures } from "./stage/wire-gestures";
 import { wireLenUx } from "./stage/wire-len-ux";
-import { createLeavePerch } from "../features/dances/wire/leave-perch";
 import { wireLocomotion } from "./stage/wire-locomotion";
 import { wireMood } from "./stage/wire-mood";
 import { wireSettingsVisit } from "./stage/wire-settings-visit";
@@ -674,6 +675,8 @@ const realFactories: ConfiguredBootstrapFactories = {
       renderer,
       footprint,
       getConfig: () => config.get(),
+      getSeatLiftPx: () =>
+        seatLiftPxFor(config.get().avatar.window_sit, config.getUserConfig().avatar_scale_pct),
       dispatcher,
       hitTest,
       peekActive: () => peekState?.active() ?? false,
@@ -851,7 +854,10 @@ const realFactories: ConfiguredBootstrapFactories = {
       },
       dancesWindow: {
         accelerator: cfg.hotkeys.dances_window ?? "",
-        onPress: () => void import("../features/dances/wire/open-dances-window").then(({ openDancesWindow }) => openDancesWindow()),
+        onPress: () =>
+          void import("../features/dances/wire/open-dances-window").then(({ openDancesWindow }) =>
+            openDancesWindow(),
+          ),
         onRegisterFailed: (accelerator) => {
           surfaces.beginSpeech();
           surfaces.pushSpeech(t("hotkey.register_failed", { accelerator }));

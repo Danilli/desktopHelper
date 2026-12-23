@@ -109,6 +109,11 @@ export function createRenderer(options: RendererOptions): Renderer {
 
   // Fit-to-bounds state: full-body framing recomputed on load/swap/resize.
   let modelBox: THREE.Box3 | undefined;
+  // How far the visible top of the head (hair included) sits over the head joint, in world
+  // units, measured once in the rest pose. The perch probe adds it to the live head bone so a
+  // seated figure's clearance is measured to the top of the head, not the neck joint.
+  let headTopOffsetY = 0;
+  const headTopMeasure = new THREE.Vector3();
 
   // Owns both pin state machines, the scene x/z apply, and the perch offset the grounding writes.
   const pins: PinController = createPinController({
@@ -125,6 +130,7 @@ export function createRenderer(options: RendererOptions): Renderer {
     mountHeight: () => mount.clientHeight || 1,
     hipsBone: () => pins.hipsBone(),
     seatDrop: SEAT_DROP,
+    headTopOffsetY: () => headTopOffsetY,
     cameraAt: (aspect, k) => rig.cameraAt(aspect, k),
   });
   const rig = createCameraRig({
@@ -333,6 +339,7 @@ export function createRenderer(options: RendererOptions): Renderer {
       currentVrm = undefined;
     }
     modelBox = undefined; // drop stale bounds so rig.fit no-ops until next load.
+    headTopOffsetY = 0; // the offset belongs to the model that just left.
     alphaHitTest.clearGrab(); // stale silhouette can't outlive its VRM.
   }
 
@@ -353,6 +360,14 @@ export function createRenderer(options: RendererOptions): Renderer {
     // Full-body fit-to-bounds: measure in rest pose, before idle animates the arms.
     vrm.scene.updateWorldMatrix(true, true);
     modelBox = new THREE.Box3().setFromObject(vrm.scene);
+    {
+      // Head top over the head joint, rest pose: the perch probe's clearance is measured to
+      // the top of the head (box max), not to the neck joint the head bone sits at.
+      const headBone = vrm.humanoid?.getNormalizedBoneNode("head");
+      headTopOffsetY = headBone
+        ? Math.max(0, modelBox.max.y - headBone.getWorldPosition(headTopMeasure).y)
+        : 0;
+    }
     rig.fit();
 
     // observability: surface available expressions + whether the lipsync mouth key exists.

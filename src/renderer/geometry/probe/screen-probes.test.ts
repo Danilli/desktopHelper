@@ -73,6 +73,7 @@ function makeFixture() {
   const make = (overrides?: {
     hipsBone?: () => THREE.Object3D | null;
     seatDrop?: number;
+    headTopOffsetY?: () => number;
     cameraAt?: (aspect: number, k: number) => THREE.PerspectiveCamera | null;
   }) =>
     createScreenProbes({
@@ -83,6 +84,7 @@ function makeFixture() {
       mountHeight: () => H,
       hipsBone: () => hips,
       seatDrop: 0.1,
+      headTopOffsetY: () => 0,
       cameraAt: () => null,
       ...overrides,
     });
@@ -267,6 +269,28 @@ describe("createScreenProbes", () => {
     expect(probe!.seatPx.y).toBeCloseTo(expected.y, 9);
     const deeper = make({ seatDrop: 0.5 }).getPerchProbe()!;
     expect(deeper.seatPx.y).toBeGreaterThan(probe!.seatPx.y); // a larger drop seats lower
+  });
+
+  it("measures headroom from the seat to the visible top of the head, hair offset included", () => {
+    const { camera, hips, head, make } = makeFixture();
+    const probe = make().getPerchProbe()!;
+    const seat = seatAnchorWorld(hips.getWorldPosition(new THREE.Vector3()), 0.1);
+    const seatPx = projectToScreen(seat, camera, W, H)!;
+    // With no hair offset the top of the head is the head bone itself.
+    const headPx = projectToScreen(head.getWorldPosition(new THREE.Vector3()), camera, W, H)!;
+    expect(probe.headroomPx).toBeCloseTo(seatPx.y - headPx.y, 9);
+    expect(probe.headroomPx).toBeGreaterThan(0);
+
+    // A hair offset raises the visible top → the seat-to-head-top distance grows.
+    const withHair = make({ headTopOffsetY: () => 0.1 }).getPerchProbe()!;
+    const hairTopPx = projectToScreen(
+      head.getWorldPosition(new THREE.Vector3()).add(new THREE.Vector3(0, 0.1, 0)),
+      camera,
+      W,
+      H,
+    )!;
+    expect(withHair.headroomPx).toBeCloseTo(seatPx.y - hairTopPx.y, 9);
+    expect(withHair.headroomPx).toBeGreaterThan(probe.headroomPx);
   });
 
   it("projects against the camera's current transform without the caller refreshing it", () => {

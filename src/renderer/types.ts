@@ -239,8 +239,14 @@ export interface Renderer {
    * window. Projects the live hips bone (+SEAT_DROP) to the pet window's client CSS
    * px (`seatPx`) and measures the current on-screen pixel height (`charHpx`). null
    * when no VRM is loaded or bones/projection are unavailable.
+   * `headroomPx` is the live pose's seat-to-head-top height in those same px — how far
+   * the stage must reach above the pinned seat for the head to stay inside the canvas.
    */
-  getPerchProbe(): { seatPx: { x: number; y: number }; charHpx: number } | null;
+  getPerchProbe(): {
+    seatPx: { x: number; y: number };
+    charHpx: number;
+    headroomPx: number;
+  } | null;
   /** The landing bounce about `origin` (the pet window's client CSS px), else about the live seat, skipped without one; the caller skips it under reduced motion. */
   land(origin?: { x: number; y: number }): Promise<void>;
   /** Fades the canvas out; it stays invisible until the next `land` or `appear`. */

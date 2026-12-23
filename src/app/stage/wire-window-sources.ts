@@ -19,8 +19,8 @@ import {
   createKeepOnScreenPause,
   type KeepOnScreenHandle,
 } from "../../io/window/geometry/keep-on-screen";
-import { listScreenMonitors, screenWindow } from "../../io/window/geometry/tauri-frame-window";
 import { stageWindow } from "../../io/window/geometry/pet-chrome";
+import { listScreenMonitors, screenWindow } from "../../io/window/geometry/tauri-frame-window";
 import { wasWindowDragging } from "../../io/window/pet/gesture/window-drag";
 import { createWindowResizeSource } from "../../io/window/pet/window-resize-source";
 import type { Logger } from "../../logger";
@@ -54,6 +54,8 @@ export function wireWindowSources(deps: {
   isFallEnabled?: () => boolean;
   /** Auto-sit hold time over a window's top edge while dragging (105 S16). */
   getAutoSitMs?: () => number;
+  /** The AC-138 seat lift in stage px: how far above the edge the seat pin sits. */
+  getSeatLiftPx?: () => number;
   agentNotifySettings: { get(): AgentNotifySettings };
   /** The window's StateSnapshot reader, for the avatar RPC state answer. */
   state: Pick<StateReader, "read">;
@@ -210,6 +212,7 @@ export function wireWindowSources(deps: {
       ...(deps.isDropStayEnabled ? { isDropStayEnabled: deps.isDropStayEnabled } : {}),
       ...(deps.isFallEnabled ? { isFallEnabled: deps.isFallEnabled } : {}),
       ...(deps.getAutoSitMs ? { getAutoSitMs: deps.getAutoSitMs } : {}),
+      ...(deps.getSeatLiftPx ? { getSeatLiftPx: deps.getSeatLiftPx } : {}),
       playMotion: (signal) => renderer.playMotion(signal),
     });
     windowResizeSource = (deps.createResizeSource ?? createWindowResizeSource)({

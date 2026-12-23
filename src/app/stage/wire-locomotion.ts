@@ -58,6 +58,8 @@ export function wireLocomotion(deps: {
   renderer: Renderer;
   footprint: ReadFootprint;
   getConfig: () => AppConfig;
+  /** The AC-138 seat lift in stage px (`seat_lift_px` scaled by the user's avatar size). */
+  getSeatLiftPx: () => number;
   dispatcher: Dispatcher;
   hitTest: Pick<HitTestController, "setMoving">;
   peekActive: () => boolean;
@@ -223,6 +225,7 @@ export function wireLocomotion(deps: {
     isDropStayEnabled: () => deps.dropStaySettings?.get().enabled ?? true,
     isFallEnabled: () => fallSettings.get().enabled,
     getAutoSitMs: () => getConfig().avatar.window_sugar.auto_sit_ms,
+    getSeatLiftPx: deps.getSeatLiftPx,
     agentNotifySettings,
     state,
     noteAvatarMoved: () => dispatcher.noteAvatarMoved(),

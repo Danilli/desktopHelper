@@ -321,6 +321,7 @@ function makeHarness(
         feet,
         box: { x: pos.x + (400 - width) / 2, y: feet.y - 200, width, height: 200 },
         seat: { x: feet.x, y: feet.y - 50 },
+        headroomPx: 0,
       };
     },
     getWindow: () => travelWin ?? realWindow,

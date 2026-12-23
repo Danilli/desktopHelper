@@ -2,7 +2,9 @@
 
 import { afterEach, describe, expect, it, vi } from "vitest";
 import { avatarFixture } from "../../../../config/load-test-helpers";
+import { seatLiftPx } from "../../../../config/validators/avatar/window-sit";
 import type { WindowRect } from "../../../../contract";
+import { SIT_HEAD_MARGIN_PX } from "../../../../io/window/geometry/perch";
 import type { BusEnvelope } from "../../../core/event-bus";
 import { makeBus, makeFootprint, makeWindow, win } from "./test-helpers";
 import { createWindowDropSource, type WindowDropSourceDeps } from "./window-drop-source";
@@ -231,6 +233,57 @@ describe("auto-sit while dragging (105 S16)", () => {
     expect(armed).toEqual([50]);
     expect(() => h.source.noteDragEnd()).not.toThrow();
     expect(cleared).toHaveLength(1);
+  });
+});
+
+describe("auto-sit headroom fit on release (BUG-FB-04)", () => {
+  /** A pet window whose frame follows its moves, so the fit sees where it landed. */
+  function movableWindow(start: { x: number; y: number }) {
+    let frame = { ...start, width: 400, height: 600 };
+    const moveTo = vi.fn(async (x: number, y: number) => {
+      frame = { ...frame, x, y };
+    });
+    return { getWindow: () => ({ frame: async () => frame, moveTo }), moveTo };
+  }
+
+  it.each([
+    { scalePct: 100, headroomPx: 140 },
+    { scalePct: 75, headroomPx: 105 },
+  ])("an auto-sit commit lifts the window so the seated head fits (avatar scale $scalePct %)", async ({
+    scalePct,
+    headroomPx,
+  }) => {
+    vi.useFakeTimers();
+    const HOST_TOP = 400;
+    // The dragged window's top sits only 20 px above the host's top edge while the
+    // seat is glued to that edge (the bug's live stand geometry).
+    const pet = movableWindow({ x: 260, y: HOST_TOP - 20 });
+    const lift = seatLiftPx({ seat_lift_px: 8 }, scalePct);
+    const h = harness({
+      getAutoSitMs: () => 150,
+      getSeatLiftPx: () => lift,
+      getWindow: pet.getWindow,
+      footprint: async () =>
+        makeFootprint({ x: 260, y: HOST_TOP - 20 }, { headroomPx, charHpx: 200 }),
+    });
+    await h.source.start();
+    h.source.notePickup();
+    await poll(4);
+    // Armed with the live window top: the preview pin sits 20 px off the edge.
+    expect(h.renderer.setPerchTarget).toHaveBeenLastCalledWith({ edgeLocalYpx: 20 });
+
+    h.fire("main");
+    await settle();
+
+    const sit = h.pushed.find((e: BusEnvelope) => e.event_name === "user.window_sit_drop")!;
+    const edgeLocalYpx = Number(sit.payload?.edge_local_ypx);
+    const need = headroomPx + lift + SIT_HEAD_MARGIN_PX;
+    // The pin subtracts `lift`: what remains clears the head and the margin.
+    expect(edgeLocalYpx - lift).toBeGreaterThanOrEqual(headroomPx + SIT_HEAD_MARGIN_PX);
+    expect(edgeLocalYpx).toBeCloseTo(need, 9);
+    expect(pet.moveTo).toHaveBeenCalledTimes(1);
+    expect(pet.moveTo).toHaveBeenCalledWith(260, HOST_TOP - need);
+    expect(h.source.armedSit()?.windowNumber).toBe(7);
   });
 });
 

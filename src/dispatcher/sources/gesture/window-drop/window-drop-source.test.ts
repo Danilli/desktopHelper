@@ -15,7 +15,9 @@
 
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import { avatarFixture } from "../../../../config/load-test-helpers";
+import { seatLiftPx } from "../../../../config/validators/avatar/window-sit";
 import type { WindowRect } from "../../../../contract";
+import { SIT_HEAD_MARGIN_PX } from "../../../../io/window/geometry/perch";
 import type { BusEnvelope, EventBus } from "../../../core/event-bus";
 import {
   DEFAULT_POLL_MS,
@@ -811,6 +813,85 @@ describe("window-drop-source — lifecycle + degrade", () => {
 async function settleRelease(): Promise<void> {
   for (let i = 0; i < 12; i++) await Promise.resolve();
 }
+
+describe("window-drop-source — sit headroom fit (BUG-FB-04)", () => {
+  /** A pet window whose frame follows its moves, so the fit sees where it landed. */
+  function movableWindow(start: { x: number; y: number }) {
+    let frame = { ...start, width: 400, height: 600 };
+    const moveTo = vi.fn(async (x: number, y: number) => {
+      frame = { ...frame, x, y };
+    });
+    return { getWindow: () => ({ frame: async () => frame, moveTo }), moveTo };
+  }
+
+  const SEAT_LIFT_CFG = { seat_lift_px: 8 };
+
+  it.each([
+    { scalePct: 100, headroomPx: 140 },
+    { scalePct: 75, headroomPx: 105 },
+  ])("a drop lifts the window so the seated head fits (avatar scale $scalePct %)", async ({
+    scalePct,
+    headroomPx,
+  }) => {
+    const HOST_TOP = 400;
+    // The bug: the dropped pet window's top is only 20 px above the host's top edge.
+    const host = win({ name: "Notepad", y: HOST_TOP, windowNumber: 42 });
+    const pet = movableWindow({ x: 260, y: HOST_TOP - 20 });
+    const lift = seatLiftPx(SEAT_LIFT_CFG, scalePct);
+    const renderer = { isPerched: vi.fn(() => true) };
+    const { listen, fire } = makeListen();
+    const source = createWindowDropSource({
+      bus,
+      renderer,
+      footprint: async () =>
+        makeFootprint({ x: 260, y: HOST_TOP - 20 }, { headroomPx, charHpx: 200 }),
+      getSeatLiftPx: () => lift,
+      invoke: vi.fn(async () => [host]),
+      getWindow: pet.getWindow,
+      listen,
+    });
+    await source.start();
+    fire("main");
+    await settleRelease();
+
+    const env = pushed.find((e) => e.event_name === "user.window_sit_drop")!;
+    const edgeLocalYpx = Number(env.payload?.edge_local_ypx);
+    // The perch pin subtracts `lift` from edgeLocalYpx: what is left must clear the head
+    // and the margin, in the same stage px the probe measured.
+    expect(edgeLocalYpx - lift).toBeGreaterThanOrEqual(headroomPx + SIT_HEAD_MARGIN_PX);
+    const need = headroomPx + lift + SIT_HEAD_MARGIN_PX;
+    expect(edgeLocalYpx).toBeCloseTo(need, 9);
+    expect(pet.moveTo).toHaveBeenCalledTimes(1);
+    expect(pet.moveTo).toHaveBeenCalledWith(260, HOST_TOP - need);
+  });
+
+  it("leaves a drop whose window already clears the seated head where it was", async () => {
+    const HOST_TOP = 400;
+    const host = win({ y: HOST_TOP, windowNumber: 42 });
+    const pet = movableWindow({ x: 260, y: 200 });
+    const { listen, fire } = makeListen();
+    const source = createWindowDropSource({
+      bus,
+      renderer: { isPerched: vi.fn(() => true) },
+      footprint: async () =>
+        makeFootprint(
+          { x: 260, y: 200 },
+          { headroomPx: 140, charHpx: 200, seatPx: { x: 40, y: 220 } },
+        ),
+      getSeatLiftPx: () => 8,
+      invoke: vi.fn(async () => [host]),
+      getWindow: pet.getWindow,
+      listen,
+    });
+    await source.start();
+    fire("main");
+    await settleRelease();
+
+    const env = pushed.find((e) => e.event_name === "user.window_sit_drop")!;
+    expect(env.payload?.edge_local_ypx).toBeCloseTo(HOST_TOP - 200, 9);
+    expect(pet.moveTo).not.toHaveBeenCalled();
+  });
+});
 
 describe("window-drop-source — placement over a running follow", () => {
   beforeEach(() => {
