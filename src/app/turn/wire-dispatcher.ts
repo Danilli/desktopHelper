@@ -265,14 +265,23 @@ export function wireDispatcher(deps: {
       ...contextProviders,
       getScreenshot: async () => {
         const screenshot = screenshotSettings.get();
-        // AC-ARCH-14 outcomes: switch off, backend without image capability, OS-blocked
-        // permission, real capture failure. Only a stated WS max_turn_bytes admits images.
+        // GR-P0-5 outcome matrix: switch off, backend without image capability, OS-blocked
+        // permission, real capture failure, or a frame too large for the stated byte room.
+        // Only a stated WS max_turn_bytes admits images; HTTP always does.
         if (!screenshot.enabled) return { outcome: "omitted:no_request" } as const;
         if (
           isWebSocketApi(getEndpoints().chat_api) &&
           webSocketClient?.getMaxTurnBytes() === undefined
         ) {
-          return { outcome: "omitted:no_capability" } as const;
+          // Default `omit`: no source line and no capture when the pixels cannot be accepted.
+          // `legacy_source_line` keeps the old line for an old backend (rollback switch).
+          if (getConfig().screen.capture.on_unsupported === "legacy_source_line") {
+            const block = buildScreenshotBlock(screenshot);
+            return block
+              ? { outcome: "omitted:no_capability" as const, screenshot: block }
+              : { outcome: "omitted:no_capability" as const };
+          }
+          return { outcome: "omitted:no_capability" as const };
         }
         const capture = await screenCapturer.capture(screenshot.source);
         if (capture === "blocked") {
@@ -281,7 +290,9 @@ export function wireDispatcher(deps: {
             ? { outcome: "omitted:no_capability" as const, screenshot: block }
             : { outcome: "omitted:no_capability" as const };
         }
-        if (!capture) return { outcome: "omitted:capture_error" } as const;
+        if (!capture) {
+          return { outcome: "omitted:capture_error" as const, reason: "capture_failed" };
+        }
         const block = buildScreenshotBlock(screenshot, capture);
         return block
           ? { outcome: "attached" as const, screenshot: block }

@@ -424,6 +424,36 @@ describe("backend_caller — WebSocket transport", () => {
     expect(sent[0]!.images).toEqual(["data:image/jpeg;base64,shrunk"]);
   });
 
+  it("drops images that still do not fit the stated room and records omitted:too_large", async () => {
+    fitImages.mockResolvedValue(["data:image/png;base64," + "A".repeat(5000)]);
+    const caller = callerWith(
+      true,
+      WEBSOCKET_CONFIG,
+      async () => ({
+        outcome: "attached",
+        screenshot: {
+          enabled: true,
+          source: { kind: "monitor", index: 0 },
+          data_url: "data:image/png;base64,AAA",
+        },
+      }),
+      () => 4096,
+    );
+
+    await caller.call(turnOf(userEnv("look"), 7));
+
+    // AC-ARCH-55: no images on the frame, the turn still goes out, the record says why.
+    expect(sent[0]!.images).toBeUndefined();
+    expect(records[0]).toMatchObject({
+      screenshot: { outcome: "omitted:too_large", reason: "frame_over_budget" },
+    });
+  });
+
+  it("records the screenshot outcome on the turn record (GR-P0-5 R1)", async () => {
+    await callerWith(true).call(turnOf(userEnv(), 1));
+    expect(records[0]).toMatchObject({ screenshot: { outcome: "omitted:no_capability" } });
+  });
+
   it("reports the turn id the socket accepted", async () => {
     await callerWith(true).call(turnOf(userEnv(), 7));
 

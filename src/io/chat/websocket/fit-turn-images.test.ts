@@ -3,7 +3,7 @@
 
 import { afterEach, describe, expect, it, vi } from "vitest";
 
-import { fitTurnImages } from "./fit-turn-images";
+import { fitTurnImages, imagesBytes, turnImagesFit } from "./fit-turn-images";
 
 describe("fitTurnImages", () => {
   afterEach(() => {
@@ -66,5 +66,15 @@ describe("fitTurnImages", () => {
     const large = `data:image/png;base64,${"A".repeat(1000)}`;
 
     expect(await fitTurnImages([large], 200)).toEqual([large]);
+    // AC-ARCH-55: the re-encoded list still over the room → the turn goes without images.
+    expect(turnImagesFit([large], 200)).toBe(false);
+  });
+
+  it("turnImagesFit holds the room over the serialized images array", () => {
+    expect(turnImagesFit([], 0)).toBe(true);
+    // 4 chars + 3 JSON overhead = 7 bytes per entry.
+    expect(turnImagesFit(["data"], 7)).toBe(true);
+    expect(turnImagesFit(["data"], 6)).toBe(false);
+    expect(imagesBytes(["data", "data"])).toBe(14);
   });
 });

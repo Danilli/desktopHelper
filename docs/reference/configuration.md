@@ -328,6 +328,7 @@ The **Thinking interjections** section of the **Voice** page edits these lists p
 | `prev_dwell_ms` | `600000` (10 min) | The departed app must have held the foreground this long for a switch to count |
 | `settle_ms` | `90000` (90 s) | The new app must hold the foreground this long before the switch fires |
 | `long_session_ms` | `2700000` (45 min) | One app held this long marks a long session, re-marked each period |
+| `capture.on_unsupported` | `"omit"` | What the context says when the backend stated no image capability: `omit` sends no `screenshot source:` line and skips capture; `legacy_source_line` keeps the old line without pixels |
 
 ## Guardrails
 

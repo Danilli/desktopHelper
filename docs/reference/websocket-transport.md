@@ -49,7 +49,7 @@ Each row is one thing a transport carries, and each column is one chat transport
 
 | | Chat Completions | WebSocket |
 |---|---|---|
-| Screenshot of the turn | `screenshot source:` line and an `image_url` part | `screenshot source:` line, plus the pixels in `turn.images` when the backend states `max_turn_bytes` |
+| Screenshot of the turn | `screenshot source:` line and an `image_url` part | `screenshot source:` line and the pixels in `turn.images` when the backend states `max_turn_bytes`; with no stated capability, no `screenshot source:` line and no capture unless `configs/screen.json` sets `capture.on_unsupported: "legacy_source_line"` |
 | Images the user attaches | `image_url` parts | In `turn.images`, after the screenshot, when the backend states `max_turn_bytes`; otherwise None |
 | Client-declared tools and their results ([client-tools.md](client-tools.md)) | `tools[]` on every request | `tool_call` for a tool the client declared in `hello.tools` or a later `tools` frame, answered with `tool_result`; cues arrive in `render` and `speech` segments |
 | Model and `reasoning_effort` sent with the turn | Both; `reasoning_effort` only when the setting is not Default | None |
@@ -315,7 +315,11 @@ The frame may carry `images`, an array of `data:image/<subtype>;base64,<data>` s
 
 The client sends the field only to a backend whose `ready` carried `max_turn_bytes`. It omits the field when the turn has no image.
 
-When the images would take the frame over the stated size, the client re-encodes the images that exceed an equal share of the room as smaller JPEGs before it sends. A frame still over the stated size is not sent, and its turn ends as a network failure.
+When the images would take the frame over the stated size, the client re-encodes the images that exceed an equal share of the room as smaller JPEGs before it sends.
+
+When they still do not fit after re-encoding (and when the backend stated no `max_turn_bytes`), the turn goes without images and its turn record carries `screenshot.outcome = "omitted:too_large"` (or `omitted:no_capability`). A frame over the stated size after that is not sent, and its turn ends as a network failure.
+
+Each turn record in `turns_*.jsonl` carries `screenshot: { outcome, reason? }` with one of `attached`, `omitted:no_request`, `omitted:no_capability`, `omitted:capture_error`, `omitted:too_large`; it never carries pixels. A connection whose `ready` states no `max_turn_bytes` logs one `images_unsupported` info line, not a WARN per turn.
 
 #### Turn ids
 

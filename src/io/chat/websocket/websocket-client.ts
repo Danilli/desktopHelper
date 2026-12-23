@@ -7,11 +7,11 @@
  */
 
 import { joinUrl } from "../../../config/server-url";
-import type { LenServerFrame } from "../../../contract/len-events";
 import { TOOL_KINDS, type VoiceSchema } from "../../../contract";
+import type { LenServerFrame } from "../../../contract/len-events";
 import { createLogger, type Logger } from "../../../logger";
-import type { ClientToolDefinition } from "../tools/client-tools";
 import { traceSpan } from "../record/trace";
+import type { ClientToolDefinition } from "../tools/client-tools";
 import type { ExpressVocabulary } from "../vocabulary/express-vocabulary";
 import type { MotionHold } from "../vocabulary/motion-hold";
 import {
@@ -23,9 +23,9 @@ import {
   type CommandReplyFrame,
   commandReplyFault,
   commandsFault,
-  lenFrameFault,
   type DelegationItem,
   type ErrorFrame,
+  lenFrameFault,
   type PlaybackFrame,
   type ReadyFrame,
   type ReasoningFrame,
@@ -191,6 +191,8 @@ export function createWebSocketClient(deps: WebSocketClientDeps): WebSocketClien
   let ready = false;
   /** The `turn` size the backend last stated, where its `images` yes lives too. */
   let maxTurnBytes: number | undefined;
+  /** One info line per connection: the backend stated no image capability (GR-P0-5 R2). */
+  let imagesUnsupportedLogged = false;
   let disposed = false;
   /** Between connect() and disconnect()/dispose() — only then does a close earn a reconnect. */
   let active = false;
@@ -228,7 +230,12 @@ export function createWebSocketClient(deps: WebSocketClientDeps): WebSocketClien
   // The browser reports the network came back — skip the backoff wait and open at once.
   let onlineAttached = false;
   function listenOnline(): void {
-    if (onlineAttached || typeof window === "undefined" || typeof window.addEventListener !== "function") return;
+    if (
+      onlineAttached ||
+      typeof window === "undefined" ||
+      typeof window.addEventListener !== "function"
+    )
+      return;
     window.addEventListener("online", onOnline);
     onlineAttached = true;
   }
@@ -324,6 +331,8 @@ export function createWebSocketClient(deps: WebSocketClientDeps): WebSocketClien
         const stated = (frame as unknown as ReadyFrame).max_turn_bytes;
         maxTurnBytes =
           typeof stated === "number" && Number.isInteger(stated) && stated > 0 ? stated : undefined;
+        // A new connection starts a new capability story.
+        imagesUnsupportedLogged = false;
         const fault = commandsFault(frame.commands);
         if (fault !== null) log.warn("frame_malformed", { type: "ready", field: fault });
         commands = fault === null ? ((frame.commands as BackendCommand[] | undefined) ?? []) : [];
@@ -693,7 +702,11 @@ export function createWebSocketClient(deps: WebSocketClientDeps): WebSocketClien
       // Images ride only to a backend that stated a turn size; they would burst the 256 KiB cap.
       if (maxTurnBytes === undefined && turn.images?.length) {
         delete frame.images;
-        log.warn("images_unsupported", { turn_id: turn.turn_id, count: turn.images.length });
+        // One info line per connection, not a WARN per turn (GR-P0-5 R2/AC-ARCH-50).
+        if (!imagesUnsupportedLogged) {
+          imagesUnsupportedLogged = true;
+          log.info("images_unsupported", { reason: "no_max_turn_bytes" });
+        }
       }
       return sendFrame(frame, maxTurnBytes);
     },

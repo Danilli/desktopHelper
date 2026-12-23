@@ -28,13 +28,13 @@ import {
   selectSendSuffix,
 } from "../../io/chat/conversation/chat-history-store";
 import type { OverheardBlock } from "../../io/chat/conversation/overheard/overheard-reader";
+import { traceSpan } from "../../io/chat/record/trace";
 import { type ChatRequest, streamChat } from "../../io/chat/stream/chat-client";
 import { buildCCMessages } from "../../io/chat/stream/chat-completions";
 import type { ClientToolRegistry } from "../../io/chat/tools/client-tools";
 import type { Logger } from "../../logger";
 import { createLogger } from "../../logger";
 import type { ContextWordingOverrides } from "../../settings/backend/context-wording-settings";
-import { traceSpan } from "../../io/chat/record/trace";
 import { isInstantReplyTurn, sendIdOf } from "../core/classify";
 import type { Turn } from "../turn/turn";
 import { renderClientContext } from "./client-context-text";
@@ -48,6 +48,18 @@ import { recordSentTurn } from "./turn-recording";
 import { createWebSocketCall, type WebSocketCallDeps } from "./websocket-call";
 
 const baseLog = createLogger("backend-caller");
+
+/** At most one capture-failure WARN per minute (GR-P0-5 R4). */
+const CAPTURE_WARN_INTERVAL_MS = 60_000;
+let lastCaptureWarnAt = 0;
+
+/** Rate-limited local WARN for a failed screenshot capture: the code only, never pixels. */
+function warnCaptureFailed(log: Logger, reason: string): void {
+  const now = Date.now();
+  if (now - lastCaptureWarnAt < CAPTURE_WARN_INTERVAL_MS) return;
+  lastCaptureWarnAt = now;
+  log.warn("capture_failed", { reason });
+}
 
 /**
  * Whether a chat turn has an address to reach. `""` means not configured — a turn settles
@@ -181,10 +193,14 @@ export function createBackendCaller(deps: BackendCallerDeps): BackendCaller {
       }
       // B1
       const contextStart = Date.now();
-      const { ctx, clientContext, overheard } = await buildContext(env, {
+      const { ctx, clientContext, overheard, screenshot } = await buildContext(env, {
         ...deps.contextProviders,
-        onScreenshotError: (error) => log.warn("screenshot.failed", { error: String(error) }),
+        onScreenshotError: () => warnCaptureFailed(log, "capture_failed"),
       });
+      // GR-P0-5 R4: one rate-limited WARN per minute for a failed capture, the turn goes on.
+      if (screenshot.outcome === "omitted:capture_error") {
+        warnCaptureFailed(log, screenshot.reason ?? "capture_failed");
+      }
       // context.build ends when the context (and its screenshot attempt) is in hand.
       traceSpan({
         name: "context.build",
@@ -219,6 +235,7 @@ export function createBackendCaller(deps: BackendCallerDeps): BackendCaller {
             env,
             clientContext,
             turnInput,
+            screenshot,
             startSessionToken,
             endThinking,
             externalSignal,
@@ -339,6 +356,7 @@ export function createBackendCaller(deps: BackendCallerDeps): BackendCaller {
         assistantText: envelope.speech_text,
         spokeText,
         sendId: sendIdOf(env),
+        screenshot,
       });
 
       return done("ok");

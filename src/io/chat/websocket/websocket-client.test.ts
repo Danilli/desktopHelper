@@ -1109,25 +1109,32 @@ describe("createWebSocketClient — turn images", () => {
     );
   });
 
-  it("sends a turn without its images when no size was stated", async () => {
+  it("sends a turn without its images when no size was stated and logs one info per connection", async () => {
     await readyWith(undefined);
 
     expect(socket.imageRoom({ turn_id: "7", client_context: "", text: "" })).toBeUndefined();
-    expect(
-      socket.sendTurn({
-        turn_id: "7",
-        client_context: "",
-        text: "hi",
-        images: ["data:image/png;base64,AAA"],
-      }),
-    ).toBe(true);
-    expect(FakeSocket.last().frames().at(-1)).toEqual({
-      type: "turn",
+    const turn = {
       turn_id: "7",
       client_context: "",
       text: "hi",
+      images: ["data:image/png;base64,AAA"],
+    };
+    expect(socket.sendTurn(turn)).toBe(true);
+    expect(socket.sendTurn({ ...turn, turn_id: "8" })).toBe(true);
+    expect(FakeSocket.last().frames().at(-1)).toEqual({
+      type: "turn",
+      turn_id: "8",
+      client_context: "",
+      text: "hi",
     });
-    expect(logger.warn).toHaveBeenCalledWith("images_unsupported", { turn_id: "7", count: 1 });
+    // One info line per connection, never a WARN per turn (GR-P0-5 R2 / AC-ARCH-50).
+    expect(logger.info).toHaveBeenCalledWith("images_unsupported", {
+      reason: "no_max_turn_bytes",
+    });
+    expect(
+      vi.mocked(logger.info).mock.calls.filter(([event]) => event === "images_unsupported"),
+    ).toHaveLength(1);
+    expect(logger.warn).not.toHaveBeenCalledWith("images_unsupported", expect.anything());
   });
 
   it("forgets the stated size once the socket closes and a later ready states none", async () => {

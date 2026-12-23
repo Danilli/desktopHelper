@@ -16,6 +16,7 @@ import type {
 import { isAttitude, isControlReactionKind } from "../../contract/types";
 import type { OverheardBlock } from "../../io/chat/conversation/overheard/overheard-reader";
 import { traceSpan } from "../../io/chat/record/trace";
+import type { ScreenshotOutcome, ScreenshotRecord } from "../../io/chat/record/turn-record-log";
 import { isGuideKey } from "../../io/guide/guide-docs";
 import { targetLabel } from "../../settings/relations/relation-targets";
 import { ADDRESSED_EVENT, focusPayloadOf, mentionOf } from "../core/classify";
@@ -23,25 +24,21 @@ import type { BusEnvelope } from "../core/event-bus";
 import { resolveTriggerFamily, type Tier2TriggerFamily } from "../core/trigger-family";
 import { localIso, resolveTimezone } from "./state-snapshot";
 
-/** Screenshot outcome for a turn (AC-ARCH-14 `attrs.screenshot`). */
-type ScreenshotOutcome =
-  | "attached"
-  | "omitted:no_request"
-  | "omitted:no_capability"
-  | "omitted:capture_error";
-
 /**
  * What the screenshot provider decided for this turn: `attached` carries the block; every
  * other outcome is an omission with no pixels. `omitted:no_request` is the "Attach screenshot"
  * switch off, `omitted:no_capability` the backend or OS permission cannot take an image,
- * `omitted:capture_error` a failed capture. A blocked capture still carries its block so the
- * client context keeps the source line that explains the missing image.
+ * `omitted:capture_error` a failed capture, `omitted:too_large` a frame the backend's stated
+ * size limit cannot hold (decided later, on the WebSocket path). A blocked capture still
+ * carries its block so the client context keeps the source line that explains the missing image.
  */
 export type ScreenshotResult =
   | { outcome: "attached"; screenshot: NonNullable<InputContext["screenshot"]> }
   | {
       outcome: Exclude<ScreenshotOutcome, "attached">;
       screenshot?: InputContext["screenshot"];
+      /** Fixed code for the failure or omission (never text or pixels). */
+      reason?: string;
     };
 
 export interface ContextProviders {
@@ -71,6 +68,11 @@ interface BuiltContext {
   clientContext: ClientContext;
   /** The overheard blocks this turn carries, for the caller to commit once the turn ends ok. */
   overheard: OverheardBlock[];
+  /**
+   * The screenshot outcome for this turn's record and trace (GR-P0-5 R1): always one outcome,
+   * even with no screenshot provider wired (`omitted:no_capability`).
+   */
+  screenshot: ScreenshotRecord;
 }
 
 /** The text the user typed or spoke on this turn, absent on a turn the client fired by itself. */
@@ -515,6 +517,9 @@ export async function buildContext(
     },
   };
 
+  // Every new turn carries an explicit outcome (AC-ARCH-50): no provider means no capability.
+  let screenshot: ScreenshotRecord = { outcome: "omitted:no_capability" };
+
   if (providers.getScreenshot) {
     // Exactly one capture.screen span per turn that attempted a screenshot;
     // attrs.screenshot carries the outcome (attached / omitted:<reason>), never the image.
@@ -522,6 +527,13 @@ export async function buildContext(
     const shotStart = Date.now();
     try {
       const result = await providers.getScreenshot();
+      screenshot =
+        result.outcome === "attached"
+          ? { outcome: "attached" }
+          : {
+              outcome: result.outcome,
+              ...(result.reason !== undefined ? { reason: result.reason } : {}),
+            };
       if (result.screenshot) ctx.screenshot = result.screenshot;
       const failed = result.outcome === "omitted:capture_error";
       traceSpan({
@@ -530,17 +542,18 @@ export async function buildContext(
         tStart: shotStart,
         tEnd: Date.now(),
         status: result.outcome === "attached" ? "ok" : failed ? "error" : "skipped",
-        errCode: failed ? "capture_error" : null,
+        errCode: failed ? "capture_failed" : null,
         attrs: { screenshot: result.outcome },
       });
     } catch (error) {
+      screenshot = { outcome: "omitted:capture_error", reason: "capture_failed" };
       traceSpan({
         name: "capture.screen",
         route: "local",
         tStart: shotStart,
         tEnd: Date.now(),
         status: "error",
-        errCode: "capture_error",
+        errCode: "capture_failed",
         attrs: { screenshot: "omitted:capture_error" },
       });
       providers.onScreenshotError?.(error);
@@ -577,7 +590,7 @@ export async function buildContext(
     ...(skill ? { skill } : {}),
   };
 
-  return { ctx, clientContext, overheard };
+  return { ctx, clientContext, overheard, screenshot };
 }
 
 export function imageDataUrlsOf(ctx: InputContext): string[] {

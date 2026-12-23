@@ -16,8 +16,11 @@ import {
 /** Largest ms threshold accepted (24 h) — a stored value above it counts as no override. */
 export const SCREEN_MS_MAX = 86_400_000;
 
+/** The numeric screen-watch thresholds — the only part the UI knobs override. */
+type ScreenThresholdKey = Exclude<keyof ScreenConfig, "capture">;
+
 /** Editable screen-watch knobs — three ms thresholds. 0 = no override. */
-export type ScreenOverrides = { [K in keyof ScreenConfig]: number };
+export type ScreenOverrides = { [K in ScreenThresholdKey]: number };
 
 export type ScreenKnobStorage = PersistedStorage<ScreenOverrides>;
 
@@ -46,7 +49,17 @@ function acceptThreshold(v: unknown): number | undefined {
  * A threshold of 0 keeps the config default.
  */
 export function mergeScreen(base: ScreenConfig, ov: ScreenOverrides): ScreenConfig {
-  return applyPositiveOverrides(base, ov, KEYS);
+  // The non-numeric `capture` policy is not an override record field: merge only the thresholds.
+  const thresholds = applyPositiveOverrides(
+    {
+      prev_dwell_ms: base.prev_dwell_ms,
+      settle_ms: base.settle_ms,
+      long_session_ms: base.long_session_ms,
+    },
+    ov,
+    KEYS,
+  );
+  return { ...thresholds, capture: base.capture };
 }
 
 /** Projects a bundled ScreenConfig onto the ScreenOverrides shape for the UI's fallback display. */

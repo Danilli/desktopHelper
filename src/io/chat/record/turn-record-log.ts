@@ -14,6 +14,21 @@ import { isTauri } from "../../../tauri-env";
 
 const log = createLogger("turn-record-log");
 
+/** What happened to this turn's screenshot: attached pixels, or an omission with a reason code. */
+export type ScreenshotOutcome =
+  | "attached"
+  | "omitted:no_request"
+  | "omitted:no_capability"
+  | "omitted:capture_error"
+  | "omitted:too_large";
+
+/** The turn's screenshot decision (GR-P0-5 R1): never pixels or text, only the outcome word. */
+export interface ScreenshotRecord {
+  outcome: ScreenshotOutcome;
+  /** Fixed code for a capture failure or an oversize frame; absent otherwise. */
+  reason?: string;
+}
+
 export interface TurnRecord {
   type: "turn";
   ts: number;
@@ -21,6 +36,8 @@ export interface TurnRecord {
   trigger_kind: ClientContext["trigger"]["kind"];
   client_context: ClientContext;
   spoke_text: boolean;
+  /** Optional (old readers ignore it): every new turn carries one outcome. */
+  screenshot?: ScreenshotRecord;
 }
 
 /** What kept a self-started candidate waiting. */

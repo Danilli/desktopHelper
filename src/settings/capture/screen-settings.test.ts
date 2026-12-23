@@ -14,6 +14,7 @@ function baseConfig(): ScreenConfig {
     prev_dwell_ms: 600_000,
     settle_ms: 90_000,
     long_session_ms: 2_700_000,
+    capture: { on_unsupported: "omit" },
   };
 }
 
@@ -120,6 +121,8 @@ describe("screen knob settings — store over config", () => {
     expect(merged.prev_dwell_ms).toBe(60_000);
     expect(merged.settle_ms).toBe(30_000);
     expect(merged.long_session_ms).toBe(2_700_000);
+    // The capability policy is not a knob: merge keeps the bundled value.
+    expect(merged.capture).toEqual({ on_unsupported: "omit" });
   });
 
   it("projects the config thresholds onto the overrides shape", () => {
