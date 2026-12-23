@@ -28,7 +28,7 @@ The backend can pick all 10 emotions and the motions each character allows (8 sh
 | Window push-back | On Windows, a rescue nudges the covering window 32 to 96 pt sideways, or pushes it in a series of steps when her seat is farther than one push. At most 3 pushes per 60 s, with a 5 s cooldown per window; a cover inside the cooldown leaves her seated |
 | Locomotion | Walking, window-top jumps, falls that end in a landing, and climbing |
 | Touch | Clicks in six body zones play local reactions from `configs/reactions.json`: emotion, motion, and a bubble line. Four quick clicks in 3 s are boredom; a held head pat sends its cue once a minute |
-| Actions panel | Middle-click opens seven action tiles (Подбодрить, Погладить, Похвалить, Остановить ход, Позвать, Отдохнуть, Танцы) and a STOP held for 1.5 s |
+| Actions panel | Middle-click opens six action tiles in a 2×3 grid (Подбодрить, Погладить, Похвалить, Остановить ход, Отдохнуть, Танцы) and a STOP held for 1.5 s |
 | Dances | A 440 × 620 window with a library, queue, player, volume, speed from 0.5× to 1.5×, and favorites ([Dances](dances.md)) |
 | Summon and tray | A global summon shortcut, and a tray menu with Settings, Terminal, and Quit |
 
@@ -92,7 +92,7 @@ On a terminal, her first read or write asks you for Allow. That approval lasts u
 
 | Feature | What it does |
 | --- | --- |
-| Languages | English, Japanese, and Korean UI, with the OS language first. The Len page, the actions panel, the STOP plank, the confirmation card, the Dances window, and the built-in dance names use Russian labels in every UI language |
+| Languages | Russian, English, Japanese, and Korean UI, with the OS language first. The Len page, the actions panel, the STOP plank, the confirmation card, the Dances window, and the built-in dance names use Russian labels in every UI language |
 | Appearance | Dawn and Hearth themes, following the OS by default |
 | Text size | Bubbles, chips, Threads, and settings scale; the terminal keeps its own size |
 | Configuration | Settings validated at load, with hot-reload in development |

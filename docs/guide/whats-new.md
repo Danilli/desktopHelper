@@ -7,7 +7,7 @@ Releases are listed newest first, and older releases are on [GitHub Releases](ht
 ### Highlights
 
 - **Len UX.** A status bubble and thought cloud show what Len is doing, an L2 confirmation card asks before an action runs, and an emergency STOP cuts Len's hands off ([Len UX](len-ux.md)).
-- **Actions panel.** Middle-click, or **Действия Лена…** in the Character menu, opens seven action tiles and a STOP held for 1.5 seconds.
+- **Actions panel.** Middle-click, or **Действия Лена…** in the Character menu, opens six action tiles in a 2×3 grid and a STOP held for 1.5 seconds.
 - **Touch reactions.** Six body zones play local reactions from `configs/reactions.json`, with phrases and cards edited on Settings › Лен ([Len UX](len-ux.md)).
 - **Dances.** A new window plays the built-in dance clips and your own `.vrma` files with matching music ([Dances](dances.md)).
 - **Window push-back.** When an active window covers her seat, she peeks out and nudges it aside — in a series of full steps when her seat is farther than one push — on Windows ([Motions](motions.md#window-push-back)).
