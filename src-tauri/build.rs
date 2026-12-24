@@ -116,6 +116,7 @@ const COMMANDS: &[&str] = &[
     "openani_retry",
     "openani_stop",
     "openani_status",
+    "openani_qa_enabled",
     "openani_sample",
     "openani_gesture",
     "openani_speech",

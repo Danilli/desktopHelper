@@ -11,6 +11,7 @@ import {
 import type { Logger } from "../../logger";
 import type { Renderer } from "../../renderer";
 import type { NeuroPoseReader } from "../../renderer/motion/neuro/neuro-motion";
+import { createTimingRing } from "../../renderer/qa-stats";
 import type { NeuroMotionSettingsStore } from "../../settings/avatar/neuro-motion-settings";
 import { neuroStoreFieldsFromConfig } from "../../settings/avatar/neuro-motion-user-sync";
 import {
@@ -314,19 +315,63 @@ export function wireOpenani(deps: OpenaniWiringDeps): void {
     },
   });
 
-  // QA debug hook (AC-N2/N3/N4): `window.__yuiOpenaniDebug()` reads the live producer state and
-  // the neuro layer weight/reason from the WebView without needing renderer devtools. A plain
-  // function is written in release builds too, so the RDP smoke can sample it.
-  const debugHook = (): { state: string; w: number; reason: string; t_ms: number } => {
+  // QA debug hook (AC-N2/N3/N4 and RDP-11/PERF): `window.__yuiOpenaniDebug()` reads the live
+  // producer state, the neuro layer weight/reason, face weights, protected-bone diff, frame
+  // times and `openani_sample` latency from the WebView without needing renderer devtools. A
+  // plain function is written in release builds too; with `YUI_QADEBUG=1` the same snapshot is
+  // also written to the YUI log as a WARN line every 3 s (the RDP stand has no WebView CDP).
+  const sampleTimes = createTimingRing(120);
+  const sampleSummary = () => sampleTimes.summary();
+  const debugSnapshot = (): Record<string, unknown> => {
+    const status = deps.status?.get();
+    const qa = renderer.getOpenaniQaDebug?.();
     const neuroDebug = renderer.getNeuroDebug?.() ?? { w: 0, reason: "idle" };
+    const w = qa?.w ?? neuroDebug.w;
     return {
-      state: deps.status?.get().state ?? "off",
-      w: Number(neuroDebug.w.toFixed(2)),
-      reason: neuroDebug.reason,
+      state: status?.state ?? "off",
+      w: Number(w.toFixed(2)),
+      reason: qa?.reason ?? neuroDebug.reason,
       t_ms: Math.round(performance.now()),
+      session_id: status?.session_id ?? sessionId,
+      ready,
+      face_ready: faceReady,
+      face: qa?.face ?? { active: false, weights: {}, arkit: null },
+      bones: qa?.bones ?? {},
+      errors: qa?.errors ?? 0,
+      frame: qa?.frame ?? {
+        n: 0,
+        avg_ms: 0,
+        p50_ms: 0,
+        p95_ms: 0,
+        max_ms: 0,
+        fps: 0,
+        frame_ms: [],
+      },
+      sample: sampleSummary(),
     };
   };
+  const debugHook = (): Record<string, unknown> => debugSnapshot();
   (globalThis as Record<string, unknown>).__yuiOpenaniDebug = debugHook;
+
+  // Periodic WARN copy for the RDP stand: gated by the `YUI_QADEBUG=1` env flag read in Rust
+  // (`openani_qa_enabled`), so normal builds stay silent and no rebuild is needed to switch it on.
+  let qaEnabled = false;
+  void client
+    .qaEnabled?.()
+    .then((flag) => {
+      qaEnabled = flag === true;
+    })
+    .catch(() => {});
+  const qaTimer = setInterval(() => {
+    if (!qaEnabled || disposed) return;
+    const snap = debugSnapshot();
+    const frame = snap.frame as { frame_ms?: number[] } | undefined;
+    log.warn("openani_qastat", {
+      ...snap,
+      frame: { ...frame, frame_ms: frame?.frame_ms?.slice(-20) ?? [] },
+    });
+  }, 3000);
+  register(() => clearInterval(qaTimer));
 
   // Status poll (ready / face / gestures / error); also adopts a session started by Retry.
   // One warn per distinct failure reason: a 1 s poll would otherwise fill the WARN log with the same line.
@@ -386,6 +431,7 @@ export function wireOpenani(deps: OpenaniWiringDeps): void {
       .catch(() => {})
       .finally(() => {
         pulling = false;
+        sampleTimes.push(performance.now() - sentAt);
       });
   });
   register(unsubTick);

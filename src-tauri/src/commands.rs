@@ -204,6 +204,8 @@ pub fn handler() -> impl Fn(Invoke) -> bool + Send + Sync + 'static {
         #[cfg(desktop)]
         crate::openani::openani_status,
         #[cfg(desktop)]
+        crate::openani::openani_qa_enabled,
+        #[cfg(desktop)]
         crate::openani::openani_sample,
         #[cfg(desktop)]
         crate::openani::openani_gesture,

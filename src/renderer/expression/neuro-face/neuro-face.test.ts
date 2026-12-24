@@ -145,4 +145,23 @@ describe("createNeuroFace (AC-F1/F2/F6)", () => {
     face.step(0.2, vrm, { mouthSmileLeft: 1, mouthSmileRight: 1 }, true);
     expect(em.setValue).not.toHaveBeenCalledWith("happy", expect.anything());
   });
+
+  // QA hook: the face layer exposes the preset weights it wrote and the ARKit vector behind them.
+  it("reports written preset weights and the last ARKit channels in debug()", () => {
+    const { vrm } = fakeVrm();
+    const face = createNeuroFace({ lease: createFaceKeyLease() });
+    expect(face.debug()).toEqual({ active: false, weights: {}, arkit: null });
+    face.step(0.2, vrm, { eyeBlinkLeft: 0.8, jawOpen: 0.5 }, true);
+    const dbg = face.debug();
+    expect(dbg.active).toBe(true);
+    // First frame moves toward the target by at most one 0.15 step.
+    expect(dbg.weights.blinkLeft).toBeCloseTo(0.15, 2);
+    expect(dbg.weights.aa).toBeCloseTo(0.15, 2);
+    expect(dbg.arkit).toEqual({ eyeBlinkLeft: 0.8, jawOpen: 0.5 });
+    for (let i = 0; i < 10; i += 1)
+      face.step(1 / 30, vrm, { eyeBlinkLeft: 0.8, jawOpen: 0.5 }, true);
+    expect(face.debug().weights.blinkLeft).toBeCloseTo(0.8, 2);
+    face.reset();
+    expect(face.debug()).toEqual({ active: false, weights: {}, arkit: null });
+  });
 });

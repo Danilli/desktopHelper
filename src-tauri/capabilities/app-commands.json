@@ -63,6 +63,7 @@
     "allow-openani-retry",
     "allow-openani-stop",
     "allow-openani-status",
+    "allow-openani-qa-enabled",
     "allow-openani-sample",
     "allow-openani-gesture",
     "allow-openani-speech",

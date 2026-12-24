@@ -16,8 +16,9 @@ import type { AttentionPhase } from "./expression/gaze/attention";
 import type { ScreenAnchor } from "./geometry/probe/project-anchor";
 import type { HeldPillEvent, HeldPillPresentation } from "./held-pill/presentation";
 import type { BoneOffsets } from "./motion/bone-offsets/bone-offsets";
-import type { NeuroPoseReader } from "./motion/neuro/neuro-motion";
+import type { NeuroLayerQa, NeuroPoseReader } from "./motion/neuro/neuro-motion";
 import type { RenderMotionSignal } from "./motion/playback/motion-controller";
+import type { TimingSummary } from "./qa-stats";
 
 /** OpenANI-1 producer hooks the renderer calls on YUI events (gesture/emotion, TTS wav). */
 export interface OpenaniRendererHooks {
@@ -39,6 +40,16 @@ import type {
 
 export { HELD_PILL_CLIP_IDS } from "./held-pill/presentation";
 export type { FaceLease, HeldPillEvent, HeldPillPresentation, MotionChangeEvent, MotionClaim };
+
+/** QA debug snapshot from the renderer: neuro layer state plus the last N renderer frame times. */
+export interface OpenaniQaDebug extends NeuroLayerQa {
+  frame: TimingSummary & {
+    /** Average frames per second over the window (1000 / avg_ms). */
+    fps: number;
+    /** The last N frame intervals in ms (renderer tick dt). */
+    frame_ms: number[];
+  };
+}
 
 export interface RendererOptions {
   /** Canvas element to mount the VRM render. */
@@ -365,6 +376,8 @@ export interface Renderer {
   setNeuroReader?(reader: NeuroPoseReader | null): void;
   /** Neuro-motion weight and reason, for the QA debug hook and diagnostics. */
   getNeuroDebug?(): { w: number; reason: string };
+  /** QA snapshot behind `__yuiOpenaniDebug()`: layer state, face weights, protected-bone diff, frame timing. */
+  getOpenaniQaDebug?(): OpenaniQaDebug;
   /** VRM meta version of the loaded avatar ("0" | "1"), null when nothing is loaded. */
   getAvatarMetaVersion?(): string | null;
   /** Registers the OpenANI-1 event hooks; null on teardown. */

@@ -45,8 +45,31 @@ The status command returns `state` (`off`, `starting`, `ready`, `degraded`, `err
 
 The neuro layer logs one `openani_layer` info line per weight transition with `phase`, `w`, `reason` and `t_ms`. `phase` is `rise_start`, `rise_end`, `fall_start` or `fall_end`; `reason` is `idle`, `tap`, `dance`, `gesture` or `retry`. This measures the 200/300 ms blends of AC-N2, AC-N3 and AC-N4.
 
-Release builds keep only warn and error lines. Set the `YUI_LOG_LEVEL=info` environment variable (read at app startup, no rebuild needed) or build the QA binary with `VITE_YUI_LOG_LEVEL=info` to see these lines in the YUI log. In the pet WebView, `__yuiOpenaniDebug()` returns `{state, w, reason, t_ms}` for the same values without devtools.
+Release builds keep only warn and error lines. Set the `YUI_LOG_LEVEL=info` environment variable (read at app startup, no rebuild needed) or build the QA binary with `VITE_YUI_LOG_LEVEL=info` to see these lines in the YUI log.
+
+### Snapshot for the RDP stand (face, fps, sample latency, legs)
+
+`window.__yuiOpenaniDebug()` returns a live snapshot of the renderer and the producer session:
+
+| Field | Meaning |
+| --- | --- |
+| `state`, `reason`, `w`, `t_ms`, `session_id`, `ready`, `face_ready` | Producer state and the neuro layer weight/reason (AC-N2/N3/N4, RDP-02/03/05) |
+| `face` | `{active, weights, arkit}`: the face layer lease, the VRM preset weights it wrote (`blinkLeft`, `blinkRight`, `aa`, `ou`, `happy`, `sad`, `angry`) and the ARKit channels behind them (RDP-11, F-01..F-10) |
+| `bones` | `{<bone>: {before, after, diff_deg}}` for `hips`, `*UpperLeg`, `*LowerLeg`, `*Foot`, `*Toes` sampled just before and after the layer each frame — `diff_deg` must stay 0 (AC-N8, UT-T-17). Empty while `w = 0` |
+| `frame` | `{n, avg_ms, p50_ms, p95_ms, max_ms, fps, frame_ms}` over the last 120 renderer frames (PERF-01/02, AC-C1/C2). `frame_ms` lists the intervals themselves |
+| `sample` | `{n, avg_ms, p50_ms, p95_ms, max_ms}` for the last 120 `openani_sample` calls (PERF-04, AC-P8: p95 ≤ 5 ms) |
+| `errors` | Consecutive neuro-layer exceptions (3 → degraded, `w = 0`) |
+
+The pet WebView on the Windows stand has no remote-debugging port, so the same snapshot is also written to the YUI log as a WARN line `openani_qastat {...}` every 3 s when the QA flag is on.
+
+Turn it on without rebuilding: `setx YUI_QADEBUG 1`, then restart YUI (the flag is read from the app process environment). Read the lines from `%LOCALAPPDATA%\com.yui.desktop\logs\YUI_<date>.log` with PowerShell `Select-String openani_qastat`.
+
+`setx YUI_QADEBUG ""` and a restart switch it off; normal builds never write it. In `openani_qastat` the `frame.frame_ms` list is trimmed to the last 20 entries to keep the line short.
 
 ## Mock producer
 
 `scripts/openani/mock_producer.py` speaks the same NDJSON protocol without the model. Set it as the program and pass `--fault garbage` (or `silent`, `slow`, `bad-time`, `bad-norm`, `bad-bone`, `oversize`, `exit-on-sample`, `stderr-noise`, `ready-delay`) in the arguments to reproduce INT-01..10 and INT-19.
+
+`scripts/openani/int_harness.py` drives the stub (or a real producer) through the integration row set of the test plan: `python3 scripts/openani/int_harness.py --all --json out.json`.
+
+It speaks the host side of the protocol — `init`/`ready` 60 s, one in-flight `sample` with the 2 s timeout, the 16 KiB line cap, pose frame validation and the five-invalid-frames stop — and records pass/fail per INT id.

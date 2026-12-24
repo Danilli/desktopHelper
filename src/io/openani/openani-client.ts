@@ -31,6 +31,8 @@ export interface OpenaniClient {
     wavBase64?: string,
   ): Promise<{ accepted: boolean }>;
   clearSpeech(sessionId: string): Promise<{ accepted: boolean }>;
+  /** QA flag: set env `YUI_QADEBUG=1` before launching YUI to make the webview log `openani_qastat`. */
+  qaEnabled?(): Promise<boolean>;
 }
 
 const OFF_STATUS: OpenaniStatus = { state: "off" };
@@ -78,6 +80,10 @@ export function createOpenaniClient(
     },
     clearSpeech(sessionId) {
       return call("openani_clear_speech", { sessionId });
+    },
+    async qaEnabled() {
+      if (!invokeFn && !isTauri()) return false;
+      return call<boolean>("openani_qa_enabled");
     },
   };
 }

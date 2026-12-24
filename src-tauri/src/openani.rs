@@ -1113,6 +1113,21 @@ pub fn openani_status() -> StatusResponse {
     host().status()
 }
 
+/// QA flag for the RDP stand: `YUI_QADEBUG=1` (set in the environment before YUI starts) makes
+/// the webview write an `openani_qastat` warn line every 3 s; unset keeps normal builds quiet.
+#[tauri::command]
+pub fn openani_qa_enabled() -> bool {
+    qa_flag_from(std::env::var("YUI_QADEBUG").ok().as_deref())
+}
+
+/// Parses the QA flag value: 1/true/yes/on (case-insensitive, trimmed) enables it.
+pub fn qa_flag_from(value: Option<&str>) -> bool {
+    matches!(
+        value.map(|v| v.trim().to_ascii_lowercase()).as_deref(),
+        Some("1" | "true" | "yes" | "on")
+    )
+}
+
 #[tauri::command]
 pub fn openani_sample(time_ms: u64, state: serde_json::Value) -> SampleResponse {
     host().sample(time_ms, state)

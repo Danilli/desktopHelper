@@ -55,6 +55,7 @@ import {
 } from "./motion/springbone/springbone-preset";
 import { createRootYaw } from "./motion/yaw/root-yaw";
 import { createPinController, type PinController } from "./pin-controller";
+import { createTimingRing } from "./qa-stats";
 import { TOOL_PANELS_LAYER } from "./tool-panels/presentation";
 import { createToolPanelsParticipant } from "./tool-panels/tool-panels";
 import type {
@@ -250,6 +251,11 @@ export function createRenderer(options: RendererOptions): Renderer {
 
   const tickHooks = new Set<TickFn>();
   const offsetHooks = new Set<BoneOffsetFn>();
+  // QA frame timing: one sample per renderer frame (TickContext.dt), last 120 frames.
+  const frameStats = createTimingRing(120);
+  tickHooks.add((ctx) => {
+    frameStats.push(ctx.dt * 1000);
+  });
 
   // ── Root yaw (ambient stroll facing) ──────────────────────────────────
   const rootYaw = createRootYaw({ getElapsedMs: () => frameLoop.elapsedMs() });
@@ -641,6 +647,17 @@ export function createRenderer(options: RendererOptions): Renderer {
     },
     getNeuroDebug() {
       return neuro.debug();
+    },
+    getOpenaniQaDebug() {
+      const summary = frameStats.summary();
+      return {
+        ...neuro.qa(),
+        frame: {
+          ...summary,
+          fps: summary.avg_ms > 0 ? Math.round((1000 / summary.avg_ms) * 10) / 10 : 0,
+          frame_ms: frameStats.samples().map((v) => Math.round(v * 10) / 10),
+        },
+      };
     },
     setOpenaniHooks(hooks) {
       openaniHooks = hooks;

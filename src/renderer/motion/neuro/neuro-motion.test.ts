@@ -378,6 +378,39 @@ describe("createNeuroLayer", () => {
     for (let i = 0; i < 7; i += 1) layer.step({ vrm, dt: 1 / 30 });
     expect(layer.weight()).toBe(0);
   });
+
+  // QA hook: qa() exposes the protected-bone quaternions before/after the layer (AC-N8 diff = 0).
+  it("reports protected-bone before/after quaternions with zero diff in qa()", () => {
+    const { vrm, nodes } = fakeVrm(["spine", "hips", "leftUpperLeg", "leftLowerLeg"]);
+    nodes.get("hips")!.quaternion.copy(new THREE.Quaternion(...q90));
+    const layer = createNeuroLayer({
+      face: createNeuroFace({ lease: createFaceKeyLease() }),
+      isIdleBaseline: () => true,
+    });
+    layer.setReader(
+      readerFor({
+        pose: pose({ spine: identity }, { eyeBlinkLeft: 1 }),
+        age_ms: 0,
+        ready: true,
+        face_ready: true,
+        face_enabled: true,
+      }),
+    );
+    expect(layer.qa().bones).toEqual({});
+    for (let i = 0; i < 12; i += 1) layer.step({ vrm, dt: 1 / 30 });
+    const qa = layer.qa();
+    expect(qa.w).toBe(1);
+    expect(qa.errors).toBe(0);
+    expect(qa.face.active).toBe(true);
+    expect(qa.face.arkit).toEqual({ eyeBlinkLeft: 1 });
+    expect(Object.keys(qa.bones).sort()).toEqual(["hips", "leftLowerLeg", "leftUpperLeg"]);
+    for (const bone of Object.values(qa.bones)) {
+      expect(bone.diff_deg).toBe(0);
+      expect(bone.after).toEqual(bone.before);
+    }
+    const rounded = new THREE.Quaternion(...q90).toArray().map((v) => Math.round(v * 1e4) / 1e4);
+    expect(qa.bones.hips!.before).toEqual(rounded);
+  });
 });
 
 // ── AC-0.3: canonical-basis retargeting against three-vrm's normalized rig ──────────────────

@@ -25,6 +25,8 @@ function setup(
     configEnabled?: boolean;
     onRetry?: boolean;
     neuroDebug?: { w: number; reason: string };
+    qaDebug?: Record<string, unknown>;
+    qaEnabled?: boolean;
     springbone?: Partial<SpringboneConfig>;
   } = {},
 ) {
@@ -89,6 +91,7 @@ function setup(
       calls.clear += 1;
       return { accepted: true };
     }),
+    qaEnabled: vi.fn(async () => opts.qaEnabled ?? false),
   };
 
   let hooks: import("../../renderer/types").OpenaniRendererHooks | null = null;
@@ -98,6 +101,7 @@ function setup(
     setNeuroReader: vi.fn(),
     setSpringbone: vi.fn(),
     getNeuroDebug: () => opts.neuroDebug ?? { w: 0, reason: "idle" },
+    getOpenaniQaDebug: opts.qaDebug ? () => opts.qaDebug : undefined,
     setOpenaniHooks: vi.fn((h) => {
       hooks = h;
     }),
@@ -327,6 +331,67 @@ describe("wireOpenani", () => {
     expect(typeof snapshot.t_ms).toBe("number");
     t.dispose();
     expect("__yuiOpenaniDebug" in globalThis).toBe(false);
+  });
+
+  it("exposes the extended QA snapshot: face weights, bone diff, frame timing and sample latency", async () => {
+    const qaDebug = {
+      w: 0.75,
+      reason: "idle",
+      errors: 0,
+      face: {
+        active: true,
+        weights: { blinkLeft: 0.4, aa: 0.1 },
+        arkit: { eyeBlinkLeft: 0.4, jawOpen: 0.1 },
+      },
+      bones: { hips: { before: [0, 0, 0, 1], after: [0, 0, 0, 1], diff_deg: 0 } },
+      frame: {
+        n: 120,
+        avg_ms: 33.3,
+        p50_ms: 33.2,
+        p95_ms: 45,
+        max_ms: 60,
+        fps: 30,
+        frame_ms: [33, 33],
+      },
+    };
+    const t = setup({ qaDebug });
+    await t.ready();
+    t.tick(1.5);
+    for (let i = 0; i < 6; i += 1) await Promise.resolve();
+    const hook = (
+      globalThis as {
+        __yuiOpenaniDebug?: () => Record<string, unknown> & {
+          face: { weights: Record<string, number> };
+          frame: { fps: number };
+          sample: { n: number };
+          bones: Record<string, { diff_deg: number }>;
+        };
+      }
+    ).__yuiOpenaniDebug!;
+    const snap = hook();
+    expect(snap.state).toBe("ready");
+    expect(snap.w).toBe(0.75);
+    expect(snap.face.weights).toEqual({ blinkLeft: 0.4, aa: 0.1 });
+    expect(snap.bones.hips!.diff_deg).toBe(0);
+    expect(snap.frame.fps).toBe(30);
+    expect(snap.sample.n).toBe(1);
+    t.dispose();
+  });
+
+  it("writes a periodic openani_qastat warn line only when the YUI_QADEBUG flag is on", async () => {
+    const on = setup({ qaEnabled: true });
+    await on.ready();
+    await vi.advanceTimersByTimeAsync(3000);
+    const onCalls = on.log.warn.mock.calls.filter(([event]) => event === "openani_qastat");
+    expect(onCalls.length).toBeGreaterThanOrEqual(1);
+    expect(onCalls[0]![1]).toMatchObject({ state: "ready", reason: "idle" });
+    on.dispose();
+
+    const off = setup({ qaEnabled: false });
+    await off.ready();
+    await vi.advanceTimersByTimeAsync(9000);
+    expect(off.log.warn.mock.calls.filter(([event]) => event === "openani_qastat")).toHaveLength(0);
+    off.dispose();
   });
 
   it("maps YUI emotions to the producer reaction vocabulary", () => {

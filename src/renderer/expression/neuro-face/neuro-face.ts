@@ -23,6 +23,16 @@ export interface NeuroFace {
   active(): boolean;
   /** Drops the lease and remembered weights on model swap/dispose. */
   reset(): void;
+  /** QA snapshot: preset weights currently written and the last ARKit channels that drove them. */
+  debug(): NeuroFaceDebug;
+}
+
+export interface NeuroFaceDebug {
+  active: boolean;
+  /** Current weight per written preset (empty while inactive). */
+  weights: Record<string, number>;
+  /** Last producer ARKit channel vector the layer mapped (null when inactive). */
+  arkit: Record<string, number> | null;
 }
 
 const clamp01 = (v: number): number => Math.min(1, Math.max(0, v));
@@ -32,6 +42,7 @@ export function createNeuroFace(deps: { lease: FaceKeyLease }): NeuroFace {
   let leaseHeld = false;
   let activity = 0;
   let current: Record<string, number> = {};
+  let lastArkit: Record<string, number> | null = null;
 
   function takeLease(): void {
     if (leaseHeld) return;
@@ -70,6 +81,7 @@ export function createNeuroFace(deps: { lease: FaceKeyLease }): NeuroFace {
       }
 
       const target = enabled && face ? mapArkitToVrmPresets(face) : null;
+      if (target && face) lastArkit = { ...face };
       const fadingOut = !enabled && activity <= 0;
       for (const key of NEURO_FACE_WRITE_KEYS) {
         if (!em.getExpression(key)) continue;
@@ -89,6 +101,7 @@ export function createNeuroFace(deps: { lease: FaceKeyLease }): NeuroFace {
         // The next frame belongs to emotion/lipsync/face-blink again.
         releaseLease();
         current = {};
+        lastArkit = null;
       }
     },
     active() {
@@ -98,6 +111,14 @@ export function createNeuroFace(deps: { lease: FaceKeyLease }): NeuroFace {
       releaseLease();
       activity = 0;
       current = {};
+      lastArkit = null;
+    },
+    debug() {
+      return {
+        active: leaseHeld,
+        weights: { ...current },
+        arkit: lastArkit ? { ...lastArkit } : null,
+      };
     },
   };
 }

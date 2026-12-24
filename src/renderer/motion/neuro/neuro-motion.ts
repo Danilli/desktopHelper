@@ -11,7 +11,7 @@ import {
   type NeuroPoseRead,
   type PoseFrame,
 } from "../../../contract/openani";
-import type { NeuroFace } from "../../expression/neuro-face/neuro-face";
+import type { NeuroFace, NeuroFaceDebug } from "../../expression/neuro-face/neuro-face";
 
 /** Ramp timings in ms: 300 ms in (spec 250–400), 200 ms out. */
 export const NEURO_RISE_MS = 300;
@@ -154,11 +154,72 @@ export interface NeuroLayer {
   weight(): number;
   /** Current weight and reason for the QA debug hook (`__yuiOpenaniDebug`). */
   debug(): { w: number; reason: NeuroLayerReason };
+  /** Richer QA snapshot: face weights, protected-bone quaternions before/after the layer, error count. */
+  qa(): NeuroLayerQa;
   /** True while the face layer holds its preset lease. */
   faceActive(): boolean;
   setReader(reader: NeuroPoseReader | null): void;
   /** Called on VRM hotswap/dispose to drop per-model face state. */
   onVrmDisposed(): void;
+}
+
+export interface NeuroBoneQa {
+  before: number[];
+  after: number[];
+  /** Rotation difference the layer introduced this frame, in degrees (AC-N8: must be 0 for legs/hips). */
+  diff_deg: number;
+}
+
+export interface NeuroLayerQa {
+  w: number;
+  reason: NeuroLayerReason;
+  /** Consecutive layer exceptions (0 = healthy). */
+  errors: number;
+  face: NeuroFaceDebug;
+  /** Protected bones sampled just before and after the layer wrote its pose. */
+  bones: Record<string, NeuroBoneQa>;
+}
+
+/** Protected bones the QA hook samples before/after the layer each frame (AC-N8). */
+export const NEURO_QA_BONES = [
+  "hips",
+  "leftUpperLeg",
+  "rightUpperLeg",
+  "leftLowerLeg",
+  "rightLowerLeg",
+  "leftFoot",
+  "rightFoot",
+  "leftToes",
+  "rightToes",
+] as const;
+
+const round4 = (v: number): number => Math.round(v * 1e4) / 1e4;
+
+function snapshotQaBones(vrm: VRM): Map<string, THREE.Quaternion> {
+  const out = new Map<string, THREE.Quaternion>();
+  const humanoid = vrm.humanoid;
+  if (!humanoid) return out;
+  for (const name of NEURO_QA_BONES) {
+    const node = humanoid.getNormalizedBoneNode(name as never);
+    if (node) out.set(name, node.quaternion.clone());
+  }
+  return out;
+}
+
+function diffQaBones(
+  before: Map<string, THREE.Quaternion>,
+  after: Map<string, THREE.Quaternion>,
+): Record<string, NeuroBoneQa> {
+  const out: Record<string, NeuroBoneQa> = {};
+  for (const [name, q0] of before) {
+    const q1 = after.get(name) ?? q0;
+    out[name] = {
+      before: q0.toArray().map(round4),
+      after: q1.toArray().map(round4),
+      diff_deg: round4(THREE.MathUtils.radToDeg(q0.angleTo(q1))),
+    };
+  }
+  return out;
 }
 
 export function createNeuroLayer(deps: {
@@ -190,6 +251,8 @@ export function createNeuroLayer(deps: {
    * pose at 12° and then snap when w reaches 1.
    */
   const applied = new Map<string, THREE.Quaternion>();
+  /** Last frame's protected-bone snapshot for the QA hook. */
+  let bones: Record<string, NeuroBoneQa> = {};
 
   function applyPose(vrm: VRM, pose: PoseFrame, weight: number, maxStepRad: number): void {
     const humanoid = vrm.humanoid;
@@ -354,10 +417,15 @@ export function createNeuroLayer(deps: {
       w = fresh === "hold" && idle ? w : nextNeuroWeight(w, target, dtMs);
 
       try {
+        const before = w > 0 && read.pose ? snapshotQaBones(vrm) : null;
         if (w > 0 && read.pose) {
           applyPose(vrm, read.pose, w, THREE.MathUtils.degToRad(NEURO_MAX_STEP_DEG) * ctx.dt * 30);
         }
-        if (w === 0) applied.clear();
+        if (before) bones = diffQaBones(before, snapshotQaBones(vrm));
+        if (w === 0) {
+          applied.clear();
+          bones = {};
+        }
         const faceEnabled = w > 0.05 && read.face_enabled && read.face_ready && read.pose !== null;
         face.step(ctx.dt, vrm, read.pose?.face ?? null, faceEnabled);
         errors = 0;
@@ -409,6 +477,15 @@ export function createNeuroLayer(deps: {
     debug() {
       return { w, reason };
     },
+    qa() {
+      return {
+        w: Math.round(w * 1000) / 1000,
+        reason,
+        errors,
+        face: face.debug(),
+        bones,
+      };
+    },
     faceActive() {
       return face.active();
     },
@@ -424,6 +501,7 @@ export function createNeuroLayer(deps: {
       face.reset();
       originals.clear();
       applied.clear();
+      bones = {};
     },
   };
 }
