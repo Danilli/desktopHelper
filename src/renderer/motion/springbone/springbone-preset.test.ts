@@ -264,5 +264,16 @@ describe("SpringBone coat_hair preset", () => {
     expect(manager.update).toHaveBeenCalledTimes(2);
     expect(manager.update).toHaveBeenCalledWith(0.05);
     expect(vrm.springBoneManager).toBe(manager);
+
+    // UT-T-12: 100 frames at 22 fps (dt = 0.045) and one resume spike stay finite and never throw.
+    const dt22 = 1 / 22;
+    let total = 0;
+    for (let i = 0; i < 100; i += 1) {
+      const n = updateVrmWithSpringboneSubsteps(vrm, dt22, true);
+      total += n;
+      expect(Number.isFinite(n)).toBe(true);
+    }
+    expect(total).toBe(100);
+    expect(updateVrmWithSpringboneSubsteps(vrm, 0.5, true)).toBeGreaterThanOrEqual(2);
   });
 });

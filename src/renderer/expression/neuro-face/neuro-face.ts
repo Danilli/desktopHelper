@@ -70,13 +70,17 @@ export function createNeuroFace(deps: { lease: FaceKeyLease }): NeuroFace {
       }
 
       const target = enabled && face ? mapArkitToVrmPresets(face) : null;
+      const fadingOut = !enabled && activity <= 0;
       for (const key of NEURO_FACE_WRITE_KEYS) {
         if (!em.getExpression(key)) continue;
         const desired = target ? target[key] : 0;
         const from = current[key] ?? 0;
         const blended = from + (desired - from) * activity;
         const step = Math.max(-NEURO_FACE_MAX_STEP, Math.min(NEURO_FACE_MAX_STEP, blended - from));
-        const next = clamp01(from + step);
+        // The last fade-out frame lands exactly on the target (0): at 30 fps the 200 ms fall is
+        // 6 frames while 1.0 needs 7 steps of 0.15, so a capped step alone would leave a residue
+        // stuck on the model once the lease is released (AC-F2).
+        const next = fadingOut ? clamp01(desired) : clamp01(from + step);
         current[key] = next;
         em.setValue(key, next);
       }

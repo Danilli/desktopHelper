@@ -13,6 +13,7 @@ import {
   isNeuroIdleBaseline,
   isProtectedNeuroBone,
   NEURO_MAX_ERRORS,
+  NEURO_MAX_STEP_DEG,
   neuroLayerReason,
   nextNeuroWeight,
   poseFreshness,
@@ -229,6 +230,152 @@ describe("createNeuroLayer", () => {
     );
     for (let i = 0; i < NEURO_MAX_ERRORS; i += 1) layer.step({ vrm: broken, dt: 1 / 30 });
     expect(warn).toHaveBeenCalled();
+    expect(layer.weight()).toBe(0);
+  });
+
+  // UT-T-05: the layer stays passive while the producer is not ready or a non-idle clip plays.
+  it("stays at w = 0 when the producer is not ready or the motion is not the idle baseline", () => {
+    const { vrm, nodes } = fakeVrm(["spine"]);
+    let idle = false; // a transition clip is running: not the ambient idle baseline
+    let ready = true;
+    const layer = createNeuroLayer({
+      face: createNeuroFace({ lease: createFaceKeyLease() }),
+      isIdleBaseline: () => idle,
+    });
+    layer.setReader({
+      read: () => ({
+        pose: pose({ spine: q90 }),
+        age_ms: 0,
+        ready,
+        face_ready: false,
+        face_enabled: false,
+      }),
+    });
+    for (let i = 0; i < 10; i += 1) layer.step({ vrm, dt: 1 / 30 });
+    expect(layer.weight()).toBe(0);
+    expect(nodes.get("spine")!.quaternion.equals(new THREE.Quaternion())).toBe(true);
+
+    // Back to idle: rises; a lost producer status then falls back to 0.
+    idle = true;
+    for (let i = 0; i < 12; i += 1) layer.step({ vrm, dt: 1 / 30 });
+    expect(layer.weight()).toBeCloseTo(1, 2);
+    ready = false;
+    for (let i = 0; i < 7; i += 1) layer.step({ vrm, dt: 1 / 30 });
+    expect(layer.weight()).toBe(0);
+  });
+
+  // UT-T-15 (AC-F5): the face layer is gated by fidelity/ready flags and by the weight threshold.
+  it("keeps the face layer off when ready.face is false, fidelity.face is false or w <= 0.05", () => {
+    const lease = createFaceKeyLease();
+    const face = createNeuroFace({ lease });
+    const { vrm } = fakeVrm(["spine"]);
+    const layer = createNeuroLayer({ face, isIdleBaseline: () => true });
+    let faceReady = false;
+    let faceEnabled = true;
+    layer.setReader({
+      read: () => ({
+        pose: pose({ spine: identity }, { eyeBlinkLeft: 1 }),
+        age_ms: 0,
+        ready: true,
+        face_ready: faceReady,
+        face_enabled: faceEnabled,
+      }),
+    });
+    // w = 0 (first frame, below the 0.05 threshold): no lease taken.
+    layer.step({ vrm, dt: 0.001 });
+    expect(layer.weight()).toBeLessThanOrEqual(0.05);
+    expect(layer.faceActive()).toBe(false);
+    for (let i = 0; i < 12; i += 1) layer.step({ vrm, dt: 1 / 30 });
+    expect(layer.weight()).toBeCloseTo(1, 2);
+    // ready.face = false: still no lease, blink_l stays with the regular owners.
+    expect(layer.faceActive()).toBe(false);
+    expect(lease.isLeased("blinkLeft")).toBe(false);
+
+    faceReady = true;
+    faceEnabled = false; // fidelity.face = false
+    layer.step({ vrm, dt: 1 / 30 });
+    expect(layer.faceActive()).toBe(false);
+
+    faceEnabled = true;
+    layer.step({ vrm, dt: 1 / 30 });
+    expect(layer.faceActive()).toBe(true);
+    expect(lease.isLeased("blinkLeft")).toBe(true);
+  });
+
+  // UT-T-16 (AC-N1): a smoothly moving producer target never moves a bone more than 12° per 30 fps frame.
+  it("keeps every bone's per-frame angular step at or below 12° for a moving target (AC-N1)", () => {
+    const { vrm, nodes } = fakeVrm(["spine"]);
+    const layer = createNeuroLayer({
+      face: createNeuroFace({ lease: createFaceKeyLease() }),
+      isIdleBaseline: () => true,
+    });
+    // The producer turns the spine 3° per frame (a head-turn speed) up to 90°: well above 22 fps noise.
+    let targetDeg = 3;
+    layer.setReader({
+      read: () => {
+        const q = new THREE.Quaternion().setFromAxisAngle(
+          new THREE.Vector3(0, 1, 0),
+          THREE.MathUtils.degToRad(targetDeg),
+        );
+        return {
+          pose: pose({ spine: q.toArray() as [number, number, number, number] }),
+          age_ms: 0,
+          ready: true,
+          face_ready: false,
+          face_enabled: false,
+        };
+      },
+    });
+    let prev = nodes.get("spine")!.quaternion.clone();
+    let maxStep = 0;
+    for (let i = 0; i < 40; i += 1) {
+      nodes.get("spine")!.quaternion.identity(); // VRMA baseline written by the mixer each frame
+      layer.step({ vrm, dt: 1 / 30 });
+      const cur = nodes.get("spine")!.quaternion.clone();
+      maxStep = Math.max(maxStep, THREE.MathUtils.radToDeg(prev.angleTo(cur)));
+      prev = cur;
+      targetDeg += 3;
+    }
+    expect(layer.weight()).toBeCloseTo(1, 2);
+    expect(maxStep).toBeLessThanOrEqual(NEURO_MAX_STEP_DEG);
+    // The layer must converge on the producer pose, not stall at the step cap.
+    const finalTarget = new THREE.Quaternion().setFromAxisAngle(
+      new THREE.Vector3(0, 1, 0),
+      THREE.MathUtils.degToRad(targetDeg - 3),
+    );
+    expect(prev.angleTo(finalTarget)).toBeLessThan(0.02);
+  });
+
+  // UT-T-18 (AC-C4): after suspend/resume a big dt clamps w and the last pose is held, not jumped.
+  it("clamps w and holds the last pose after a resume frame with a large dt (AC-C4)", () => {
+    const { vrm, nodes } = fakeVrm(["spine"]);
+    const layer = createNeuroLayer({
+      face: createNeuroFace({ lease: createFaceKeyLease() }),
+      isIdleBaseline: () => true,
+    });
+    let age = 0;
+    layer.setReader({
+      read: () => ({
+        pose: pose({ spine: q90 }),
+        age_ms: age,
+        ready: true,
+        face_ready: false,
+        face_enabled: false,
+      }),
+    });
+    for (let i = 0; i < 12; i += 1) layer.step({ vrm, dt: 1 / 30 });
+    expect(layer.weight()).toBeCloseTo(1, 2);
+
+    // Resume: one 0.5 s frame arrives with a 900 ms old pose (inside the 500–1500 ms hold window).
+    age = 900;
+    nodes.get("spine")!.quaternion.identity();
+    layer.step({ vrm, dt: 0.5 });
+    expect(layer.weight()).toBe(1); // clamped to [0,1], never overshoots
+    expect(nodes.get("spine")!.quaternion.angleTo(new THREE.Quaternion(...q90))).toBeLessThan(0.01);
+
+    // Past 1500 ms the layer falls back over 200 ms, still clamped.
+    age = 1600;
+    for (let i = 0; i < 7; i += 1) layer.step({ vrm, dt: 1 / 30 });
     expect(layer.weight()).toBe(0);
   });
 });

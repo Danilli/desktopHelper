@@ -181,8 +181,15 @@ export function createNeuroLayer(deps: {
   /** Reason captured when a fall began, reused for its `fall_end` line. */
   let fallReason: NeuroLayerReason | null = null;
   const tmp = new THREE.Quaternion();
+  const capped = new THREE.Quaternion();
   /** Quaternions as the VRMA mixer left them; restored after vrm.update so the mixer never sees our write. */
   const originals = new Map<string, { node: THREE.Object3D; quat: THREE.Quaternion }>();
+  /**
+   * Last quaternion this layer wrote per bone. The 12°/frame cap (AC-N1) is measured against it,
+   * not against the VRMA baseline: from the baseline the capped blend would stall a fast producer
+   * pose at 12° and then snap when w reaches 1.
+   */
+  const applied = new Map<string, THREE.Quaternion>();
 
   function applyPose(vrm: VRM, pose: PoseFrame, weight: number, maxStepRad: number): void {
     const humanoid = vrm.humanoid;
@@ -292,8 +299,18 @@ export function createNeuroLayer(deps: {
           quat: (baseline.get(e.node) ?? e.node.quaternion).clone(),
         });
       }
-      blendQuaternion(e.node.quaternion, local, weight, maxStepRad, tmp);
+      blendQuaternion(e.node.quaternion, local, weight, Number.POSITIVE_INFINITY, tmp);
+      const prev = applied.get(e.name);
+      if (prev) {
+        const step = prev.angleTo(tmp);
+        if (step > maxStepRad) {
+          capped.copy(tmp);
+          tmp.copy(prev).slerp(capped, maxStepRad / step);
+        }
+      }
       e.node.quaternion.copy(tmp);
+      if (prev) prev.copy(tmp);
+      else applied.set(e.name, tmp.clone());
     }
   }
 
@@ -340,6 +357,7 @@ export function createNeuroLayer(deps: {
         if (w > 0 && read.pose) {
           applyPose(vrm, read.pose, w, THREE.MathUtils.degToRad(NEURO_MAX_STEP_DEG) * ctx.dt * 30);
         }
+        if (w === 0) applied.clear();
         const faceEnabled = w > 0.05 && read.face_enabled && read.face_ready && read.pose !== null;
         face.step(ctx.dt, vrm, read.pose?.face ?? null, faceEnabled);
         errors = 0;
@@ -405,6 +423,7 @@ export function createNeuroLayer(deps: {
       fallReason = null;
       face.reset();
       originals.clear();
+      applied.clear();
     },
   };
 }

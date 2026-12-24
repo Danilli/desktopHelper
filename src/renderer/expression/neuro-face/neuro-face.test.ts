@@ -4,7 +4,12 @@ import { createFaceBlink } from "../face-blink";
 import { createFaceKeyLease } from "../face-key-lease";
 import { createMouthLipsync } from "../mouth-lipsync";
 import { mapArkitToVrmPresets, NEURO_FACE_LEASE_KEYS } from "./arkit-map";
-import { createNeuroFace, NEURO_FACE_MAX_STEP } from "./neuro-face";
+import {
+  createNeuroFace,
+  NEURO_FACE_FADE_IN_MS,
+  NEURO_FACE_FADE_OUT_MS,
+  NEURO_FACE_MAX_STEP,
+} from "./neuro-face";
 
 function fakeVrm(
   keys: string[] = ["blink", "blinkLeft", "blinkRight", "aa", "ou", "happy", "sad", "angry"],
@@ -116,6 +121,22 @@ describe("createNeuroFace (AC-F1/F2/F6)", () => {
     blink.setAmbient(1);
     blink.step();
     expect(weights.get("blink")).toBeGreaterThan(0);
+  });
+
+  // UT-T-14 (AC-F6): enable lands inside 150–250 ms at 30 fps, disable takes 200 ms.
+  it("reaches full weight within 250 ms at 30 fps and fades out in 200 ms", () => {
+    const { vrm, weights } = fakeVrm();
+    const face = createNeuroFace({ lease: createFaceKeyLease() });
+    // 7 frames at 30 fps = 233 ms: 0.15 per frame reaches 1.0.
+    for (let i = 0; i < 7; i += 1) face.step(1 / 30, vrm, { eyeBlinkLeft: 1 }, true);
+    expect(weights.get("blinkLeft")).toBeCloseTo(1, 2);
+    // 200 ms out: 6 frames of 33.3 ms = 200 ms, activity hits 0 and the lease is released.
+    for (let i = 0; i < 6; i += 1) face.step(1 / 30, vrm, null, false);
+    expect(face.active()).toBe(false);
+    expect(weights.get("blinkLeft")).toBe(0);
+    expect(NEURO_FACE_FADE_IN_MS).toBeGreaterThanOrEqual(150);
+    expect(NEURO_FACE_FADE_IN_MS).toBeLessThanOrEqual(250);
+    expect(NEURO_FACE_FADE_OUT_MS).toBe(200);
   });
 
   it("skips presets the model lacks", () => {
