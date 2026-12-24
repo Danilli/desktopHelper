@@ -98,10 +98,16 @@ describe("Motion page — OpenANI-1 panel", () => {
     expect(block.textContent).toContain("—");
     const button = within(block).getByRole("button", { name: "Retry" }) as HTMLButtonElement;
     expect(button.disabled).toBe(true);
+    // The active look is the settings panel's accent text button, not a greyed UA control (T4-03).
+    expect(button.className).toContain("yui-help-btn");
     act(() => fireEvent.click(button));
     expect(retry).not.toHaveBeenCalled();
 
-    // The same button is usable again once the producer reports ready.
+    // Any live state (toggle on) keeps Retry active: starting, then ready.
+    act(() => status.set({ state: "starting" }));
+    expect(
+      (within(block).getByRole("button", { name: "Retry" }) as HTMLButtonElement).disabled,
+    ).toBe(false);
     act(() => status.set({ state: "ready" }));
     expect(
       (within(block).getByRole("button", { name: "Retry" }) as HTMLButtonElement).disabled,

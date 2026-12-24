@@ -105,14 +105,17 @@ export function NeuroSettingsPanel({ openani, neuro, log }: NeuroSettingsPanelPr
           </span>
           <button
             type="button"
-            className="yui-neuro-panel__retry"
+            // A text button at rest in the accent ink, muted only while disabled (T4-03): the panel
+            // is inside the switches group where the settings panel styles actions as links.
+            className="yui-link-btn yui-help-btn yui-neuro-panel__retry"
             onClick={() => {
               openani.retry();
               log.info("neuro_motion_retry");
             }}
             // Off means the toggle is down and no producer should exist: Retry has nothing to
             // restart and would only launch a producer behind a disabled switch (N-02).
-            disabled={status.state === "starting" || status.state === "off"}
+            // While the toggle is on (starting/ready/degraded/error) the button stays active.
+            disabled={status.state === "off"}
           >
             {t("neuro_motion.retry")}
           </button>
