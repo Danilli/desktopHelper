@@ -4,6 +4,7 @@ import { CHAT_API_KEY_SECRET, STT_API_KEY_SECRET } from "../../config/secrets";
 import {
   createUserConfigIo,
   defaultUserConfig,
+  type NeuroMotionConfig,
   parseUserConfigText,
   serializeUserConfig,
 } from "../../config/user-config";
@@ -43,6 +44,11 @@ import {
   wireStorageSync,
 } from "../../io/window/openers/settings-window";
 import { createLogger } from "../../logger";
+import type { NeuroMotionSettingsStore } from "../../settings/avatar/neuro-motion-settings";
+import {
+  createNeuroUserWriter,
+  neuroStoreFieldsFromConfig,
+} from "../../settings/avatar/neuro-motion-user-sync";
 import type { OpenaniUiStatus } from "../../settings/avatar/openani-status-store";
 import { createStageMood } from "../../settings/mood/stage-mood";
 import type { PageRequest } from "../../settings/panels/settings-pages";
@@ -295,15 +301,70 @@ export async function wireSettingsWindow(deps: {
     ask: bridge.emitOpenaniStatusAsk,
   });
   register(openaniStatusMirror.dispose);
+
+  // user.json `neuro_motion` owns the neuro switch, preset and fidelity. The localStorage store
+  // mirrors them (the pet window reacts instantly over the settings broadcast) and every edit of
+  // the switch or the panel is written back, so a hand-edited `enabled: true` and the toggle agree.
+  const readUserNeuro = async (): Promise<NeuroMotionConfig> =>
+    (await lenSettings.loadUser()).config.neuro_motion;
+  const neuroWriter = createNeuroUserWriter({
+    load: readUserNeuro,
+    save: async (next) => {
+      const loaded = await lenSettings.loadUser();
+      await lenSettings.saveUser({ ...loaded.config, neuro_motion: next });
+    },
+    onError: (err) => log.warn("neuro_config_save_failed", { error: String(err) }),
+  });
+  const syncNeuroStoreFromUser = (cfg: NeuroMotionConfig): void => {
+    neuroMotionSettings?.apply(neuroStoreFieldsFromConfig(cfg));
+  };
+  // Window open (also: user.json was edited while the app ran): adopt the file's values into the store.
+  void readUserNeuro()
+    .then((cfg) => {
+      if (!deps.lifecycle.isDisposed() && !neuroWriter.busy()) syncNeuroStoreFromUser(cfg);
+    })
+    .catch((err) => log.warn("neuro_config_load_failed", { error: String(err) }));
+
+  // The switch row and the panel edit the store, which broadcasts at once; the same edit goes to user.json.
+  const neuroRowStore: NeuroMotionSettingsStore | undefined = neuroMotionSettings
+    ? {
+        get: neuroMotionSettings.get,
+        current: neuroMotionSettings.current,
+        subscribe: neuroMotionSettings.subscribe,
+        reloadFromStorage: neuroMotionSettings.reloadFromStorage,
+        dispose: neuroMotionSettings.dispose,
+        apply: (patch) => neuroMotionSettings.apply(patch),
+        setEnabled: (on) => {
+          neuroMotionSettings.setEnabled(on);
+          void neuroWriter.write({ enabled: on });
+        },
+        setPreset: (preset) => {
+          neuroMotionSettings.setPreset(preset);
+          void neuroWriter.write({ motion_preset: preset });
+        },
+        setFidelity: (key, on) => {
+          neuroMotionSettings.setFidelity(key, on);
+          const st = neuroMotionSettings.current();
+          void neuroWriter.write({
+            fidelity: { face: st.face, gestures: st.gestures, speech: st.speech },
+          });
+        },
+      }
+    : undefined;
+
   const openaniUi: OpenaniUiPort = {
     status: openaniStatusMirror,
     retry: () => {
       void bridge.emitOpenaniRetry();
     },
-    loadConfig: async () => (await lenSettings.loadUser()).config.neuro_motion,
+    loadConfig: async () => {
+      const cfg = await readUserNeuro();
+      // Re-entering the Motion page re-reads the file; skip while an edit is still being written.
+      if (!neuroWriter.busy()) syncNeuroStoreFromUser(cfg);
+      return cfg;
+    },
     saveConfig: async (next) => {
-      const loaded = await lenSettings.loadUser();
-      await lenSettings.saveUser({ ...loaded.config, neuro_motion: next });
+      await neuroWriter.write(next);
     },
   };
 
@@ -414,7 +475,7 @@ export async function wireSettingsWindow(deps: {
       sourceProvider,
       voiceStatus: voiceInputStatus,
       lipsync: lipsyncSettings,
-      neuroMotionSettings,
+      neuroMotionSettings: neuroRowStore,
       springboneSettings,
       openaniUi,
       vad: vadSettings,

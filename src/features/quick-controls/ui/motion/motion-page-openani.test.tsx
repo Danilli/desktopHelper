@@ -80,6 +80,25 @@ describe("Motion page — OpenANI-1 panel", () => {
     expect(within(page.el).getByRole("status").textContent).toContain("Ready");
   });
 
+  it("renders the panel directly under the neuro switch row, inside the switches group", async () => {
+    setLocale("en");
+    const status = createOpenaniStatusStore();
+    const { page } = build({
+      status,
+      retry: vi.fn(),
+      loadConfig: async () => defaultNeuroMotionConfig(),
+      saveConfig: vi.fn(async () => {}),
+    });
+
+    const block = within(page.el).getByRole("status");
+    const panel = block.closest(".yui-neuro-panel");
+    expect(panel).not.toBeNull();
+    // Same surface as the rows (not parked after the last switch, below the fold).
+    expect(panel!.parentElement?.classList.contains("yui-group")).toBe(true);
+    expect(panel!.previousElementSibling?.querySelector(".yui-neuro-motion-switch")).not.toBeNull();
+    await within(page.el).findByLabelText("Python executable");
+  });
+
   it("loads path/args from user.json, edits preset and fidelity, and saves back", async () => {
     setLocale("en");
     const status = createOpenaniStatusStore();

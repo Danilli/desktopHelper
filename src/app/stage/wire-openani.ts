@@ -12,6 +12,7 @@ import type { Logger } from "../../logger";
 import type { Renderer } from "../../renderer";
 import type { NeuroPoseReader } from "../../renderer/motion/neuro/neuro-motion";
 import type { NeuroMotionSettingsStore } from "../../settings/avatar/neuro-motion-settings";
+import { neuroStoreFieldsFromConfig } from "../../settings/avatar/neuro-motion-user-sync";
 import {
   type OpenaniStatusStore,
   toOpenaniUiStatus,
@@ -214,6 +215,8 @@ export function wireOpenani(deps: OpenaniWiringDeps): void {
     } catch (err) {
       // No stored start yet (e.g. program path was empty): fall back to a fresh start.
       log.warn("openani_retry_failed", { error: String(err) });
+      // The old session is dead here; startSession() only starts when no session id is held.
+      sessionId = null;
       sessionStarting = false;
       await startSession();
       return;
@@ -225,6 +228,10 @@ export function wireOpenani(deps: OpenaniWiringDeps): void {
   function isEnabled(): boolean {
     return neuroMotionSettings.get().enabled || effectiveConfig().enabled;
   }
+
+  // user.json `neuro_motion` owns the switch: adopt enabled/preset/fidelity at boot, so the shared
+  // store (and the settings toggle reading it) shows what the host actually runs.
+  neuroMotionSettings.apply(neuroStoreFieldsFromConfig(effectiveConfig()));
 
   function syncEnabled(): void {
     if (isEnabled()) {
@@ -296,6 +303,8 @@ export function wireOpenani(deps: OpenaniWiringDeps): void {
   });
 
   // Status poll (ready / face / gestures / error); also adopts a session started by Retry.
+  // One warn per distinct failure reason: a 1 s poll would otherwise fill the WARN log with the same line.
+  let lastErrorReason: string | null = null;
   const statusTimer = setInterval(() => {
     void client
       .status()
@@ -315,7 +324,11 @@ export function wireOpenani(deps: OpenaniWiringDeps): void {
         faceReady = status.face === true;
         readyGestures = status.gestures ?? [];
         if (status.state === "error") {
-          log.warn("openani_error", { reason: status.reason ?? "unknown" });
+          const reason = status.reason ?? "unknown";
+          if (reason !== lastErrorReason) log.warn("openani_error", { reason });
+          lastErrorReason = reason;
+        } else {
+          lastErrorReason = null;
         }
       })
       .catch(() => {});

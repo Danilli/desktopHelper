@@ -1,9 +1,16 @@
 // @vitest-environment jsdom
 import { readFileSync } from "node:fs";
 import { join } from "node:path";
+import { act } from "react";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
+import {
+  defaultNeuroMotionConfig,
+  defaultUserConfig,
+  serializeUserConfig,
+} from "../../config/user-config";
 import type { createQuickControls as createQuickControlsType } from "../../features/quick-controls/ui/quick-controls";
 import { createSettingsBridge } from "../../io/bridge/settings-bridge";
+import { createNeuroMotionSettings } from "../../settings/avatar/neuro-motion-settings";
 import { createEndpointsSettings } from "../../settings/backend/endpoints-settings";
 import { createSttServerSettings } from "../../settings/backend/stt-server-settings";
 import { createProactiveSettings } from "../../settings/cues/proactive-settings";
@@ -24,7 +31,7 @@ const wireWindowSettings = vi.fn<typeof realWireWindowSettings>();
 const settle = () => new Promise<void>((r) => setTimeout(r, 0));
 const lifecycle = { current: createDisposers() };
 
-async function open(chatUrl: () => string) {
+async function open(chatUrl: () => string, extraStores: Record<string, unknown> = {}) {
   const presetRegistry = createPresetRegistry();
   createQuickControls.mockReset();
   wireWindowSettings.mockReset();
@@ -45,6 +52,7 @@ async function open(chatUrl: () => string) {
       pushToTalkSettings: createPushToTalkSettings(),
       proactiveSettings: createProactiveSettings({ locale: "en" }),
       scheduleSettings: createScheduleSettings({ locale: "en" }),
+      ...extraStores,
     },
     conversationStores: {
       moodStore: createMoodStore(),
@@ -262,5 +270,45 @@ describe("wireSettingsWindow", () => {
     history.replaceState(null, "", "/settings.html");
     await open(() => "http://localhost:8643/v1");
     expect(createQuickControls.mock.calls[0]![0].pushToTalkRow).toBeUndefined();
+  });
+
+  it("shows user.json enabled at open and writes the neuro switch, preset and fidelity back to user.json", async () => {
+    // The browser-dev user.json lives in localStorage under this key (createUserConfigIo).
+    const USER_KEY = "yui.dev.len_user_config";
+    const stored = JSON.parse(
+      serializeUserConfig({
+        ...defaultUserConfig(),
+        neuro_motion: { ...defaultNeuroMotionConfig(), enabled: true },
+      }),
+    ) as { neuro_motion: Record<string, unknown> };
+    localStorage.setItem(USER_KEY, JSON.stringify(stored));
+    const neuroMotionSettings = createNeuroMotionSettings();
+    expect(neuroMotionSettings.get().enabled).toBe(false);
+    setLocale("en");
+
+    await open(() => "http://localhost:8643/v1", { neuroMotionSettings });
+    const deps = createQuickControls.mock.calls.at(-1)![0];
+    const store = deps.neuroMotionSettings!;
+    // user.json enabled=true is adopted into the store (the switch reads the store, not a stale default).
+    await vi.waitFor(() => expect(store.get().enabled).toBe(true));
+
+    act(() => store.setEnabled(false));
+    await vi.waitFor(() =>
+      expect(
+        (JSON.parse(localStorage.getItem(USER_KEY)!) as typeof stored).neuro_motion.enabled,
+      ).toBe(false),
+    );
+
+    act(() => store.setPreset("lively"));
+    act(() => store.setFidelity("speech", false));
+    await vi.waitFor(() => {
+      const saved = (JSON.parse(localStorage.getItem(USER_KEY)!) as typeof stored).neuro_motion as {
+        motion_preset: string;
+        fidelity: { speech: boolean };
+      };
+      expect(saved.motion_preset).toBe("lively");
+      expect(saved.fidelity.speech).toBe(false);
+    });
+    localStorage.removeItem(USER_KEY);
   });
 });

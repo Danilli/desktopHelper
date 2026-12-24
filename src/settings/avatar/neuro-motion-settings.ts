@@ -57,6 +57,10 @@ export function createNeuroMotionSettings(opts?: { storage?: NeuroMotionStorage 
     setFidelity(key: "face" | "gestures" | "speech", on: boolean): void {
       core.update((current) => ({ ...current, [key]: on }));
     },
+    /** Adopts several fields in one update (e.g. user.json `neuro_motion` at boot) — one broadcast. */
+    apply(patch: Partial<NeuroMotionSettings>): void {
+      core.update((current) => parseNeuroMotionSettings({ ...current, ...patch }) ?? current);
+    },
     reloadFromStorage: core.reloadFromStorage,
     subscribe: core.subscribe,
     dispose: core.dispose,

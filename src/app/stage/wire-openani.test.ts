@@ -15,16 +15,17 @@ afterEach(() => {
   vi.restoreAllMocks();
 });
 
-function setup(opts: { ready?: boolean } = {}) {
+function setup(opts: { ready?: boolean; configEnabled?: boolean } = {}) {
   vi.useFakeTimers();
   let perfNow = 1000;
   vi.spyOn(performance, "now").mockImplementation(() => perfNow);
   const log = { debug: vi.fn(), info: vi.fn(), warn: vi.fn(), error: vi.fn() };
   const status = createOpenaniStatusStore();
   const neuro = createNeuroMotionSettings();
+  // Stale localStorage value: user.json is the source of truth and is adopted at boot.
   neuro.setEnabled(true);
   const springbone = createSpringboneSettings();
-  const cfg = defaultNeuroMotionConfig();
+  const cfg = { ...defaultNeuroMotionConfig(), enabled: opts.configEnabled ?? true };
   const config = {
     getUserConfig: () => ({ neuro_motion: cfg, springbone: { preset: "coat_hair" } }),
     subscribeUser: () => () => {},
@@ -114,6 +115,7 @@ function setup(opts: { ready?: boolean } = {}) {
     client,
     calls,
     renderer,
+    log,
     hooks: () => hooks!,
     tick: (elapsed = 2.5) => tick?.({ elapsed, dt: 1 / 30, vrm: {} } as unknown as TickContext),
     setEmotion: (id: string) => {
@@ -137,6 +139,13 @@ describe("wireOpenani", () => {
     expect((t.calls.start[0] as { bones: string[] }).bones).toContain("leftThumbIntermediate");
     expect(t.status.get().state).toBe("ready");
     expect(t.status.get().gestures).toEqual(["wave", "heart"]);
+    t.dispose();
+  });
+
+  it("takes enabled, preset and fidelity from user.json at boot over a stale localStorage store", () => {
+    const t = setup({ configEnabled: false });
+    expect(t.neuro.get().enabled).toBe(false);
+    expect(t.calls.start).toHaveLength(0);
     t.dispose();
   });
 
@@ -194,6 +203,34 @@ describe("wireOpenani", () => {
     t.hooks().gesture?.("nope");
     await Promise.resolve();
     expect(t.calls.gesture).toHaveLength(1);
+    t.dispose();
+  });
+
+  it("logs one openani_error per distinct failure reason, not once per poll", async () => {
+    const t = setup();
+    const statusMock = vi.mocked(t.client.status);
+    statusMock.mockResolvedValue({
+      state: "error",
+      session_id: "s1",
+      reason: "exit code 1",
+    });
+    const errors = () =>
+      t.log.warn.mock.calls.filter(([event]) => event === "openani_error").length;
+
+    await t.ready();
+    await t.ready();
+    expect(errors()).toBe(1);
+
+    statusMock.mockResolvedValue({
+      state: "error",
+      session_id: "s1",
+      reason: "invalid frames: time_ms mismatch",
+    });
+    await t.ready();
+    expect(errors()).toBe(2);
+    expect(t.log.warn).toHaveBeenLastCalledWith("openani_error", {
+      reason: "invalid frames: time_ms mismatch",
+    });
     t.dispose();
   });
 

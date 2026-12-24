@@ -35,6 +35,8 @@ describe("createSettingsStores", () => {
       "presenceSettings",
       "proactiveGapSettings",
       "lipsyncSettings",
+      "neuroMotionSettings",
+      "springboneSettings",
       "vadSettings",
       "agentSettings",
       "userNameSettings",

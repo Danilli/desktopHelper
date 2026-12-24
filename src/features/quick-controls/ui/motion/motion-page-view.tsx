@@ -31,16 +31,24 @@ export function MotionPageView({ ports, preview, log, windows, revision }: Motio
       <GainRow lipsync={ports.lipsync} preview={preview} log={log} />
       <div className="yui-sec yui-motion-switches">
         <div className="yui-group">
-          {ports.neuroMotion ? (
-            <StoreSwitchRow
-              className="yui-neuro-motion-switch"
-              labelKey="neuro_motion.label"
-              subKey="neuro_motion.sub"
-              ariaKey="neuro_motion.aria"
-              store={ports.neuroMotion}
-              logKey="neuro_motion_toggle"
-              log={log}
-            />
+          {ports.neuroMotion || ports.openani ? (
+            <>
+              {ports.neuroMotion ? (
+                <StoreSwitchRow
+                  className="yui-neuro-motion-switch"
+                  labelKey="neuro_motion.label"
+                  subKey="neuro_motion.sub"
+                  ariaKey="neuro_motion.aria"
+                  store={ports.neuroMotion}
+                  logKey="neuro_motion_toggle"
+                  log={log}
+                />
+              ) : null}
+              {/* Directly under its own switch: the panel used to sit after every motion row, below the fold. */}
+              {ports.openani ? (
+                <NeuroSettingsPanel openani={ports.openani} neuro={ports.neuroMotion} log={log} />
+              ) : null}
+            </>
           ) : null}
           {ports.springbone ? (
             <StoreSwitchRow
@@ -172,9 +180,6 @@ export function MotionPageView({ ports, preview, log, windows, revision }: Motio
             />
           ) : null}
         </div>
-        {ports.openani ? (
-          <NeuroSettingsPanel openani={ports.openani} neuro={ports.neuroMotion} log={log} />
-        ) : null}
       </div>
       <div className="yui-sec">
         <SectionHead title={t("playful.section")} />

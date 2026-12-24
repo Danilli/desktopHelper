@@ -832,13 +832,13 @@ impl OpenaniHost {
             return false;
         }
         if let Some(since) = st.pending_since {
-            if since.elapsed() >= SAMPLE_TIMEOUT {
-                st.pending_time = None;
-                st.pending_since = None;
-                if st.state == HostStateKind::Ready {
-                    st.state = HostStateKind::Degraded;
-                    st.reason = Some("sample timeout".into());
-                }
+            if since.elapsed() >= SAMPLE_TIMEOUT && st.state == HostStateKind::Ready {
+                // Keep pending_time: the producer answers samples strictly in order, so the late
+                // pose still carries the pending time_ms. Clearing it let the next sample cross
+                // the late one in flight and every following pose mismatched its time_ms,
+                // cascading into "invalid frames: time_ms mismatch" (producer killed).
+                st.state = HostStateKind::Degraded;
+                st.reason = Some("sample timeout".into());
             }
         }
         if let Some(at) = st.last_pose_at {
@@ -1536,8 +1536,25 @@ mod tests {
         let st = host.inner.lock().unwrap();
         assert_eq!(st.state, HostStateKind::Degraded);
         assert_eq!(st.reason.as_deref(), Some("sample timeout"));
-        assert_eq!(st.pending_time, None);
-        assert_eq!(st.pending_since, None);
+        // The request stays outstanding: a second sample must queue, not cross it in flight.
+        assert_eq!(st.pending_time, Some(250));
+        assert!(st.pending_since.is_some());
+        drop(st);
+        host.sample(600, serde_json::json!({ "pose": "Front" }));
+        assert!(rx.try_recv().is_err(), "no second sample line while one is pending");
+        let st = host.inner.lock().unwrap();
+        assert_eq!(st.queued_time, Some(600));
+        drop(st);
+
+        // The late pose carries the still-pending time: accepted, no invalid streak, back to ready,
+        // and the queued sample goes out next.
+        host.on_stdout_line("s1", &pose_json(serde_json::json!({})));
+        let st = host.inner.lock().unwrap();
+        assert_eq!(st.invalid_streak, 0);
+        assert_eq!(st.state, HostStateKind::Ready);
+        assert!(st.reason.is_none());
+        assert_eq!(st.pending_time, Some(600), "the queued sample was pumped");
+        assert!(st.queued_time.is_none());
     }
 
     #[test]
