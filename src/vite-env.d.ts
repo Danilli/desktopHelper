@@ -20,3 +20,6 @@ interface ImportMeta {
 
 /** The app's version from package.json, set by Vite's `define`. */
 declare const __APP_VERSION__: string;
+
+/** Build id (DOC-04): `YUI_BUILD_ID` or `<short sha>-<UTC date>`, set by Vite's `define`. */
+declare const __YUI_BUILD_ID__: string;

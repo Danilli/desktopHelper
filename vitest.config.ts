@@ -4,7 +4,10 @@ import { configDefaults, defineConfig } from "vitest/config";
 // unit: node by default; DOM tests opt in per file with // @vitest-environment jsdom.
 // vrt: screenshot tests (*.vrt.test.ts) in real WebKit; `pnpm test:vrt`.
 // A fixed app version, so a test's expected skill URL is a literal.
-const APP_VERSION_DEFINE = { __APP_VERSION__: JSON.stringify("9.9.9") };
+const APP_VERSION_DEFINE = {
+  __APP_VERSION__: JSON.stringify("9.9.9"),
+  __YUI_BUILD_ID__: JSON.stringify("test-build"),
+};
 
 export default defineConfig({
   test: {

@@ -944,6 +944,7 @@ const ja: Record<string, string> = {
   "neuro_motion.saved": "保存しました",
   "neuro_motion.save_error": "保存できませんでした",
   "neuro_motion.notice": "OpenANI-1 の重みと推論: Apache-2.0 · OpenANImates プロデューサー: MIT",
+  "neuro_motion.build": "YUI {version} · ビルド {build}",
   "springbone.label": "物理: VRM の作者設定",
   "springbone.sub": "coat_hair プリセットの代わりにモデル本来のマントと髪の物理を使います。",
   "springbone.aria": "物理: VRM の作者設定",

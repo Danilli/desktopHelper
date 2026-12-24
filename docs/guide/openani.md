@@ -117,3 +117,9 @@ To re-check AC-P8 on the stand, grep the YUI log for `openani_sample_stats` (or 
 `scripts/openani/int_harness.py` drives the stub (or a real producer) through the integration row set of the test plan: `python3 scripts/openani/int_harness.py --all --json out.json`.
 
 It speaks the host side of the protocol — `init`/`ready` 60 s, one in-flight `sample` with the 2 s timeout, the 16 KiB line cap, pose frame validation and the five-invalid-frames stop — and records pass/fail per INT id.
+
+## Build id
+
+The build carries `__YUI_BUILD_ID__`: the short git sha and the UTC build date (`<sha>-<YYYY-MM-DD>`). Set `YUI_BUILD_ID=<id> pnpm build` to override it; it reads `unknown` when git is unavailable.
+
+To see the running build, open Settings → Motion: the neural motion panel ends with a `YUI 0.8.1 · build …` line. The same id is on `window.__yuiBuildId` in the WebView console and in the `app_build` log line at startup (`version`, `build_id`).

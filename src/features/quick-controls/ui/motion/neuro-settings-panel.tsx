@@ -220,6 +220,10 @@ export function NeuroSettingsPanel({ openani, neuro, log }: NeuroSettingsPanelPr
           ) : null}
         </div>
         <p className="yui-neuro-panel__license">{t("neuro_motion.notice")}</p>
+        {/* DOC-04: the running build, so a stand screenshot names its commit and UTC build date. */}
+        <p className="yui-neuro-panel__license" data-build-id={__YUI_BUILD_ID__}>
+          {t("neuro_motion.build", { version: __APP_VERSION__, build: __YUI_BUILD_ID__ })}
+        </p>
       </div>
     </div>
   );

@@ -100,6 +100,10 @@ async function bootstrap(): Promise<BootstrapHandle> {
   const bound = boundId !== null;
   excludeOwnOriginFromCorsFetch();
   await initLogger();
+  // DOC-04: the build id is readable from the WebView console and from the log, so a stand
+  // build can be matched to its commit without opening package.json of that checkout.
+  (globalThis as { __yuiBuildId?: string }).__yuiBuildId = __YUI_BUILD_ID__;
+  log.info("app_build", { version: __APP_VERSION__, build_id: __YUI_BUILD_ID__ });
   const app = document.querySelector<HTMLDivElement>("#app");
   if (!app) {
     throw new Error("#app mount point not found");

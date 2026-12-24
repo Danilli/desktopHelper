@@ -130,6 +130,10 @@ describe("Motion page — OpenANI-1 panel", () => {
     // Same surface as the rows (not parked after the last switch, below the fold).
     expect(panel!.parentElement?.classList.contains("yui-group")).toBe(true);
     expect(panel!.previousElementSibling?.querySelector(".yui-neuro-motion-switch")).not.toBeNull();
+    // DOC-04: the panel names the running build; data-build-id makes it greppable in a stand DOM.
+    const buildLine = panel!.querySelector("[data-build-id]");
+    expect(buildLine?.getAttribute("data-build-id")).toBe("test-build");
+    expect(buildLine?.textContent).toContain("YUI 9.9.9 · build test-build");
     await within(page.el).findByLabelText("Python executable");
   });
 

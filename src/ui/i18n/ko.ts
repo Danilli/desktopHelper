@@ -938,6 +938,7 @@ const ko: Record<string, string> = {
   "neuro_motion.saved": "저장됨",
   "neuro_motion.save_error": "저장할 수 없음",
   "neuro_motion.notice": "OpenANI-1 가중치 및 추론: Apache-2.0 · OpenANImates 프로듀서: MIT",
+  "neuro_motion.build": "YUI {version} · 빌드 {build}",
   "springbone.label": "물리: VRM 작성자 설정",
   "springbone.sub": "coat_hair 프리셋 대신 모델 원래의 망토와 머리카락 물리를 사용합니다.",
   "springbone.aria": "물리: VRM 작성자 설정",

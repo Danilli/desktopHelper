@@ -888,6 +888,7 @@ const ru: Record<string, string> = {
   "neuro_motion.saved": "Сохранено",
   "neuro_motion.save_error": "Не удалось сохранить",
   "neuro_motion.notice": "Веса и инференс OpenANI-1: Apache-2.0 · продюсер OpenANImates: MIT",
+  "neuro_motion.build": "YUI {version} · сборка {build}",
   "springbone.label": "Физика: авторские настройки VRM",
   "springbone.sub": "Использует физику плаща и волос из модели вместо пресета coat_hair.",
   "springbone.aria": "Физика: авторские настройки VRM",

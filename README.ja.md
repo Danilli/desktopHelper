@@ -155,6 +155,12 @@ YUIにはテレメトリー、アクセス解析、クラッシュレポート�
 - ウィンドウの側面や上のモニターへのよじ登りは、アプリ内で「開発中」と表示されます。
 - Irodori TTSは日本語専用です。
 
+## ビルドID
+
+ビルドには `__YUI_BUILD_ID__` が埋め込まれます。値は短い git sha と UTC の日付（`<sha>-<YYYY-MM-DD>`）で、`YUI_BUILD_ID=<id> pnpm build` で上書きできます。
+
+確認する場所は3つです。設定 → モーションのニューロモーションパネル末尾の `YUI 0.8.1 · build …` 行、WebView コンソールの `window.__yuiBuildId`、起動時ログの `app_build` 行（`version` と `build_id`）です。
+
 ## ドキュメント
 
 - はじめる：[インストール](docs/guide/installation.md) · [コーディングエージェントでインストール](docs/guide/install.md) · [バックエンドをつなぐ](docs/guide/connect-a-backend.md) · [音声の入力と出力](docs/guide/voice.md)

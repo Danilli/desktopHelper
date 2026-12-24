@@ -938,6 +938,7 @@ const en: Record<string, string> = {
   "neuro_motion.saved": "Saved",
   "neuro_motion.save_error": "Could not save",
   "neuro_motion.notice": "OpenANI-1 weights and inference: Apache-2.0 · OpenANImates producer: MIT",
+  "neuro_motion.build": "YUI {version} · build {build}",
   "springbone.label": "Physics: authored VRM settings",
   "springbone.sub": "Uses the model's own cloak and hair physics instead of the coat_hair preset.",
   "springbone.aria": "Physics: authored VRM settings",

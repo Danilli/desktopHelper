@@ -4,6 +4,7 @@ import { extname, normalize, resolve } from "node:path";
 import { fileURLToPath } from "node:url";
 import react from "@vitejs/plugin-react";
 import { defineConfig, type Plugin } from "vite";
+import { resolveBuildId } from "./scripts/build-id.mjs";
 import { resolveVitePort } from "./scripts/dev-port.mjs";
 
 // Dev static serving: /vrms/* → resources/vrms/, /configs/* → configs/.
@@ -55,6 +56,8 @@ const APP_VERSION_DEFINE = {
   __APP_VERSION__: JSON.stringify(
     JSON.parse(readFileSync(resolve(__dirname, "package.json"), "utf8")).version,
   ),
+  // DOC-04: `<short sha>-<UTC date>` from scripts/build-id.mjs, or the YUI_BUILD_ID override.
+  __YUI_BUILD_ID__: JSON.stringify(resolveBuildId()),
 };
 
 export default defineConfig(() => ({
@@ -87,7 +90,7 @@ export default defineConfig(() => ({
         threads: resolve(__dirname, "threads.html"),
         "character-menu": resolve(__dirname, "character-menu.html"),
         "len-overlay": resolve(__dirname, "len-overlay.html"),
-        "dances": resolve(__dirname, "dances.html"),
+        dances: resolve(__dirname, "dances.html"),
       },
     },
   },
