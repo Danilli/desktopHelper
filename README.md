@@ -15,6 +15,7 @@ desktopHelper даёт агенту тело на рабочем столе: п�
   - [Танцы](#танцы)
   - [Панель быстрых действий](#панель-быстрых-действий)
   - [Настройки](#настройки)
+  - [Нейро-моушн и физика (OpenANI-1, SpringBone)](#нейро-моушн-и-физика-openani-1-springbone)
   - [Голос и слух](#голос-и-слух)
   - [Наблюдаемость и стенд](#наблюдаемость-и-стенд)
 - [Как устроено](#как-устроено)
@@ -75,6 +76,15 @@ desktopHelper даёт агенту тело на рабочем столе: п�
 - **Язык реплик ожидания** (Настройки → Голос → Реплики ожидания): ja, en, ko, ru; язык интерфейса — ru, en, ja, ko.
 - Горячие клавиши в `configs/hotkeys.json`: `Ctrl+Alt+Shift+S` — STOP, `Ctrl+Alt+Shift+D` — Танцы, `CmdOrCtrl+Shift+Y` — окно и ввод текста из любого приложения; пустое значение отключает клавишу.
 - Прочие страницы настроек: Подключение, Персона, Тело, История, Слушание и облачко, Разрешения, Плагины, Проактивность, Общие ([Settings](docs/guide/settings.md)).
+
+### Нейро-моушн и физика (OpenANI-1, SpringBone)
+
+- **Нейро-моушн (OpenANI-1):** локальный нейросетевой источник движения тела, пока она стоит без дела, — поза живая, руки опущены. Продюсер — отдельная Python-программа (torch CPU), хост получает от неё позу по NDJSON. Плюс ARKit-мимика (52 канала → пресеты VRM: моргание, `aa`/`ou`, эмоции) и 8 жестов поверх нейро-idle.
+- **SpringBone-пресет `coat_hair`:** физика плаща (14 суставов и 5 новых коллайдеров-капсул на ноги) и волос (16 цепочек, 79 суставов).
+- **Где включается:** Настройки → «Движения и рабочий стол» — тумблер **«Нейро-моушн (OpenANI-1)»** и панель под ним (статус `off`/`starting`/`ready`/`degraded`/`error` с причиной и хвостом stderr, поля `program`/`args`, `motion_preset`, `fidelity` по face/gestures/speech, кнопка **«Повторить»**); второй тумблер — **«Физика: авторские настройки VRM»** (`use_authored`). Оба **по умолчанию выключены**; секции `neuro_motion` и `springbone` в `configs/user.json`.
+- Нейро гаснет на VRMA-жест, тап или танец (вес 0 на весь клип, возврат ~300 мс); при падении продюсера статус `error` и «Повторить»; при hotswap VRM продюсер перезапускается; при выключенном тумблере продюсер не стартует.
+- **Что нужно для работы:** Python 3.12 venv с torch CPU (numpy, scipy, safetensors) и папка продюсера OpenANImates; веса Hugging Face `howdeploy/OpenANI-1` (~119 МБ body + 22 МБ face) скачиваются при первом включении или скриптом `scripts/openani/download_weights.py`. В репозитории весов нет.
+- Подробности — [OpenANI-1](docs/guide/openani.md); лицензии — [`THIRD_PARTY_NOTICES.md`](THIRD_PARTY_NOTICES.md) §5 и `third_party/openani-1/`.
 
 ### Голос и слух
 
@@ -165,4 +175,4 @@ desktopHelper is a universal desktop helper: a VRM avatar that lives above your 
 Stack: TypeScript/React UI in WebView2, three.js with `@pixiv/three-vrm`, and a Rust host on Tauri v2.
 Persona and avatar are pluggable: the example persona is Len, but any persona card (or agent profile) and any VRM model can be used.
 This repository is a derivative of [YUI](https://github.com/yw0nam/YUI) by YoungWoo Nam, licensed under PolyForm Noncommercial 1.0.0: free for noncommercial use, modification and redistribution with attribution; commercial use requires the upstream author's permission.
-Bundled motions come from [Mate Engine](https://github.com/shinyflvre/Mate-Engine) by Shiny, necocoya, Mixamo and other sources, and the default VRM belongs to pixiv Inc.; each keeps its own third-party terms — see [`THIRD_PARTY_NOTICES.md`](THIRD_PARTY_NOTICES.md). Optional OpenANI-1 neuro-motion uses Apache-2.0 weights and the MIT OpenANImates producer; both are downloaded separately, never bundled.
+Bundled motions come from [Mate Engine](https://github.com/shinyflvre/Mate-Engine) by Shiny, necocoya, Mixamo and other sources, and the default VRM belongs to pixiv Inc.; each keeps its own third-party terms — see [`THIRD_PARTY_NOTICES.md`](THIRD_PARTY_NOTICES.md). Optional OpenANI-1 neuro-motion (off by default) adds a local neural idle motion source, ARKit-mapped facial motion and eight gestures, plus a coat_hair SpringBone preset for the cloak and hair; it uses Apache-2.0 weights and the MIT OpenANImates producer, both downloaded separately, never bundled.
