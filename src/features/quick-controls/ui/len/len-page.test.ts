@@ -66,11 +66,15 @@ describe("len-page controller", () => {
     await page.save();
     expect(port.saveUser).toHaveBeenCalledTimes(1);
     const raw = JSON.parse(stored()!);
+    const defaults = defaultUserConfig();
     expect(raw).toEqual({
       version: 1,
       avatar_scale_pct: 100,
       pose_rate: { idle: 1, sit: 1 },
       reaction_rules: { "action.praise": { replica: { text: "Спасибо, родной!" } } },
+      // The neuro and SpringBone sections ship with their defaults and survive an unrelated save.
+      neuro_motion: defaults.neuro_motion,
+      springbone: defaults.springbone,
     });
     expect(page.changes()).toBe(0);
     expect(page.getState().toast).toBe(true);
@@ -132,11 +136,14 @@ describe("len-page controller", () => {
 
     await page.save();
     const saved = JSON.parse(stored()!);
+    const defaults = defaultUserConfig();
     expect(saved).toEqual({
       version: 1,
       avatar_scale_pct: 80,
       pose_rate: { idle: 1.5, sit: 1.2 },
       reaction_rules: { "tap.head": { replica: { text: "Привет" } } },
+      neuro_motion: defaults.neuro_motion,
+      springbone: defaults.springbone,
     });
     expect(page.changes()).toBe(0);
   });
