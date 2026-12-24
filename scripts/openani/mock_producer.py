@@ -17,17 +17,22 @@ Faults (`--fault`, repeatable or comma-separated):
   oversize       pose line longer than 16 KiB (INT-06)
   bad-time       pose echoes time_ms+1 (INT-06 desync)
   bad-norm       quaternion with norm 0.5 (INT-06/19)
+  nan            raw NaN literal in a rotation (invalid JSON for serde_json, INT-19)
   bad-bone       an unsupported joint name (INT-19)
   bad-face       more than 64 face channels (INT-19)
   exit-on-sample the process exits with code 1 on the first sample (INT-05)
   stderr-noise   multiline Cyrillic traceback on stderr before ready (INT-08)
   no-ready       init is never answered (INT-04; host times out after 60 s)
   bad-ready      ready carries an unsupported protocol version (INT-19)
+  extra-fields   valid pose plus unknown top-level keys (INT-06: must still be accepted)
+  ignore-stop    the process ignores `stop` and keeps running (INT-09: kill tree)
+  grandchild     spawns a sleeping child process and logs its pid (INT-09/17 tree kill)
 """
 
 import argparse
 import json
 import math
+import subprocess
 import sys
 import time
 
@@ -48,12 +53,16 @@ ALL_FAULTS = {
     "oversize",
     "bad-time",
     "bad-norm",
+    "nan",
     "bad-bone",
     "bad-face",
     "exit-on-sample",
     "stderr-noise",
     "no-ready",
     "bad-ready",
+    "extra-fields",
+    "ignore-stop",
+    "grandchild",
 }
 
 
@@ -112,6 +121,14 @@ def answer_sample(request: dict, faults: set, slow_ms: int) -> None:
         frame["rotations"]["spine"] = [0.0, 0.0, 0.0, 0.5]
         send(frame)
         return
+    if "nan" in faults:
+        # JSON has no NaN literal: serde_json rejects the whole line as invalid JSON.
+        frame = sway(time_ms)
+        line = json.dumps(frame).replace(
+            json.dumps(frame["rotations"]["spine"]), "[NaN, 0.0, 0.0, 1.0]"
+        )
+        print(line, flush=True)
+        return
     if "bad-face" in faults:
         frame = sway(time_ms)
         frame["face"] = {f"channel{i}": 0.1 for i in range(70)}
@@ -122,7 +139,13 @@ def answer_sample(request: dict, faults: set, slow_ms: int) -> None:
         frame["time_ms"] = time_ms + 1
         send(frame)
         return
-    send(sway(time_ms))
+    frame = sway(time_ms)
+    if "extra-fields" in faults:
+        # Unknown top-level keys must be ignored by the host validator, not rejected (INT-06).
+        frame["comment"] = "неизвестное поле"
+        frame["debug"] = {"nested": [1, 2, 3]}
+        frame["version"] = 1
+    send(frame)
 
 
 def main() -> int:
@@ -145,6 +168,12 @@ def main() -> int:
         log_err('  File "producer.py", line 1, in <module>')
         log_err("RuntimeError: тестовая ошибка продюсера — кириллица")
     log_err(f"start avatar={args.avatar!r} device={args.device} faults={sorted(faults)}")
+
+    grandchild: subprocess.Popen | None = None
+    if "grandchild" in faults:
+        # A long sleeper in the same process group: the host must kill the whole tree (INT-09).
+        grandchild = subprocess.Popen([sys.executable, "-c", "import time; time.sleep(600)"])
+        log_err(f"grandchild pid={grandchild.pid}")
 
     for raw in sys.stdin:
         line = raw.strip()
@@ -186,9 +215,17 @@ def main() -> int:
             log_err("speech_clear")
         elif kind == "stop":
             log_err("stop")
+            if "ignore-stop" in faults:
+                # Keep running so the host has to kill the process tree (INT-09).
+                continue
             return 0
         else:
             log_err(f"unknown host message: {line[:80]}")
+    # stdin closed (the host does this right after `stop`): a hung producer must not be let off
+    # by the EOF — it hangs until the host kills the tree after the 350 ms grace.
+    if "ignore-stop" in faults:
+        while True:
+            time.sleep(1.0)
     return 0
 
 
