@@ -8,6 +8,7 @@
 
 import type { NeuroMotionConfig } from "../../config/user-config";
 import type { NeuroMotionSettings } from "./neuro-motion-settings";
+import { createUserSectionWriter, type UserSectionWriter } from "./user-config-writer";
 
 /** The store's fields that user.json owns (enabled, preset, fidelity). */
 export function neuroStoreFieldsFromConfig(cfg: NeuroMotionConfig): Partial<NeuroMotionSettings> {
@@ -25,51 +26,25 @@ export type NeuroConfigPatch = Partial<Omit<NeuroMotionConfig, "fidelity">> & {
   fidelity?: Partial<NeuroMotionConfig["fidelity"]>;
 };
 
-export interface NeuroUserWriter {
-  /** Queues a read-merge-write of user.json's `neuro_motion`; resolves when that write settled. */
-  write(patch: NeuroConfigPatch): Promise<void>;
-  /** True while any queued write is still running (readers must not adopt the file then). */
-  busy(): boolean;
-}
+export type NeuroUserWriter = UserSectionWriter<NeuroConfigPatch>;
 
 /**
  * One read-merge-write at a time: the toggle and the panel's Save both edit the same user.json, and
  * two interleaved load→save pairs would lose one of the edits. A patch that leaves the file
  * unchanged is skipped, so mirroring a value the file already holds costs no extra write.
+ * `fidelity` merges field by field; the queue itself lives in user-config-writer.ts.
  */
 export function createNeuroUserWriter(deps: {
   load: () => Promise<NeuroMotionConfig>;
   save: (next: NeuroMotionConfig) => Promise<void>;
   onError?: (err: unknown) => void;
 }): NeuroUserWriter {
-  let chain: Promise<void> = Promise.resolve();
-  let running = 0;
-
-  const writeOnce = async (patch: NeuroConfigPatch): Promise<void> => {
-    const current = await deps.load();
-    const next: NeuroMotionConfig = {
+  return createUserSectionWriter<NeuroMotionConfig, NeuroConfigPatch>({
+    ...deps,
+    merge: (current, patch) => ({
       ...current,
       ...patch,
       fidelity: { ...current.fidelity, ...(patch.fidelity ?? {}) },
-    };
-    if (JSON.stringify(next) === JSON.stringify(current)) return;
-    await deps.save(next);
-  };
-
-  return {
-    write(patch) {
-      running += 1;
-      const settled = chain
-        .then(() => writeOnce(patch))
-        .catch((err) => {
-          deps.onError?.(err);
-        })
-        .finally(() => {
-          running -= 1;
-        });
-      chain = settled;
-      return settled;
-    },
-    busy: () => running > 0,
-  };
+    }),
+  });
 }

@@ -18,6 +18,7 @@ import {
   toOpenaniUiStatus,
 } from "../../settings/avatar/openani-status-store";
 import type { SpringboneSettingsStore } from "../../settings/avatar/springbone-settings";
+import { springboneStoreFieldsFromConfig } from "../../settings/avatar/springbone-user-sync";
 
 export interface OpenaniWiringDeps {
   renderer: Renderer;
@@ -75,13 +76,17 @@ export function wireOpenani(deps: OpenaniWiringDeps): void {
   const client = deps.client ?? createOpenaniClient();
 
   // ── SpringBone override ────────────────────────────────────────────────
+  // user.json `springbone` is the source of truth (same contract as neuro_motion): adopt it into
+  // the store at boot, the store mirrors it across windows and carries the live toggle from the
+  // settings window over the settings broadcast.
+  springboneSettings.apply(springboneStoreFieldsFromConfig(config.getUserConfig().springbone));
   const applySpringbone = (): void => {
     const cfg: SpringboneConfig = config.getUserConfig().springbone;
     const st = springboneSettings.get();
     renderer.setSpringbone?.({
-      preset: "coat_hair",
-      use_authored: st.use_authored || cfg.use_authored,
-      hair_tune: st.hair_tune || cfg.hair_tune,
+      preset: cfg.preset,
+      use_authored: st.use_authored,
+      hair_tune: st.hair_tune,
     });
   };
   applySpringbone();

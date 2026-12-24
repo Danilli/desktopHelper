@@ -11,6 +11,7 @@ import {
 import type { createQuickControls as createQuickControlsType } from "../../features/quick-controls/ui/quick-controls";
 import { createSettingsBridge } from "../../io/bridge/settings-bridge";
 import { createNeuroMotionSettings } from "../../settings/avatar/neuro-motion-settings";
+import { createSpringboneSettings } from "../../settings/avatar/springbone-settings";
 import { createEndpointsSettings } from "../../settings/backend/endpoints-settings";
 import { createSttServerSettings } from "../../settings/backend/stt-server-settings";
 import { createProactiveSettings } from "../../settings/cues/proactive-settings";
@@ -309,6 +310,37 @@ describe("wireSettingsWindow", () => {
       expect(saved.motion_preset).toBe("lively");
       expect(saved.fidelity.speech).toBe(false);
     });
+    localStorage.removeItem(USER_KEY);
+  });
+
+  it("shows user.json springbone at open and writes the authored-physics toggle back without wiping hair_tune", async () => {
+    const USER_KEY = "yui.dev.len_user_config";
+    const stored = JSON.parse(
+      serializeUserConfig({
+        ...defaultUserConfig(),
+        springbone: { preset: "coat_hair", use_authored: true, hair_tune: true },
+      }),
+    ) as { springbone: Record<string, unknown> };
+    localStorage.setItem(USER_KEY, JSON.stringify(stored));
+    const springboneSettings = createSpringboneSettings();
+    expect(springboneSettings.get().use_authored).toBe(false);
+    setLocale("en");
+
+    await open(() => "http://localhost:8643/v1", { springboneSettings });
+    const deps = createQuickControls.mock.calls.at(-1)![0];
+    const store = deps.springboneSettings!;
+    // user.json is adopted into the store, so the switch shows the saved value.
+    await vi.waitFor(() => expect(store.get().use_authored).toBe(true));
+
+    act(() => store.setUseAuthored(false));
+    expect(springboneSettings.get().use_authored).toBe(false);
+    await vi.waitFor(() =>
+      expect((JSON.parse(localStorage.getItem(USER_KEY)!) as typeof stored).springbone).toEqual({
+        preset: "coat_hair",
+        use_authored: false,
+        hair_tune: true,
+      }),
+    );
     localStorage.removeItem(USER_KEY);
   });
 });

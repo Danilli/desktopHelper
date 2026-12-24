@@ -2,7 +2,11 @@
 
 import { afterEach, describe, expect, it, vi } from "vitest";
 import type { ConfigStore } from "../../config/store";
-import { defaultNeuroMotionConfig } from "../../config/user-config";
+import {
+  defaultNeuroMotionConfig,
+  defaultSpringboneConfig,
+  type SpringboneConfig,
+} from "../../config/user-config";
 import type { OpenaniClient } from "../../io/openani/openani-client";
 import type { Renderer, TickContext } from "../../renderer";
 import { createNeuroMotionSettings } from "../../settings/avatar/neuro-motion-settings";
@@ -21,6 +25,7 @@ function setup(
     configEnabled?: boolean;
     onRetry?: boolean;
     neuroDebug?: { w: number; reason: string };
+    springbone?: Partial<SpringboneConfig>;
   } = {},
 ) {
   vi.useFakeTimers();
@@ -32,9 +37,15 @@ function setup(
   // Stale localStorage value: user.json is the source of truth and is adopted at boot.
   neuro.setEnabled(true);
   const springbone = createSpringboneSettings();
+  // Stale localStorage value too: user.json `springbone` must win at boot.
+  springbone.setUseAuthored(true);
   const cfg = { ...defaultNeuroMotionConfig(), enabled: opts.configEnabled ?? true };
+  const springboneCfg: SpringboneConfig = {
+    ...defaultSpringboneConfig(),
+    ...(opts.springbone ?? {}),
+  };
   const config = {
-    getUserConfig: () => ({ neuro_motion: cfg, springbone: { preset: "coat_hair" } }),
+    getUserConfig: () => ({ neuro_motion: cfg, springbone: springboneCfg }),
     subscribeUser: () => () => {},
   } as unknown as ConfigStore;
 
@@ -127,6 +138,7 @@ function setup(
   return {
     status,
     neuro,
+    springbone,
     client,
     calls,
     renderer,
@@ -162,6 +174,37 @@ describe("wireOpenani", () => {
     const t = setup({ configEnabled: false });
     expect(t.neuro.get().enabled).toBe(false);
     expect(t.calls.start).toHaveLength(0);
+    t.dispose();
+  });
+
+  it("adopts springbone from user.json at boot and applies live store toggles to the renderer", () => {
+    const t = setup({ springbone: { use_authored: true, hair_tune: true } });
+    // user.json wins over the stale store value (true → true here; hair_tune comes from the file).
+    expect(t.springbone.get()).toEqual({ use_authored: true, hair_tune: true });
+    expect(t.renderer.setSpringbone).toHaveBeenCalledWith({
+      preset: "coat_hair",
+      use_authored: true,
+      hair_tune: true,
+    });
+
+    // A toggle from the settings window arrives over the store broadcast and reaches the renderer.
+    t.springbone.setUseAuthored(false);
+    expect(t.renderer.setSpringbone).toHaveBeenLastCalledWith({
+      preset: "coat_hair",
+      use_authored: false,
+      hair_tune: true,
+    });
+    t.dispose();
+  });
+
+  it("resets a stale springbone store to user.json false at boot", () => {
+    const t = setup({ springbone: { use_authored: false, hair_tune: false } });
+    expect(t.springbone.get()).toEqual({ use_authored: false, hair_tune: false });
+    expect(t.renderer.setSpringbone).toHaveBeenLastCalledWith({
+      preset: "coat_hair",
+      use_authored: false,
+      hair_tune: false,
+    });
     t.dispose();
   });
 

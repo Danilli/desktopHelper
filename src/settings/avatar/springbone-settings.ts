@@ -40,6 +40,10 @@ export function createSpringboneSettings(opts?: { storage?: SpringboneStorage })
     setEnabled(on: boolean): void {
       core.update((current) => ({ ...current, use_authored: on }));
     },
+    /** Adopts several fields in one update (user.json `springbone` at boot) — one broadcast. */
+    apply(patch: Partial<SpringboneSettings>): void {
+      core.update((current) => parseSpringboneSettings({ ...current, ...patch }) ?? current);
+    },
     reloadFromStorage: core.reloadFromStorage,
     subscribe: core.subscribe,
     dispose: core.dispose,

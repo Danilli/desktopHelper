@@ -6,6 +6,7 @@ import {
   defaultUserConfig,
   type NeuroMotionConfig,
   parseUserConfigText,
+  type SpringboneConfig,
   serializeUserConfig,
 } from "../../config/user-config";
 import {
@@ -50,6 +51,11 @@ import {
   neuroStoreFieldsFromConfig,
 } from "../../settings/avatar/neuro-motion-user-sync";
 import type { OpenaniUiStatus } from "../../settings/avatar/openani-status-store";
+import type { SpringboneSettingsStore } from "../../settings/avatar/springbone-settings";
+import {
+  createSpringboneUserWriter,
+  springboneStoreFieldsFromConfig,
+} from "../../settings/avatar/springbone-user-sync";
 import { createStageMood } from "../../settings/mood/stage-mood";
 import type { PageRequest } from "../../settings/panels/settings-pages";
 import { presetIdForWindow } from "../../settings/preset/active-preset";
@@ -352,15 +358,58 @@ export async function wireSettingsWindow(deps: {
       }
     : undefined;
 
+  // user.json `springbone` owns the authored-physics switch and hair tune (same contract as
+  // neuro_motion): the store mirrors it and every toggle is written back, so it survives a restart.
+  const readUserSpringbone = async (): Promise<SpringboneConfig> =>
+    (await lenSettings.loadUser()).config.springbone;
+  const springboneWriter = createSpringboneUserWriter({
+    load: readUserSpringbone,
+    save: async (next) => {
+      const loaded = await lenSettings.loadUser();
+      await lenSettings.saveUser({ ...loaded.config, springbone: next });
+    },
+    onError: (err) => log.warn("springbone_config_save_failed", { error: String(err) }),
+  });
+  const syncSpringboneStoreFromUser = (cfg: SpringboneConfig): void => {
+    springboneSettings?.apply(springboneStoreFieldsFromConfig(cfg));
+  };
+  void readUserSpringbone()
+    .then((cfg) => {
+      if (!deps.lifecycle.isDisposed() && !springboneWriter.busy())
+        syncSpringboneStoreFromUser(cfg);
+    })
+    .catch((err) => log.warn("springbone_config_load_failed", { error: String(err) }));
+
+  // The SpringBone switch row edits the store (broadcast at once) and the same edit goes to user.json.
+  const springboneRowSettings: SpringboneSettingsStore | undefined = springboneSettings
+    ? {
+        ...springboneSettings,
+        setUseAuthored: (on) => {
+          springboneSettings.setUseAuthored(on);
+          void springboneWriter.write({ use_authored: on });
+        },
+        setEnabled: (on) => {
+          springboneSettings.setEnabled(on);
+          void springboneWriter.write({ use_authored: on });
+        },
+        setHairTune: (on) => {
+          springboneSettings.setHairTune(on);
+          void springboneWriter.write({ hair_tune: on });
+        },
+      }
+    : undefined;
+
   const openaniUi: OpenaniUiPort = {
     status: openaniStatusMirror,
     retry: () => {
       void bridge.emitOpenaniRetry();
     },
     loadConfig: async () => {
-      const cfg = await readUserNeuro();
+      const loaded = await lenSettings.loadUser();
+      const cfg = loaded.config.neuro_motion;
       // Re-entering the Motion page re-reads the file; skip while an edit is still being written.
       if (!neuroWriter.busy()) syncNeuroStoreFromUser(cfg);
+      if (!springboneWriter.busy()) syncSpringboneStoreFromUser(loaded.config.springbone);
       return cfg;
     },
     saveConfig: async (next) => {
@@ -476,7 +525,7 @@ export async function wireSettingsWindow(deps: {
       voiceStatus: voiceInputStatus,
       lipsync: lipsyncSettings,
       neuroMotionSettings: neuroRowStore,
-      springboneSettings,
+      springboneSettings: springboneRowSettings,
       openaniUi,
       vad: vadSettings,
       fillerSettings,
