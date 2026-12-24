@@ -46,7 +46,7 @@ import { createBoneOffsets } from "./motion/bone-offsets/bone-offsets";
 import { createClipLibrary } from "./motion/clip/clip-library";
 import { createGrounding } from "./motion/grounding/grounding";
 import { createBottomEdgeIk } from "./motion/ik/bottom-edge-ik";
-import { createNeuroLayer } from "./motion/neuro/neuro-motion";
+import { createNeuroLayer, isNeuroIdleBaseline } from "./motion/neuro/neuro-motion";
 import type { RenderMotionSignal } from "./motion/playback/motion-controller";
 import { createMotionPlayback } from "./motion/playback/motion-playback";
 import {
@@ -279,10 +279,8 @@ export function createRenderer(options: RendererOptions): Renderer {
   const neuroFace = createNeuroFace({ lease: faceLease });
   const neuro = createNeuroLayer({
     face: neuroFace,
-    isIdleBaseline: () => {
-      const cur = motion.current();
-      return cur?.id === "idle" && cur.kind === "ambient";
-    },
+    isIdleBaseline: () => isNeuroIdleBaseline(motion.current()),
+    currentMotion: () => motion.current(),
     log,
   });
   const springbone = createSpringboneOverride(
@@ -640,6 +638,9 @@ export function createRenderer(options: RendererOptions): Renderer {
     },
     setNeuroReader(reader) {
       neuro.setReader(reader);
+    },
+    getNeuroDebug() {
+      return neuro.debug();
     },
     setOpenaniHooks(hooks) {
       openaniHooks = hooks;

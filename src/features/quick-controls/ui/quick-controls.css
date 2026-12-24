@@ -405,3 +405,10 @@
 .yui-neuro-panel__notice--error {
   color: var(--yui-danger, #d9534f);
 }
+
+.yui-neuro-panel__license {
+  margin: 0.5rem 0 0;
+  color: var(--yui-text-mute);
+  font-size: var(--yui-fs-sub);
+  overflow-wrap: anywhere;
+}

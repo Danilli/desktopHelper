@@ -15,7 +15,14 @@ afterEach(() => {
   vi.restoreAllMocks();
 });
 
-function setup(opts: { ready?: boolean; configEnabled?: boolean } = {}) {
+function setup(
+  opts: {
+    ready?: boolean;
+    configEnabled?: boolean;
+    onRetry?: boolean;
+    neuroDebug?: { w: number; reason: string };
+  } = {},
+) {
   vi.useFakeTimers();
   let perfNow = 1000;
   vi.spyOn(performance, "now").mockImplementation(() => perfNow);
@@ -79,6 +86,7 @@ function setup(opts: { ready?: boolean; configEnabled?: boolean } = {}) {
   const renderer = {
     setNeuroReader: vi.fn(),
     setSpringbone: vi.fn(),
+    getNeuroDebug: () => opts.neuroDebug ?? { w: 0, reason: "idle" },
     setOpenaniHooks: vi.fn((h) => {
       hooks = h;
     }),
@@ -91,6 +99,7 @@ function setup(opts: { ready?: boolean; configEnabled?: boolean } = {}) {
   } as unknown as Renderer;
 
   const disposers: Array<() => void> = [];
+  let triggerRetry: (() => void) | null = null;
   wireOpenani({
     renderer,
     neuroMotionSettings: neuro,
@@ -101,6 +110,12 @@ function setup(opts: { ready?: boolean; configEnabled?: boolean } = {}) {
     log,
     register: (d) => disposers.push(d),
     client,
+    onRetry: opts.onRetry
+      ? (cb) => {
+          triggerRetry = cb;
+          return () => {};
+        }
+      : undefined,
   });
 
   async function ready(): Promise<void> {
@@ -125,6 +140,7 @@ function setup(opts: { ready?: boolean; configEnabled?: boolean } = {}) {
       perfNow += ms;
     },
     ready,
+    retry: () => triggerRetry?.(),
     dispose: () => {
       for (const d of disposers) d();
     },
@@ -232,6 +248,42 @@ describe("wireOpenani", () => {
       reason: "invalid frames: time_ms mismatch",
     });
     t.dispose();
+  });
+
+  it("does not start the producer on Retry while the neuro toggle is off (N-02)", async () => {
+    const t = setup({ configEnabled: false, onRetry: true });
+    await t.ready();
+    expect(t.calls.start).toHaveLength(0);
+    t.retry();
+    for (let i = 0; i < 6; i += 1) await Promise.resolve();
+    expect(t.calls.retry).toBe(0);
+    expect(t.calls.start).toHaveLength(0);
+    t.dispose();
+  });
+
+  it("retries the stored session on Retry while the toggle is on", async () => {
+    const t = setup({ onRetry: true });
+    await t.ready();
+    expect(t.calls.start).toHaveLength(1);
+    t.retry();
+    for (let i = 0; i < 6; i += 1) await Promise.resolve();
+    expect(t.calls.retry).toBe(1);
+    t.dispose();
+  });
+
+  it("exposes the QA debug hook with state, weight and reason, and removes it on dispose", async () => {
+    const t = setup({ neuroDebug: { w: 0.42, reason: "tap" } });
+    await t.ready();
+    const hook = (globalThis as { __yuiOpenaniDebug?: () => Record<string, unknown> })
+      .__yuiOpenaniDebug;
+    expect(typeof hook).toBe("function");
+    const snapshot = hook!();
+    expect(snapshot.state).toBe("ready");
+    expect(snapshot.w).toBe(0.42);
+    expect(snapshot.reason).toBe("tap");
+    expect(typeof snapshot.t_ms).toBe("number");
+    t.dispose();
+    expect("__yuiOpenaniDebug" in globalThis).toBe(false);
   });
 
   it("maps YUI emotions to the producer reaction vocabulary", () => {

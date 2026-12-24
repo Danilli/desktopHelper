@@ -201,6 +201,13 @@ export function wireOpenani(deps: OpenaniWiringDeps): void {
   /** Replays the last start from Rust (same program/args/avatar); used by the Retry button. */
   async function retrySession(): Promise<void> {
     if (sessionStarting) return;
+    // N-02: a Retry press must never start a producer while the toggle is off (the button is
+    // disabled, but the window bridge event can still arrive from a stale settings window).
+    if (!isEnabled()) {
+      log.info("openani_retry_skipped", { reason: "disabled" });
+      syncStatus();
+      return;
+    }
     sessionStarting = true;
     try {
       const started = await client.retry();
@@ -302,6 +309,20 @@ export function wireOpenani(deps: OpenaniWiringDeps): void {
     },
   });
 
+  // QA debug hook (AC-N2/N3/N4): `window.__yuiOpenaniDebug()` reads the live producer state and
+  // the neuro layer weight/reason from the WebView without needing renderer devtools. A plain
+  // function is written in release builds too, so the RDP smoke can sample it.
+  const debugHook = (): { state: string; w: number; reason: string; t_ms: number } => {
+    const neuroDebug = renderer.getNeuroDebug?.() ?? { w: 0, reason: "idle" };
+    return {
+      state: deps.status?.get().state ?? "off",
+      w: Number(neuroDebug.w.toFixed(2)),
+      reason: neuroDebug.reason,
+      t_ms: Math.round(performance.now()),
+    };
+  };
+  (globalThis as Record<string, unknown>).__yuiOpenaniDebug = debugHook;
+
   // Status poll (ready / face / gestures / error); also adopts a session started by Retry.
   // One warn per distinct failure reason: a 1 s poll would otherwise fill the WARN log with the same line.
   let lastErrorReason: string | null = null;
@@ -375,6 +396,8 @@ export function wireOpenani(deps: OpenaniWiringDeps): void {
 
   register(() => {
     disposed = true;
+    const g = globalThis as Record<string, unknown>;
+    if (g.__yuiOpenaniDebug === debugHook) delete g.__yuiOpenaniDebug;
     renderer.setNeuroReader?.(null);
     renderer.setOpenaniHooks?.(null);
     void stopSession();

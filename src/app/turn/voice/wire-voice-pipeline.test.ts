@@ -7,7 +7,16 @@ const mocks = vi.hoisted(() => {
     >[0];
     sttVad?: import("../../../io/voice/stt-vad").SttVadOptions;
   } = {};
-  const sink = { play: vi.fn(async () => {}), stop: vi.fn() };
+  const sink = {
+    play: vi.fn(
+      async (
+        _wav?: ArrayBuffer,
+        _onAmplitude?: (mouthOpen: number) => void,
+        _onStart?: (durationMs: number) => void,
+      ) => {},
+    ),
+    stop: vi.fn(),
+  };
   const sttVad = {
     start: vi.fn(async () => undefined),
     stop: vi.fn(),
@@ -198,6 +207,8 @@ function setup(over: SetupOptions = {}) {
     playMotion: vi.fn(() => null),
     endStateMotion: vi.fn(),
     setAttentionPhase: vi.fn(),
+    openaniSpeechAudio: vi.fn(),
+    openaniSpeechClear: vi.fn(),
   };
   const surfaces = {
     beginSpeech: vi.fn(),
@@ -876,6 +887,22 @@ describe("wireVoicePipeline", () => {
       ["listening", true],
       ["listening", false],
     ]);
+  });
+
+  it("hands TTS wav to OpenANI-1 at playback start and clears it on stop", async () => {
+    const state = setup();
+    mocks.sink.play.mockImplementation(async (_wav, _amp, onStart) => {
+      onStart?.(1200);
+    });
+    await state.voice.speechPlayback.speakAsideAndWait("first");
+
+    expect(state.renderer.openaniSpeechAudio).toHaveBeenCalledTimes(1);
+    const [wav, duration] = state.renderer.openaniSpeechAudio.mock.calls[0]!;
+    expect(wav).toBeInstanceOf(ArrayBuffer);
+    expect(duration).toBe(1200);
+
+    state.voice.dispose();
+    expect(state.renderer.openaniSpeechClear).toHaveBeenCalled();
   });
 
   it("silences the sink when the pipeline is disposed", async () => {

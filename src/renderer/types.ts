@@ -363,6 +363,8 @@ export interface Renderer {
   setSpringbone?(config: SpringboneConfig): void;
   /** Supplies the OpenANI-1 pose reader; null keeps the neuro layer passive. */
   setNeuroReader?(reader: NeuroPoseReader | null): void;
+  /** Neuro-motion weight and reason, for the QA debug hook and diagnostics. */
+  getNeuroDebug?(): { w: number; reason: string };
   /** VRM meta version of the loaded avatar ("0" | "1"), null when nothing is loaded. */
   getAvatarMetaVersion?(): string | null;
   /** Registers the OpenANI-1 event hooks; null on teardown. */

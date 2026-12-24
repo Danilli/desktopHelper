@@ -10,8 +10,10 @@ import {
   blendQuaternion,
   canonicalDeltaToRigLocal,
   createNeuroLayer,
+  isNeuroIdleBaseline,
   isProtectedNeuroBone,
   NEURO_MAX_ERRORS,
+  neuroLayerReason,
   nextNeuroWeight,
   poseFreshness,
   rigBasisFor,
@@ -478,5 +480,124 @@ describe("AC-0.3 canonical-basis retargeting (VRM 1.0 and VRM 0.x)", () => {
     expect(vrm0Bones).toContain("leftThumbIntermediate");
     expect(vrm0Bones).not.toContain("leftThumbMetacarpal");
     expect(openaniBonesFor("1")).toContain("leftThumbMetacarpal");
+  });
+});
+
+describe("neuro layer transitions log and debug state (AC-N2/N3/N4)", () => {
+  it("classifies idle, dance (transient idle override), tap, gesture and retry", () => {
+    const idle = { id: "idle", kind: "ambient" };
+    expect(isNeuroIdleBaseline(idle)).toBe(true);
+    // A dance clip override plays under id `idle` with kind ambient but must not count as idle.
+    expect(isNeuroIdleBaseline({ id: "idle", kind: "ambient", transient: true })).toBe(false);
+    expect(neuroLayerReason(idle, true, "fresh")).toBe("idle");
+    expect(neuroLayerReason({ id: "idle", kind: "ambient", transient: true }, true, "fresh")).toBe(
+      "dance",
+    );
+    expect(neuroLayerReason({ id: "dance_03", kind: "oneshot" }, true, "fresh")).toBe("dance");
+    expect(neuroLayerReason({ id: "body_tap_closer", kind: "oneshot" }, true, "fresh")).toBe("tap");
+    expect(neuroLayerReason({ id: "head_pat", kind: "oneshot" }, true, "fresh")).toBe("tap");
+    expect(neuroLayerReason({ id: "hi_01", kind: "oneshot" }, true, "fresh")).toBe("gesture");
+    expect(neuroLayerReason(idle, false, "fresh")).toBe("retry");
+    expect(neuroLayerReason(idle, true, "stale")).toBe("retry");
+  });
+
+  it("logs one info line per weight transition with reason and t_ms, not per frame", () => {
+    const { vrm } = fakeVrm(["spine"]);
+    const info = vi.fn();
+    const warn = vi.fn();
+    let motion: { id: string; kind: string; transient?: boolean } | null = {
+      id: "idle",
+      kind: "ambient",
+    };
+    const layer = createNeuroLayer({
+      face: createNeuroFace({ lease: createFaceKeyLease() }),
+      isIdleBaseline: () => isNeuroIdleBaseline(motion),
+      currentMotion: () => motion,
+      log: { info, warn },
+    });
+    layer.setReader(
+      readerFor({
+        pose: pose({ spine: identity }),
+        age_ms: 0,
+        ready: true,
+        face_ready: false,
+        face_enabled: false,
+      }),
+    );
+
+    const phases = () =>
+      info.mock.calls.map(([, fields]) => fields as { phase: string; w: number; reason: string });
+
+    // 300 ms rise at 100 ms frames: rise_start on the first frame, rise_end at w = 1.
+    layer.step({ vrm, dt: 0.1 });
+    layer.step({ vrm, dt: 0.1 });
+    layer.step({ vrm, dt: 0.1 });
+    expect(phases().map((p) => p.phase)).toEqual(["rise_start", "rise_end"]);
+    expect(phases()[0]!.reason).toBe("idle");
+    expect(phases()[1]!.w).toBe(1);
+    expect(layer.debug()).toEqual({ w: 1, reason: "idle" });
+
+    // Steady idle frames log nothing.
+    for (let i = 0; i < 10; i += 1) layer.step({ vrm, dt: 0.1 });
+    expect(info).toHaveBeenCalledTimes(2);
+
+    // Dance (transient idle override): falls in 200 ms with reason "dance".
+    motion = { id: "idle", kind: "ambient", transient: true };
+    layer.step({ vrm, dt: 0.1 });
+    layer.step({ vrm, dt: 0.1 });
+    expect(phases().slice(2)).toEqual([
+      expect.objectContaining({ phase: "fall_start", reason: "dance" }),
+      expect.objectContaining({ phase: "fall_end", w: 0, reason: "dance" }),
+    ]);
+    expect(layer.weight()).toBe(0);
+    expect(layer.debug().reason).toBe("dance");
+
+    // More dance frames stay silent at w = 0.
+    layer.step({ vrm, dt: 0.1 });
+    expect(info).toHaveBeenCalledTimes(4);
+
+    // Returning to idle rises again; a tap then wins over the baseline with reason "tap".
+    motion = { id: "idle", kind: "ambient" };
+    layer.step({ vrm, dt: 0.1 });
+    expect(phases().at(-1)).toMatchObject({ phase: "rise_start", reason: "idle" });
+    motion = { id: "body_tap", kind: "oneshot" };
+    layer.step({ vrm, dt: 0.1 });
+    layer.step({ vrm, dt: 0.1 });
+    expect(phases().at(-1)).toMatchObject({ phase: "fall_end", w: 0, reason: "tap" });
+
+    // Every line carries t_ms (a number) for timing the blend.
+    for (const [, fields] of info.mock.calls) {
+      expect(typeof (fields as { t_ms: unknown }).t_ms).toBe("number");
+    }
+  });
+
+  it("logs retry when the producer drops out, and degrades to w = 0 after repeated errors", () => {
+    const { vrm } = fakeVrm(["spine"]);
+    const info = vi.fn();
+    let ready = true;
+    const layer = createNeuroLayer({
+      face: createNeuroFace({ lease: createFaceKeyLease() }),
+      isIdleBaseline: () => true,
+      currentMotion: () => ({ id: "idle", kind: "ambient" }),
+      log: { info, warn: vi.fn() },
+    });
+    layer.setReader({
+      read: () => ({
+        pose: pose({ spine: identity }),
+        age_ms: 0,
+        ready,
+        face_ready: false,
+        face_enabled: false,
+      }),
+    });
+    layer.step({ vrm, dt: 0.1 });
+    expect(layer.weight()).toBeGreaterThan(0);
+    ready = false;
+    layer.step({ vrm, dt: 0.1 });
+    layer.step({ vrm, dt: 0.1 });
+    expect(layer.weight()).toBe(0);
+    expect(layer.debug().reason).toBe("retry");
+    const last = info.mock.calls.at(-1)![1] as { phase: string; w: number; reason: string };
+    expect(last).toMatchObject({ phase: "fall_end", w: 0, reason: "retry" });
   });
 });

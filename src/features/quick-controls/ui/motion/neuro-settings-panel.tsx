@@ -90,7 +90,8 @@ export function NeuroSettingsPanel({ openani, neuro, log }: NeuroSettingsPanelPr
     }
   }
 
-  const stderrTail = status.stderr_tail ?? [];
+  // N-01: ignore a stale tail from the previous run once the host reports off.
+  const stderrTail = status.state === "off" ? [] : (status.stderr_tail ?? []);
   return (
     <div className="yui-neuro-panel">
       <div className="yui-neuro-panel__status" role="status" aria-live="polite">
@@ -109,15 +110,24 @@ export function NeuroSettingsPanel({ openani, neuro, log }: NeuroSettingsPanelPr
               openani.retry();
               log.info("neuro_motion_retry");
             }}
-            disabled={status.state === "starting"}
+            // Off means the toggle is down and no producer should exist: Retry has nothing to
+            // restart and would only launch a producer behind a disabled switch (N-02).
+            disabled={status.state === "starting" || status.state === "off"}
           >
             {t("neuro_motion.retry")}
           </button>
         </div>
-        {status.reason ? <p className="yui-neuro-panel__reason">{status.reason}</p> : null}
-        {stderrTail.length > 0 ? (
-          <pre className="yui-neuro-panel__stderr">{stderrTail.slice(-6).join("\n")}</pre>
-        ) : null}
+        {status.state === "off" ? (
+          // N-01: an off producer has no live stderr/reason — show a dash, not the last tail.
+          <p className="yui-neuro-panel__reason">—</p>
+        ) : (
+          <>
+            {status.reason ? <p className="yui-neuro-panel__reason">{status.reason}</p> : null}
+            {stderrTail.length > 0 ? (
+              <pre className="yui-neuro-panel__stderr">{stderrTail.slice(-6).join("\n")}</pre>
+            ) : null}
+          </>
+        )}
       </div>
 
       <div className="yui-neuro-panel__fields">
@@ -206,6 +216,7 @@ export function NeuroSettingsPanel({ openani, neuro, log }: NeuroSettingsPanelPr
             </span>
           ) : null}
         </div>
+        <p className="yui-neuro-panel__license">{t("neuro_motion.notice")}</p>
       </div>
     </div>
   );

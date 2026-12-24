@@ -40,3 +40,13 @@ Use the two switches in Settings → Motion: "Neural motion (OpenANI-1)" and "Ph
 ## Reading the status
 
 The status command returns `state` (`off`, `starting`, `ready`, `degraded`, `error`), a reason on failure, the last stderr lines, startup `ready_ms`, accepted bone count, producer gestures, face availability and the age of the last pose. There is no automatic restart after an error; use Retry.
+
+## QA hooks and logs
+
+The neuro layer logs one `openani_layer` info line per weight transition with `phase`, `w`, `reason` and `t_ms`. `phase` is `rise_start`, `rise_end`, `fall_start` or `fall_end`; `reason` is `idle`, `tap`, `dance`, `gesture` or `retry`. This measures the 200/300 ms blends of AC-N2, AC-N3 and AC-N4.
+
+Release builds keep only warn and error lines, so build the QA binary with `VITE_YUI_LOG_LEVEL=info` to see these lines in the YUI log. In the pet WebView, `__yuiOpenaniDebug()` returns `{state, w, reason, t_ms}` for the same values without devtools.
+
+## Mock producer
+
+`scripts/openani/mock_producer.py` speaks the same NDJSON protocol without the model. Set it as the program and pass `--fault garbage` (or `silent`, `slow`, `bad-time`, `bad-norm`, `bad-bone`, `oversize`, `exit-on-sample`, `stderr-noise`, `ready-delay`) in the arguments to reproduce INT-01..10 and INT-19.

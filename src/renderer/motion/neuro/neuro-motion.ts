@@ -64,6 +64,40 @@ export function poseFreshness(ageMs: number): "fresh" | "hold" | "stale" {
   return "fresh";
 }
 
+/** What the motion playback is doing right now, as far as the neuro layer cares. */
+export interface NeuroMotionView {
+  id: string;
+  kind: string;
+  /** A clip override (dance): same id as idle but must not count as the idle baseline (AC-N4). */
+  transient?: boolean;
+}
+
+/** Why the neuro layer's weight is where it is: AC-N2/N3/N4 logs and the QA debug hook use it. */
+export type NeuroLayerReason = "idle" | "tap" | "dance" | "gesture" | "retry";
+
+const TAP_MOTION = /^(body_tap|head_pat|tap_)/;
+
+/** True only on the plain ambient idle clip — a transient dance override rides on id `idle`. */
+export function isNeuroIdleBaseline(cur: NeuroMotionView | null): boolean {
+  return !!cur && cur.id === "idle" && cur.kind === "ambient" && !cur.transient;
+}
+
+export function neuroLayerReason(
+  cur: NeuroMotionView | null,
+  healthy: boolean,
+  freshness: "fresh" | "hold" | "stale",
+): NeuroLayerReason {
+  // No usable producer frame (off, starting, error, stale): the fallback/retry reason.
+  if (!healthy || freshness === "stale") return "retry";
+  if (!cur) return "idle";
+  if (cur.transient || cur.id.startsWith("dance")) return "dance";
+  if (isNeuroIdleBaseline(cur)) return "idle";
+  if (TAP_MOTION.test(cur.id)) return "tap";
+  return "gesture";
+}
+
+export type NeuroLayerPhase = "rise_start" | "rise_end" | "fall_start" | "fall_end";
+
 /** Advances `w` toward `target` at the rise/fall rate, clamped to [0, 1]. */
 export function nextNeuroWeight(w: number, target: 0 | 1, dtMs: number): number {
   const safeDt = Number.isFinite(dtMs) && dtMs > 0 ? dtMs : 0;
@@ -118,6 +152,8 @@ export interface NeuroLayer {
   /** Restores the VRMA quaternions after vrm.update so the next mixer step starts from the baseline. */
   restore(): void;
   weight(): number;
+  /** Current weight and reason for the QA debug hook (`__yuiOpenaniDebug`). */
+  debug(): { w: number; reason: NeuroLayerReason };
   /** True while the face layer holds its preset lease. */
   faceActive(): boolean;
   setReader(reader: NeuroPoseReader | null): void;
@@ -129,13 +165,21 @@ export function createNeuroLayer(deps: {
   face: NeuroFace;
   /** True when motion-controller's current motion is the ambient idle baseline. */
   isIdleBaseline: () => boolean;
-  log?: { warn(event: string, fields?: Record<string, unknown>): void };
+  /** Current motion, so the layer log/hook can tell tap, dance, gesture and idle apart. */
+  currentMotion?: () => NeuroMotionView | null;
+  log?: {
+    info?(event: string, fields?: Record<string, unknown>): void;
+    warn(event: string, fields?: Record<string, unknown>): void;
+  };
 }): NeuroLayer {
   const { face } = deps;
   let reader: NeuroPoseReader | null = null;
   let w = 0;
   let errors = 0;
   let degraded = false;
+  let reason: NeuroLayerReason = "idle";
+  /** Reason captured when a fall began, reused for its `fall_end` line. */
+  let fallReason: NeuroLayerReason | null = null;
   const tmp = new THREE.Quaternion();
   /** Quaternions as the VRMA mixer left them; restored after vrm.update so the mixer never sees our write. */
   const originals = new Map<string, { node: THREE.Object3D; quat: THREE.Quaternion }>();
@@ -257,6 +301,7 @@ export function createNeuroLayer(deps: {
     step(ctx) {
       const { vrm } = ctx;
       const dtMs = Math.max(0, ctx.dt * 1000);
+      const prevW = w;
       let read: NeuroPoseRead = {
         pose: null,
         age_ms: Number.POSITIVE_INFINITY,
@@ -282,6 +327,12 @@ export function createNeuroLayer(deps: {
       const eligible = !degraded && read.ready && read.pose !== null && fresh !== "stale";
       const idle = eligible && deps.isIdleBaseline();
       const target: 0 | 1 = idle ? 1 : 0;
+      // Reason for the layer log / debug hook: derived before the ramp so a fall line says why.
+      reason = neuroLayerReason(
+        deps.currentMotion?.() ?? null,
+        !degraded && read.ready && read.pose !== null,
+        fresh,
+      );
       // A held frame (500–1500 ms) keeps the current weight and pose; a fresh/zero target ramps.
       w = fresh === "hold" && idle ? w : nextNeuroWeight(w, target, dtMs);
 
@@ -298,7 +349,35 @@ export function createNeuroLayer(deps: {
         if (errors >= NEURO_MAX_ERRORS) {
           degraded = true;
           w = 0;
+          reason = "retry";
           face.reset();
+        }
+      }
+
+      // One info line per weight transition (no per-frame spam): the QA log measures the
+      // 200/300 ms blends of AC-N2/N3/N4 from `phase` + `t_ms` + `w`.
+      const emit = (phase: NeuroLayerPhase, value: number, why: NeuroLayerReason): void => {
+        deps.log?.info?.("openani_layer", {
+          w: Number(value.toFixed(2)),
+          reason: why,
+          phase,
+          t_ms: Math.round(performance.now()),
+        });
+      };
+      if (w > prevW) {
+        if (prevW === 0) {
+          fallReason = null;
+          emit("rise_start", w, reason);
+        }
+        if (w === 1) emit("rise_end", w, reason);
+      } else if (w < prevW) {
+        if (fallReason === null) {
+          fallReason = reason;
+          emit("fall_start", w, fallReason);
+        }
+        if (w === 0) {
+          emit("fall_end", w, fallReason);
+          fallReason = null;
         }
       }
     },
@@ -308,6 +387,9 @@ export function createNeuroLayer(deps: {
     },
     weight() {
       return w;
+    },
+    debug() {
+      return { w, reason };
     },
     faceActive() {
       return face.active();
@@ -319,6 +401,8 @@ export function createNeuroLayer(deps: {
     },
     onVrmDisposed() {
       w = 0;
+      reason = "idle";
+      fallReason = null;
       face.reset();
       originals.clear();
     },

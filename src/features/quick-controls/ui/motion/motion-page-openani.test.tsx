@@ -80,6 +80,34 @@ describe("Motion page — OpenANI-1 panel", () => {
     expect(within(page.el).getByRole("status").textContent).toContain("Ready");
   });
 
+  it("shows a dash instead of a stale stderr tail and disables Retry when off (N-01/N-02)", async () => {
+    setLocale("en");
+    const status: OpenaniStatusStore = createOpenaniStatusStore();
+    // A previous run's tail left in the store must not read as the live log of an off producer.
+    status.set({ state: "off", stderr_tail: ["OpenANI-1 ready on cpu: 43 joints"] });
+    const retry = vi.fn();
+    const { page } = build({
+      status,
+      retry,
+      loadConfig: async () => defaultNeuroMotionConfig(),
+      saveConfig: vi.fn(async () => {}),
+    });
+
+    const block = within(page.el).getByRole("status");
+    expect(block.textContent).not.toContain("OpenANI-1 ready on cpu");
+    expect(block.textContent).toContain("—");
+    const button = within(block).getByRole("button", { name: "Retry" }) as HTMLButtonElement;
+    expect(button.disabled).toBe(true);
+    act(() => fireEvent.click(button));
+    expect(retry).not.toHaveBeenCalled();
+
+    // The same button is usable again once the producer reports ready.
+    act(() => status.set({ state: "ready" }));
+    expect(
+      (within(block).getByRole("button", { name: "Retry" }) as HTMLButtonElement).disabled,
+    ).toBe(false);
+  });
+
   it("renders the panel directly under the neuro switch row, inside the switches group", async () => {
     setLocale("en");
     const status = createOpenaniStatusStore();
