@@ -18,6 +18,7 @@ import type { HeldPillEvent, HeldPillPresentation } from "./held-pill/presentati
 import type { BoneOffsets } from "./motion/bone-offsets/bone-offsets";
 import type { NeuroLayerQa, NeuroPoseReader } from "./motion/neuro/neuro-motion";
 import type { RenderMotionSignal } from "./motion/playback/motion-controller";
+import type { SpringboneQa } from "./motion/springbone/springbone-preset";
 import type { TimingSummary } from "./qa-stats";
 
 /** OpenANI-1 producer hooks the renderer calls on YUI events (gesture/emotion, TTS wav). */
@@ -43,6 +44,8 @@ export type { FaceLease, HeldPillEvent, HeldPillPresentation, MotionChangeEvent,
 
 /** QA debug snapshot from the renderer: neuro layer state plus the last N renderer frame times. */
 export interface OpenaniQaDebug extends NeuroLayerQa {
+  /** Live SpringBone preset dump (AC-S1/S2/S3/S3a/S7/S8) — what the preset did to this model. */
+  springbone: SpringboneQa;
   frame: TimingSummary & {
     /** Average frames per second over the window (1000 / avg_ms). */
     fps: number;

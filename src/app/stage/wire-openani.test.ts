@@ -7,6 +7,7 @@ import {
   defaultSpringboneConfig,
   type SpringboneConfig,
 } from "../../config/user-config";
+import type { OpenaniStatus } from "../../contract/openani";
 import type { OpenaniClient } from "../../io/openani/openani-client";
 import type { Renderer, TickContext } from "../../renderer";
 import { createNeuroMotionSettings } from "../../settings/avatar/neuro-motion-settings";
@@ -19,6 +20,11 @@ afterEach(() => {
   vi.restoreAllMocks();
 });
 
+/** Lets pending microtasks run (fake timers do not advance promises). */
+async function settle(n = 12): Promise<void> {
+  for (let i = 0; i < n; i += 1) await Promise.resolve();
+}
+
 function setup(
   opts: {
     ready?: boolean;
@@ -28,6 +34,9 @@ function setup(
     qaDebug?: Record<string, unknown>;
     qaEnabled?: boolean;
     springbone?: Partial<SpringboneConfig>;
+    avatarUrl?: string;
+    /** Awaited inside `client.start`; lets a test keep a start in flight while a swap arrives. */
+    startGate?: () => Promise<void>;
   } = {},
 ) {
   vi.useFakeTimers();
@@ -51,8 +60,11 @@ function setup(
     subscribeUser: () => () => {},
   } as unknown as ConfigStore;
 
+  let avatarUrl = opts.avatarUrl ?? "/vrms/kagamine_len.vrm";
+  let starts = 0;
   const calls = {
     start: [] as unknown[],
+    stop: [] as string[],
     sample: [] as unknown[],
     gesture: [] as unknown[],
     speech: [] as unknown[],
@@ -62,13 +74,19 @@ function setup(
   const client: OpenaniClient = {
     start: vi.fn(async (p) => {
       calls.start.push(p);
-      return { session_id: "s1", state: "starting" };
+      starts += 1;
+      const session_id = `s${starts}`;
+      if (opts.startGate) await opts.startGate();
+      return { session_id, state: "starting" };
     }),
     retry: vi.fn(async () => {
       calls.retry += 1;
       return { session_id: "s2", state: "starting" };
     }),
-    stop: vi.fn(async () => ({ ok: true })),
+    stop: vi.fn(async (id: string) => {
+      calls.stop.push(id);
+      return { ok: true };
+    }),
     status: vi.fn(async () => ({
       state: opts.ready === false ? ("starting" as const) : ("ready" as const),
       session_id: "s1",
@@ -117,12 +135,17 @@ function setup(
 
   const disposers: Array<() => void> = [];
   let triggerRetry: (() => void) | null = null;
+  const vrmLoadedListeners = new Set<() => void>();
   wireOpenani({
     renderer,
     neuroMotionSettings: neuro,
     springboneSettings: springbone,
     config,
-    getAvatarUrl: () => "/vrms/kagamine_len.vrm",
+    getAvatarUrl: () => avatarUrl,
+    onVrmLoaded: (cb) => {
+      vrmLoadedListeners.add(cb);
+      return () => vrmLoadedListeners.delete(cb);
+    },
     status,
     log,
     register: (d) => disposers.push(d),
@@ -159,6 +182,13 @@ function setup(
     },
     ready,
     retry: () => triggerRetry?.(),
+    /** Simulates a finished VRM load (hotswap): what the stage wires to `onVrmLoaded`. */
+    setAvatar: (url: string) => {
+      avatarUrl = url;
+    },
+    vrmLoaded: () => {
+      for (const cb of [...vrmLoadedListeners]) cb();
+    },
     dispose: () => {
       for (const d of disposers) d();
     },
@@ -331,6 +361,11 @@ describe("wireOpenani", () => {
     expect(snapshot.w).toBe(0.42);
     expect(snapshot.reason).toBe("tap");
     expect(typeof snapshot.t_ms).toBe("number");
+    // No pose arrived and the fake renderer has no SpringBone dump: both are explicit nulls.
+    expect(snapshot.age_ms).toBeNull();
+    expect(snapshot.last_pose_age_ms).toBeNull();
+    expect(snapshot.pose_time_ms).toBeNull();
+    expect(snapshot.springbone).toBeNull();
     t.dispose();
     expect("__yuiOpenaniDebug" in globalThis).toBe(false);
   });
@@ -396,6 +431,197 @@ describe("wireOpenani", () => {
     await vi.advanceTimersByTimeAsync(9000);
     expect(off.log.warn.mock.calls.filter(([event]) => event === "openani_qastat")).toHaveLength(0);
     off.dispose();
+  });
+
+  it("restarts the producer after a VRM hotswap when a 1 s status poll was in flight (BUG-C1)", async () => {
+    const t = setup();
+    await t.ready();
+    expect(t.calls.start).toHaveLength(1);
+
+    // The swap's stop() hangs; a status poll that began before the stop is still unanswered.
+    let releaseStop!: () => void;
+    vi.mocked(t.client.stop).mockImplementationOnce(
+      (id: string) =>
+        new Promise((resolve) => {
+          t.calls.stop.push(id);
+          releaseStop = () => resolve({ ok: true });
+        }),
+    );
+    let resolveStale!: (s: OpenaniStatus) => void;
+    const stale = new Promise<OpenaniStatus>((resolve) => {
+      resolveStale = resolve;
+    });
+    vi.mocked(t.client.status).mockImplementationOnce(() => stale);
+    await vi.advanceTimersByTimeAsync(1000); // poll fires, reply still in flight
+
+    // hotswap Len → AvatarSample_A
+    t.setAvatar("/vrms/AvatarSample_A.vrm");
+    t.vrmLoaded();
+    await settle();
+    expect(t.calls.stop).toEqual(["s1"]);
+
+    // The stale reply carries the old session id with state=ready; it must be dropped.
+    resolveStale({ state: "ready", session_id: "s1", face: true });
+    await settle();
+    releaseStop();
+    await settle();
+
+    expect(t.calls.start).toHaveLength(2);
+    expect((t.calls.start[1] as { avatarPath: string }).avatarPath).toBe(
+      "/vrms/AvatarSample_A.vrm",
+    );
+    const skipped = t.log.info.mock.calls.filter(([event]) => event === "openani_start_skipped");
+    expect(skipped).toHaveLength(0);
+    t.dispose();
+  });
+
+  it("does not re-adopt the stopped session id from an off status reply during stop (BUG-C1)", async () => {
+    const t = setup();
+    await t.ready();
+    expect(t.calls.start).toHaveLength(1);
+
+    let releaseStop!: () => void;
+    vi.mocked(t.client.stop).mockImplementationOnce(
+      (id: string) =>
+        new Promise((resolve) => {
+          t.calls.stop.push(id);
+          releaseStop = () => resolve({ ok: true });
+        }),
+    );
+    // Rust already reports off but still carries the old id (the tester's exact snapshot).
+    vi.mocked(t.client.status).mockResolvedValueOnce({ state: "off", session_id: "s1" });
+
+    t.setAvatar("/vrms/AvatarSample_A.vrm");
+    t.vrmLoaded();
+    await settle();
+    await vi.advanceTimersByTimeAsync(1000); // poll replies while the stop is still in flight
+    await settle();
+    releaseStop();
+    await settle();
+
+    expect(t.calls.start).toHaveLength(2);
+    expect((t.calls.start[1] as { avatarPath: string }).avatarPath).toBe(
+      "/vrms/AvatarSample_A.vrm",
+    );
+    t.dispose();
+  });
+
+  it("drops a start that finishes after the VRM was swapped and starts again for the new avatar", async () => {
+    let releaseStart!: () => void;
+    const gate = new Promise<void>((resolve) => {
+      releaseStart = resolve;
+    });
+    const t = setup({ startGate: () => gate });
+    expect(t.calls.start).toHaveLength(1); // boot start is in flight
+
+    t.setAvatar("/vrms/AvatarSample_A.vrm");
+    t.vrmLoaded(); // stopSession bumps the epoch even with no id held; start is skipped (in flight)
+    await settle();
+    releaseStart();
+    await settle();
+
+    expect(t.calls.start).toHaveLength(2);
+    expect((t.calls.start[1] as { avatarPath: string }).avatarPath).toBe(
+      "/vrms/AvatarSample_A.vrm",
+    );
+    expect(t.calls.stop).toEqual(["s1"]); // the superseded session was torn down
+    t.dispose();
+  });
+
+  it("reports pose age, producer time and the SpringBone dump in the QA snapshot and log", async () => {
+    const springbone = {
+      applied: true,
+      reason: null,
+      preset: "coat_hair",
+      use_authored: false,
+      hair_tune: false,
+      authored_collider_groups: 10,
+      new_collider_groups: [{ name: "openani:hips", radius: 0.1, length_m: 0.085 }],
+      cloak: {
+        joints: 14,
+        cg: { min: 15, max: 15 },
+        stiffness: { min: 0.75, max: 0.75 },
+        drag: { min: 0.3, max: 0.3 },
+        gravity: { min: 0.1, max: 0.1 },
+        hit_radius: { min: 0.028, max: 0.028 },
+        gravity_dir: [0, -1, 0],
+        settings_authored: 0,
+        cg_authored: 0,
+      },
+      hair: {
+        joints: 16,
+        groups: 16,
+        cg: { min: 15, max: 15 },
+        stiffness: { min: 0.57, max: 1 },
+        drag: { min: 0.4, max: 0.4 },
+        gravity: { min: 0, max: 0.28 },
+        hit_radius: { min: 0.0034, max: 0.0686 },
+        gravity_dir: [0, -1, 0],
+        settings_authored: 16,
+        cg_authored: 0,
+      },
+      hair_groups: [
+        {
+          name: "HairJoint-d63e9ed4-d482-447b-8d55-0eaaab066259",
+          joints: 1,
+          cg: { min: 15, max: 15 },
+          stiffness: { min: 0.897369, max: 0.897369 },
+          drag: { min: 0.4, max: 0.4 },
+          gravity: { min: 0, max: 0 },
+          hit_radius: { min: 0.00389, max: 0.00389 },
+          gravity_dir: [0, -1, 0],
+          settings_authored: true,
+          cg_authored: false,
+        },
+      ],
+    };
+    const t = setup({ qaEnabled: true, qaDebug: { w: 1, reason: "idle", springbone } });
+    await t.ready();
+    vi.mocked(t.client.sample).mockResolvedValue({
+      pose: {
+        time_ms: 1467,
+        rotations: {},
+        face: {},
+        support: 1,
+        hem_contact: false,
+        received_at_ms: 0,
+      },
+      age_ms: 3,
+    });
+    t.tick(1.5);
+    await settle();
+    t.advanceNow(120); // 120 ms since the sample reply arrived
+
+    const hook = (
+      globalThis as {
+        __yuiOpenaniDebug?: () => Record<string, unknown>;
+      }
+    ).__yuiOpenaniDebug!;
+    const snap = hook();
+    expect(snap.age_ms).toBe(120);
+    expect(snap.last_pose_age_ms).toBe(120);
+    expect(snap.pose_time_ms).toBe(1467);
+    expect(snap.springbone).toEqual(springbone);
+
+    await vi.advanceTimersByTimeAsync(3000);
+    const qastat = t.log.warn.mock.calls.find(([event]) => event === "openani_qastat")!;
+    const payload = qastat[1] as Record<string, unknown>;
+    expect(payload.age_ms).toBe(120);
+    expect(payload.last_pose_age_ms).toBe(120);
+    expect(payload.pose_time_ms).toBe(1467);
+    expect(payload.springbone).toMatchObject({
+      applied: true,
+      preset: "coat_hair",
+      use_authored: false,
+      hair_tune: false,
+      hair: { joints: 16, groups: 16, settings_authored: 16 },
+    });
+    // The per-chain list is moved to its own line, not repeated inside openani_qastat.
+    expect((payload.springbone as Record<string, unknown>).hair_groups).toBeUndefined();
+
+    const sbLine = t.log.warn.mock.calls.find(([event]) => event === "springbone_qastat")!;
+    expect(sbLine[1]).toMatchObject({ ...springbone, t_ms: expect.any(Number) });
+    t.dispose();
   });
 
   it("maps YUI emotions to the producer reaction vocabulary", () => {

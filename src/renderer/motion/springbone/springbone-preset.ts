@@ -207,6 +207,62 @@ function applyPreset(session: Session, config: SpringboneConfig): void {
   }
 }
 
+/** Min/max of one numeric parameter across a set of joints (equal min/max = uniform). */
+export interface SpringboneQaRange {
+  min: number;
+  max: number;
+}
+
+export interface SpringboneQaSettings {
+  stiffness: SpringboneQaRange;
+  drag: SpringboneQaRange;
+  gravity: SpringboneQaRange;
+  hit_radius: SpringboneQaRange;
+  /** Gravity direction of the first joint of the set; null when the set is empty. */
+  gravity_dir: [number, number, number] | null;
+}
+
+export interface SpringboneQaHairGroup extends SpringboneQaSettings {
+  name: string;
+  joints: number;
+  cg: SpringboneQaRange;
+  /** Every joint of the chain still carries the VRM settings (AC-S3a). */
+  settings_authored: boolean;
+  /** Every joint of the chain carries its authored collider groups in order (AC-S7). */
+  cg_authored: boolean;
+}
+
+/**
+ * Runtime dump for the QA stand (AC-S1/S2/S3/S3a/S7/S8): what the preset actually did to the
+ * loaded model — counts, collider groups and parameter ranges per cloak / hair chain. Read every
+ * 3 s behind `YUI_QADEBUG=1`; zero cost on the render path (called from the QA snapshot only).
+ */
+export interface SpringboneQa {
+  applied: boolean;
+  /** Why the preset is off: `no_cloak_group`, `use_authored` or `no_vrm`; null while applied. */
+  reason: string | null;
+  preset: string;
+  use_authored: boolean;
+  hair_tune: boolean;
+  authored_collider_groups: number;
+  new_collider_groups: Array<{ name: string; radius: number; length_m: number }>;
+  cloak: SpringboneQaSettings & {
+    joints: number;
+    cg: SpringboneQaRange;
+    /** Joints whose settings equal the VRM-authored ones (AC-S7 when use_authored). */
+    settings_authored: number;
+    cg_authored: number;
+  };
+  hair: SpringboneQaSettings & {
+    joints: number;
+    groups: number;
+    cg: SpringboneQaRange;
+    settings_authored: number;
+    cg_authored: number;
+  };
+  hair_groups: SpringboneQaHairGroup[];
+}
+
 export interface SpringboneOverride {
   /** Adopts a freshly loaded VRM; applies the preset unless `use_authored` is on. */
   onVrmLoaded(vrm: VRM): { applied: boolean; reason?: string };
@@ -217,6 +273,69 @@ export interface SpringboneOverride {
   config(): SpringboneConfig;
   /** True when the preset is currently applied to the model. */
   applied(): boolean;
+  /** Runtime dump of the live session for the QA stand (see {@link SpringboneQa}). */
+  qa(): SpringboneQa;
+}
+
+const round6 = (v: number): number => Math.round(v * 1e6) / 1e6;
+
+function rangeOf(values: number[]): SpringboneQaRange {
+  if (values.length === 0) return { min: 0, max: 0 };
+  let min = values[0]!;
+  let max = min;
+  for (const v of values) {
+    if (v < min) min = v;
+    if (v > max) max = v;
+  }
+  return { min: round6(min), max: round6(max) };
+}
+
+function settingsQa(joints: VRMSpringBoneJoint[]): SpringboneQaSettings {
+  const dir = joints[0]?.settings.gravityDir;
+  return {
+    stiffness: rangeOf(joints.map((j) => j.settings.stiffness)),
+    drag: rangeOf(joints.map((j) => j.settings.dragForce)),
+    gravity: rangeOf(joints.map((j) => j.settings.gravityPower)),
+    hit_radius: rangeOf(joints.map((j) => j.settings.hitRadius)),
+    gravity_dir: dir ? [round6(dir.x), round6(dir.y), round6(dir.z)] : null,
+  };
+}
+
+function sameSettings(a: VRMSpringBoneJointSettings, b: VRMSpringBoneJointSettings): boolean {
+  return (
+    a.hitRadius === b.hitRadius &&
+    a.stiffness === b.stiffness &&
+    a.dragForce === b.dragForce &&
+    a.gravityPower === b.gravityPower &&
+    a.gravityDir.distanceToSquared(b.gravityDir) < 1e-12
+  );
+}
+
+/** Same collider groups in the same order (authored order is part of AC-S1). */
+function sameGroups(
+  a: readonly VRMSpringBoneColliderGroup[],
+  b: readonly VRMSpringBoneColliderGroup[],
+): boolean {
+  return a.length === b.length && a.every((g, i) => g === b[i]);
+}
+
+/** Hair joints grouped into chains; the key is the chain root bone name (16 on Kagamine Len). */
+function hairChains(hair: VRMSpringBoneJoint[]): Map<string, VRMSpringBoneJoint[]> {
+  const bones = new Set(hair.map((j) => j.bone));
+  const chains = new Map<string, VRMSpringBoneJoint[]>();
+  for (const joint of hair) {
+    let root = joint.bone;
+    let parent = root.parent;
+    while (parent && bones.has(parent)) {
+      root = parent;
+      parent = root.parent;
+    }
+    const key = root.name || boneName(joint);
+    const list = chains.get(key);
+    if (list) list.push(joint);
+    else chains.set(key, [joint]);
+  }
+  return chains;
 }
 
 export function createSpringboneOverride(
@@ -224,6 +343,8 @@ export function createSpringboneOverride(
 ): SpringboneOverride {
   let config: SpringboneConfig = normalizeSpringboneConfig(initial);
   let session: Session | null = null;
+  /** Reason of the last `onVrmLoaded` refusal, kept for `qa()` after the session is dropped. */
+  let lastLoadReason: string | null = null;
 
   function apply(): void {
     if (!session) return;
@@ -240,13 +361,18 @@ export function createSpringboneOverride(
       joint.colliderGroups = joint.colliderGroups.filter((g) => !session!.newGroups.includes(g));
     }
     session = null;
+    lastLoadReason = null;
   }
 
   return {
     onVrmLoaded(vrm) {
       disposeSession();
       session = buildSession(vrm);
-      if (!session) return { applied: false, reason: "no_cloak_group" };
+      if (!session) {
+        lastLoadReason = "no_cloak_group";
+        return { applied: false, reason: "no_cloak_group" };
+      }
+      lastLoadReason = null;
       apply();
       return { applied: !config.use_authored };
     },
@@ -268,6 +394,93 @@ export function createSpringboneOverride(
     },
     applied() {
       return session !== null && !config.use_authored;
+    },
+    qa() {
+      // A model without a cloak group (AvatarSample_A) or with no VRM loaded: no session.
+      if (!session) {
+        return {
+          applied: false,
+          reason: lastLoadReason ?? "no_vrm",
+          preset: config.preset,
+          use_authored: config.use_authored,
+          hair_tune: config.hair_tune,
+          authored_collider_groups: 0,
+          new_collider_groups: [],
+          cloak: {
+            ...settingsQa([]),
+            joints: 0,
+            cg: { min: 0, max: 0 },
+            settings_authored: 0,
+            cg_authored: 0,
+          },
+          hair: {
+            ...settingsQa([]),
+            joints: 0,
+            groups: 0,
+            cg: { min: 0, max: 0 },
+            settings_authored: 0,
+            cg_authored: 0,
+          },
+          hair_groups: [],
+        };
+      }
+      const authored = session.authored;
+      const compare = (j: VRMSpringBoneJoint) => {
+        const a = authored.get(j)!;
+        return {
+          settings: sameSettings(j.settings, a.settings),
+          cg: sameGroups(j.colliderGroups, a.colliderGroups),
+        };
+      };
+      const cloakCmp = session.cloak.map(compare);
+      const hairCmp = session.hair.map(compare);
+      const chains = hairChains(session.hair);
+      const hairGroups: SpringboneQaHairGroup[] = [...chains.entries()].map(([name, joints]) => {
+        const cmp = joints.map(compare);
+        return {
+          ...settingsQa(joints),
+          name,
+          joints: joints.length,
+          cg: rangeOf(joints.map((j) => j.colliderGroups.length)),
+          settings_authored: cmp.every((c) => c.settings),
+          cg_authored: cmp.every((c) => c.cg),
+        };
+      });
+      const newColliders = session.newGroups.map((g) => {
+        const shape = g.colliders[0]?.shape as unknown as
+          | { radius?: number; tail?: THREE.Vector3 }
+          | undefined;
+        return {
+          name: g.name ?? "",
+          radius: round6(shape?.radius ?? 0),
+          length_m: round6(shape?.tail ? Math.abs(shape.tail.y) : 0),
+        };
+      });
+      return {
+        applied: !config.use_authored,
+        reason: config.use_authored ? "use_authored" : null,
+        preset: config.preset,
+        use_authored: config.use_authored,
+        hair_tune: config.hair_tune,
+        authored_collider_groups: session.authoredGroups.length,
+        new_collider_groups: newColliders,
+        cloak: {
+          ...settingsQa(session.cloak),
+          joints: session.cloak.length,
+          cg: rangeOf(session.cloak.map((j) => j.colliderGroups.length)),
+          settings_authored: cloakCmp.filter((c) => c.settings).length,
+          cg_authored: cloakCmp.filter((c) => c.cg).length,
+        },
+        hair: {
+          ...settingsQa(session.hair),
+          joints: session.hair.length,
+          groups: hairGroups.length,
+          cg: rangeOf(session.hair.map((j) => j.colliderGroups.length)),
+          settings_authored: hairCmp.filter((c) => c.settings).length,
+          cg_authored: hairCmp.filter((c) => c.cg).length,
+        },
+        hair_groups: hairGroups,
+      };
     },
   };
 }

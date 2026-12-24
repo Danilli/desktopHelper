@@ -276,4 +276,77 @@ describe("SpringBone coat_hair preset", () => {
     expect(total).toBe(100);
     expect(updateVrmWithSpringboneSubsteps(vrm, 0.5, true)).toBeGreaterThanOrEqual(2);
   });
+
+  it("dumps the live preset state for the QA stand (AC-S1/S2/S3/S3a/S7/S8)", () => {
+    const override = createSpringboneOverride();
+    expect(override.qa()).toMatchObject({ applied: false, reason: "no_vrm", hair_groups: [] });
+
+    const { vrm } = makeVrm();
+    override.onVrmLoaded(vrm);
+    const qa = override.qa();
+    expect(qa.applied).toBe(true);
+    expect(qa.reason).toBeNull();
+    expect(qa.preset).toBe("coat_hair");
+    expect(qa.use_authored).toBe(false);
+    expect(qa.hair_tune).toBe(false);
+    expect(qa.authored_collider_groups).toBe(10);
+    // AC-S2: the five new capsules on normalized hip/leg bones with their radii and lengths.
+    expect(qa.new_collider_groups).toEqual([
+      { name: "openani:hips", radius: 0.1, length_m: 0.085 },
+      { name: "openani:leftUpperLeg", radius: 0.07, length_m: 0.34 },
+      { name: "openani:rightUpperLeg", radius: 0.07, length_m: 0.34 },
+      { name: "openani:leftLowerLeg", radius: 0.05, length_m: 0.34 },
+      { name: "openani:rightLowerLeg", radius: 0.05, length_m: 0.34 },
+    ]);
+    // AC-S1/S3: 14 cloak joints, 10 + 5 collider groups, cloak settings from the preset.
+    expect(qa.cloak).toMatchObject({
+      joints: 14,
+      cg: { min: 15, max: 15 },
+      stiffness: { min: 0.75, max: 0.75 },
+      drag: { min: 0.3, max: 0.3 },
+      gravity: { min: 0.1, max: 0.1 },
+      hit_radius: { min: 0.028, max: 0.028 },
+      gravity_dir: [0, -1, 0],
+      settings_authored: 0,
+      cg_authored: 0,
+    });
+    // AC-S3a: hair parameters stay authored while the collider groups grow to 15.
+    expect(qa.hair).toMatchObject({
+      joints: 79,
+      groups: 78,
+      cg: { min: 15, max: 15 },
+      settings_authored: 79,
+      cg_authored: 0,
+    });
+    const hairGravity = qa.hair.gravity;
+    expect(hairGravity.min).toBe(0);
+    expect(hairGravity.max).toBe(0.27); // 15 * 0.018, rounded to 6 decimals
+
+    const chain0 = qa.hair_groups.find((g) => g.name === "HairJoint-0")!;
+    expect(chain0.joints).toBe(2);
+    expect(chain0.stiffness).toEqual({ min: 0.57, max: 0.59 });
+    expect(chain0.drag).toEqual({ min: 0.4, max: 0.4 });
+    expect(chain0.cg).toEqual({ min: 15, max: 15 });
+    expect(chain0.settings_authored).toBe(true);
+    expect(chain0.cg_authored).toBe(false);
+
+    // AC-S7: use_authored restores every joint (settings and authored group order).
+    override.setConfig({ preset: "coat_hair", use_authored: true, hair_tune: false });
+    const authored = override.qa();
+    expect(authored).toMatchObject({ applied: false, reason: "use_authored", use_authored: true });
+    expect(authored.cloak).toMatchObject({ settings_authored: 14, cg_authored: 14 });
+    expect(authored.hair).toMatchObject({ settings_authored: 79, cg_authored: 79 });
+    expect(authored.hair_groups.every((g) => g.settings_authored && g.cg_authored)).toBe(true);
+
+    // AC-S8: a model without the cloak group reports why nothing was applied.
+    const noCloak = createSpringboneOverride();
+    noCloak.onVrmLoaded(makeVrm({ cloak: false }).vrm);
+    expect(noCloak.qa()).toMatchObject({
+      applied: false,
+      reason: "no_cloak_group",
+      cloak: { joints: 0 },
+      hair: { joints: 0, groups: 0 },
+      hair_groups: [],
+    });
+  });
 });

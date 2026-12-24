@@ -56,6 +56,9 @@ Release builds keep only warn and error lines. Set the `YUI_LOG_LEVEL=info` envi
 | Field | Meaning |
 | --- | --- |
 | `state`, `reason`, `w`, `t_ms`, `session_id`, `ready`, `face_ready` | Producer state and the neuro layer weight/reason (AC-N2/N3/N4, RDP-02/03/05) |
+| `age_ms`, `last_pose_age_ms` | Age of the pose the neuro layer holds in ms (same value under both names); `null` before the first pose. Use it for AC-C4: while no new pose arrives the age grows even though `t_ms` keeps advancing |
+| `pose_time_ms` | `time_ms` of the held producer pose: the producer clock, so a pause in new poses freezes it (AC-C4) |
+| `springbone` | Live SpringBone preset dump: `applied`, `reason`, `preset`, `use_authored`, `hair_tune`, cloak/hair joint counts, collider-group counts and parameter ranges (AC-S1/S2/S3/S3a/S7/S8). The per-chain `hair_groups` list is in the separate `springbone_qastat` line |
 | `face` | `{active, weights, arkit}`: the face layer lease, the VRM preset weights it wrote (`blinkLeft`, `blinkRight`, `aa`, `ou`, `happy`, `sad`, `angry`) and the ARKit channels behind them (RDP-11, F-01..F-10) |
 | `bones` | `{<bone>: {before, after, diff_deg}}` for `hips`, `*UpperLeg`, `*LowerLeg`, `*Foot`, `*Toes` sampled just before and after the layer each frame — `diff_deg` must stay 0 (AC-N8, UT-T-17). Empty while `w = 0` |
 | `frame` | `{n, avg_ms, p50_ms, p95_ms, max_ms, fps, frame_ms}` over the last 120 renderer frames (PERF-01/02, AC-C1/C2). `frame_ms` lists the intervals themselves |
@@ -68,6 +71,23 @@ The pet WebView on the Windows stand has no remote-debugging port, so the same s
 Turn it on without rebuilding: `setx YUI_QADEBUG 1`, then restart YUI (the flag is read from the app process environment). Read the lines from `%LOCALAPPDATA%\com.yui.desktop\logs\YUI_<date>.log` with PowerShell `Select-String openani_qastat`.
 
 `setx YUI_QADEBUG ""` and a restart switch it off; normal builds never write it. In `openani_qastat` the `frame.frame_ms` list is trimmed to the last 20 entries to keep the line short.
+
+### SpringBone dump for the QA stand
+
+The same 3 s tick writes a second WARN line, `springbone_qastat`, with the per-chain dump. Its `hair_groups[]` lists every hair chain: `name`, `joints`, collider-group range `cg`, parameter ranges and the flags `settings_authored` / `cg_authored`. Use it to confirm AC-S3a (hair parameters stay authored) and AC-S7 (after the toggle every flag is true).
+
+In `openani_qastat` the `springbone` field carries the same dump without `hair_groups`.
+
+| Field | Meaning |
+| --- | --- |
+| `applied`, `reason` | Whether the preset is on this model; `reason` is `no_cloak_group` (no cloak bones, AC-S8), `use_authored` or `no_vrm` |
+| `preset`, `use_authored`, `hair_tune` | Config in force (the live toggle is reflected in the next 3 s line, AC-S16) |
+| `authored_collider_groups`, `new_collider_groups` | The 10 authored groups and the 5 added leg capsules with `radius` and `length_m` (AC-S2) |
+| `cloak` | `joints`, `cg` min-max (10 + 5 = 15, AC-S1), preset parameter ranges and `gravity_dir` (AC-S3), plus `settings_authored` / `cg_authored` joint counts |
+| `hair` | Same shape for all hair joints: `joints`, chain count `groups`, `cg`, parameter ranges and `settings_authored` / `cg_authored` counts |
+| `hair_groups[]` | Per chain: `name`, `joints`, `cg`, `stiffness` / `drag` / `gravity` / `hit_radius` {min, max}, `gravity_dir`, `settings_authored`, `cg_authored` |
+
+Numbers are rounded to 6 decimals; a uniform parameter shows as `min == max`.
 
 ### What "non-blocking" means for `openani_sample` (PERF-04, AC-P8)
 

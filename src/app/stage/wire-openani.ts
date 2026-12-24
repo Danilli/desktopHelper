@@ -101,6 +101,14 @@ export function wireOpenani(deps: OpenaniWiringDeps): void {
   // ── Neuro motion producer ──────────────────────────────────────────────
   let sessionId: string | null = null;
   let sessionStarting = false;
+  // Session generation: bumped on every stop. A status poll or a `start` reply issued before the
+  // bump describes the previous avatar/session and must not be adopted (BUG-C1: after a VRM
+  // hotswap an in-flight 1 s status poll put the old id back, so startSession() returned early
+  // and the producer stayed off without any log line).
+  let sessionEpoch = 0;
+  // Last session id we asked Rust to stop: never re-adopt it from a poll (a reply issued while
+  // `stop` was in flight can still carry it with state=ready).
+  let stoppedId: string | null = null;
   let latestPose: PoseFrame | null = null;
   let latestReceivedAt = 0;
   let latestAgeMs = 0;
@@ -158,9 +166,12 @@ export function wireOpenani(deps: OpenaniWiringDeps): void {
   async function stopSession(): Promise<void> {
     speaking = false;
     readyGestures = [];
+    // Bump even when no id is held: a `start` still in flight belongs to the avatar we are leaving.
+    sessionEpoch += 1;
     if (!sessionId) return;
     const id = sessionId;
     sessionId = null;
+    stoppedId = id;
     ready = false;
     faceReady = false;
     latestPose = null;
@@ -174,16 +185,25 @@ export function wireOpenani(deps: OpenaniWiringDeps): void {
   }
 
   async function startSession(): Promise<void> {
-    if (sessionStarting || sessionId) return;
+    if (sessionStarting || sessionId) {
+      // Visible in the log so a producer left off by a race is not silent.
+      log.info("openani_start_skipped", {
+        reason: sessionStarting ? "starting" : "session_id",
+        session_id: sessionId,
+      });
+      return;
+    }
     const cfg = effectiveConfig();
     if (!cfg.program.trim() || !cfg.args.length) {
       log.warn("openani_start_skipped", { reason: "program or args missing" });
       return;
     }
     sessionStarting = true;
+    const epoch = sessionEpoch;
+    const avatarPath = deps.getAvatarUrl();
     try {
       const started = await client.start({
-        avatarPath: deps.getAvatarUrl(),
+        avatarPath,
         // VRM 0.x files name the thumb joints Proximal/Intermediate/Distal; the producer filters
         // its joints by exact raw humanoid names, so pass the matching spelling.
         bones: openaniBonesFor(renderer.getAvatarMetaVersion?.() ?? null),
@@ -192,6 +212,18 @@ export function wireOpenani(deps: OpenaniWiringDeps): void {
       });
       if (disposed) {
         await client.stop(started.session_id).catch(() => {});
+        return;
+      }
+      if (epoch !== sessionEpoch || deps.getAvatarUrl() !== avatarPath) {
+        // The VRM was swapped while the producer was starting: this session carries the old
+        // avatar. Drop it and start again for the model that is loaded now.
+        log.info("openani_start_superseded", {
+          session_id: started.session_id,
+          avatar: avatarPath,
+        });
+        await client.stop(started.session_id).catch(() => {});
+        sessionStarting = false;
+        if (!disposed && isEnabled()) await startSession();
         return;
       }
       sessionId = started.session_id;
@@ -329,17 +361,26 @@ export function wireOpenani(deps: OpenaniWiringDeps): void {
     const qa = renderer.getOpenaniQaDebug?.();
     const neuroDebug = renderer.getNeuroDebug?.() ?? { w: 0, reason: "idle" };
     const w = qa?.w ?? neuroDebug.w;
+    // AC-C4: age of the pose the neuro layer holds (same formula as `reader.read()`); null when
+    // no pose arrived yet. While the window is hidden `t_ms` advances but this age keeps growing,
+    // so a log reader sees that no new pose is being produced; `pose_time_ms` is the producer clock.
+    const poseAge = latestPose ? Math.max(latestAgeMs, performance.now() - latestReceivedAt) : null;
+    const poseAgeMs = poseAge === null ? null : Math.round(poseAge);
     return {
       state: status?.state ?? "off",
       w: Number(w.toFixed(2)),
       reason: qa?.reason ?? neuroDebug.reason,
       t_ms: Math.round(performance.now()),
+      age_ms: poseAgeMs,
+      last_pose_age_ms: poseAgeMs,
+      pose_time_ms: latestPose?.time_ms ?? null,
       session_id: status?.session_id ?? sessionId,
       ready,
       face_ready: faceReady,
       face: qa?.face ?? { active: false, weights: {}, arkit: null },
       bones: qa?.bones ?? {},
       errors: qa?.errors ?? 0,
+      springbone: qa?.springbone ?? null,
       frame: qa?.frame ?? {
         n: 0,
         avg_ms: 0,
@@ -369,10 +410,16 @@ export function wireOpenani(deps: OpenaniWiringDeps): void {
     if (!qaEnabled || disposed) return;
     const snap = debugSnapshot();
     const frame = snap.frame as { frame_ms?: number[] } | undefined;
+    const springbone = snap.springbone as Record<string, unknown> | null;
+    // The per-chain hair dump (16 chains) goes out on its own `springbone_qastat` line so the
+    // 3 s `openani_qastat` snapshot stays readable; the summary (counts, cg, hair_tune, matches)
+    // stays in `openani_qastat` under `springbone`.
     log.warn("openani_qastat", {
       ...snap,
+      springbone: springbone ? { ...springbone, hair_groups: undefined } : null,
       frame: { ...frame, frame_ms: frame?.frame_ms?.slice(-20) ?? [] },
     });
+    if (springbone) log.warn("springbone_qastat", { t_ms: snap.t_ms, ...springbone });
   }, 3000);
   register(() => clearInterval(qaTimer));
 
@@ -380,16 +427,26 @@ export function wireOpenani(deps: OpenaniWiringDeps): void {
   // One warn per distinct failure reason: a 1 s poll would otherwise fill the WARN log with the same line.
   let lastErrorReason: string | null = null;
   const statusTimer = setInterval(() => {
+    const epoch = sessionEpoch;
     void client
       .status()
       .then((status) => {
         if (disposed) return;
+        // BUG-C1: a reply to a poll issued before our own stop belongs to the previous session.
+        // Adopting its session_id made startSession() return early after a VRM hotswap.
+        if (epoch !== sessionEpoch) return;
         deps.status?.set(toOpenaniUiStatus(status));
         rustSampleLatency = {
           p50_ms: status.sample_p50_ms,
           p95_ms: status.sample_p95_ms,
         };
-        if (status.session_id && status.session_id !== sessionId) {
+        // Only a live producer owns a session, and never resurrect the id we just stopped.
+        if (
+          status.state !== "off" &&
+          status.session_id &&
+          status.session_id !== stoppedId &&
+          status.session_id !== sessionId
+        ) {
           sessionId = status.session_id;
         }
         if (status.state === "off" && !sessionId) {

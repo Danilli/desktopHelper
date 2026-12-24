@@ -652,6 +652,7 @@ export function createRenderer(options: RendererOptions): Renderer {
       const summary = frameStats.summary();
       return {
         ...neuro.qa(),
+        springbone: springbone.qa(),
         frame: {
           ...summary,
           fps: summary.avg_ms > 0 ? Math.round((1000 / summary.avg_ms) * 10) / 10 : 0,
