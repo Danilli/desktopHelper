@@ -144,8 +144,29 @@ describe("rule selection", () => {
     });
     const { engine, logs } = make(c);
     const out = engine.dispatch(tap(0, "legs"));
-    expect(out).toMatchObject({ rule_id: null, emotion: "neutral", fallback: true });
+    expect(out).toMatchObject({
+      rule_id: null,
+      emotion: "neutral",
+      fallback: true,
+      trigger: "tap",
+    });
     expect(logs.at(-1)?.event).toBe("reaction_unmatched");
+  });
+
+  it("carries the event trigger on the outcome so the motion layer can name a tap", () => {
+    const c = cfg({
+      rules: [rule("m", { trigger: ["tap", "pat"] }, { motion: { id: "laugh" } })],
+    });
+    const { engine } = make(c);
+    expect(engine.dispatch(tap(0))).toMatchObject({
+      rule_id: "m",
+      motion: "laugh",
+      trigger: "tap",
+    });
+    expect(engine.dispatch({ trigger: "pat", zone: "head", ts: 1000 })).toMatchObject({
+      rule_id: "m",
+      trigger: "pat",
+    });
   });
 
   it("a rule with an empty effect counts as handled without a reaction", () => {

@@ -676,6 +676,18 @@ describe("neuro layer transitions log and debug state (AC-N2/N3/N4)", () => {
     expect(neuroLayerReason({ id: "dance_03", kind: "oneshot" }, true, "fresh")).toBe("dance");
     expect(neuroLayerReason({ id: "body_tap_closer", kind: "oneshot" }, true, "fresh")).toBe("tap");
     expect(neuroLayerReason({ id: "head_pat", kind: "oneshot" }, true, "fresh")).toBe("tap");
+    // Len UX reactions play ordinary clips for a tap/pat: the trigger names the fall line `tap`.
+    expect(neuroLayerReason({ id: "laugh", kind: "oneshot", trigger: "tap" }, true, "fresh")).toBe(
+      "tap",
+    );
+    expect(
+      neuroLayerReason({ id: "sheepish", kind: "oneshot", trigger: "pat" }, true, "fresh"),
+    ).toBe("tap");
+    // A backend action or a plain clip stays a gesture.
+    expect(
+      neuroLayerReason({ id: "laugh", kind: "oneshot", trigger: "action" }, true, "fresh"),
+    ).toBe("gesture");
+    expect(neuroLayerReason({ id: "laugh", kind: "oneshot" }, true, "fresh")).toBe("gesture");
     expect(neuroLayerReason({ id: "hi_01", kind: "oneshot" }, true, "fresh")).toBe("gesture");
     expect(neuroLayerReason(idle, false, "fresh")).toBe("retry");
     expect(neuroLayerReason(idle, true, "stale")).toBe("retry");

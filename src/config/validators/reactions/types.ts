@@ -43,7 +43,7 @@ export const ZONE_BONES = [
 export type ZoneBone = (typeof ZONE_BONES)[number];
 
 export const REACTION_TRIGGERS = ["tap", "pat", "pat_end", "action"] as const;
-type ReactionTrigger = (typeof REACTION_TRIGGERS)[number];
+export type ReactionTrigger = (typeof REACTION_TRIGGERS)[number];
 
 export const REACTION_ACTIONS = [
   "encourage",

@@ -780,6 +780,18 @@ describe("commit() / current()", () => {
     expect(cur).not.toBeNull();
     expect(cur!.id).toBe("drag");
   });
+
+  it("keeps the reaction trigger a clip was asked with, and omits it otherwise (T4-02)", () => {
+    const mc = createMotionController(syntheticRegistry, { rng: () => 0 });
+    const tapped = mc.request({ id: "drag", trigger: "tap" });
+    expect(tapped.action).toBe("play");
+    mc.commit(tapped);
+    // The neuro layer reads current().trigger to log a tap-triggered clip's fall as `tap`.
+    expect(mc.current()!.trigger).toBe("tap");
+    const plain = mc.request({ id: "happy" });
+    if (plain.action === "play") mc.commit(plain);
+    expect(mc.current()!.trigger).toBeUndefined();
+  });
 });
 
 // ─────────────────────────────────────────────────────────────────────────────

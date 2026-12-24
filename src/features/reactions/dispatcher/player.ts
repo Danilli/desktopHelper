@@ -7,12 +7,14 @@
  * Motion → renderer.playMotion({id}); skipped when that motion already plays unless `force`.
  * Replica → local speech bubble line, never chat, history or backend.
  */
+import type { ReactionTrigger } from "../../../config/validators/reactions/types";
 import type { FaceLease } from "../../../renderer/types";
 import type { ReactionOutcome } from "./engine";
 
 export interface PlayerRenderer {
   showFace(signal: { id: string }): FaceLease;
-  playMotion(signal: { id: string }): unknown;
+  /** `trigger` tags the clip with the user event that asked for it (the neuro layer logs `tap`). */
+  playMotion(signal: { id: string; trigger?: ReactionTrigger }): unknown;
   getCurrentMotion(): { id: string } | null;
 }
 
@@ -61,7 +63,9 @@ export function createReactionPlayer(deps: ReactionPlayerDeps): ReactionPlayer {
       }
       if (outcome.motion) {
         const playing = deps.renderer.getCurrentMotion()?.id;
-        if (outcome.force || playing !== outcome.motion) deps.renderer.playMotion({ id: outcome.motion });
+        if (outcome.force || playing !== outcome.motion) {
+          deps.renderer.playMotion({ id: outcome.motion, trigger: outcome.trigger });
+        }
       }
       if (outcome.replica) deps.say(outcome.replica, deps.replicaMs ?? REPLICA_MS);
     },

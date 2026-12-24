@@ -6,6 +6,7 @@
 
 import type { VRM } from "@pixiv/three-vrm";
 import * as THREE from "three";
+import type { ReactionTrigger } from "../../../config/validators/reactions/types";
 import {
   canonicalHumanoidBoneName,
   type NeuroPoseRead,
@@ -70,12 +71,17 @@ export interface NeuroMotionView {
   kind: string;
   /** A clip override (dance): same id as idle but must not count as the idle baseline (AC-N4). */
   transient?: boolean;
+  /** The reaction trigger that started this clip (tap/pat/pat_end/action), when a reaction played it. */
+  trigger?: ReactionTrigger;
 }
 
 /** Why the neuro layer's weight is where it is: AC-N2/N3/N4 logs and the QA debug hook use it. */
 export type NeuroLayerReason = "idle" | "tap" | "dance" | "gesture" | "retry";
 
+/** Clip-id prefixes of the built-in touch motions (region_motions / body_tap / head_pat). */
 const TAP_MOTION = /^(body_tap|head_pat|tap_)/;
+/** Reaction triggers that are a touch on the avatar: a clip they asked for blends out as `tap`. */
+const TAP_TRIGGERS: ReadonlySet<ReactionTrigger> = new Set(["tap", "pat"]);
 
 /** True only on the plain ambient idle clip — a transient dance override rides on id `idle`. */
 export function isNeuroIdleBaseline(cur: NeuroMotionView | null): boolean {
@@ -93,6 +99,9 @@ export function neuroLayerReason(
   if (cur.transient || cur.id.startsWith("dance")) return "dance";
   if (isNeuroIdleBaseline(cur)) return "idle";
   if (TAP_MOTION.test(cur.id)) return "tap";
+  // Len UX reactions play ordinary clips (laugh, sheepish…) for a tap or a pat, so the clip id
+  // alone cannot tell a touch from a backend gesture — the reaction's trigger can.
+  if (cur.trigger && TAP_TRIGGERS.has(cur.trigger)) return "tap";
   return "gesture";
 }
 

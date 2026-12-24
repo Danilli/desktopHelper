@@ -12,6 +12,7 @@
 
 import type { PoseRate } from "../../../config/user-config";
 import { normalizePoseRate } from "../../../config/user-config";
+import type { ReactionTrigger } from "../../../config/validators/reactions/types";
 import type { InterruptPolicy, MotionKind, MotionRegistry, MotionSignal } from "../../../contract";
 import { createLogger } from "../../../logger";
 
@@ -38,6 +39,11 @@ export interface RenderMotionSignal extends MotionSignal {
   mirror?: boolean;
   /** Plays this exact clip once instead of the entry's own pick, then returns to what played before; renderer-local (settings preview). */
   clip?: string;
+  /**
+   * The user event that asked for this clip (reaction engine: tap/pat/pat_end/action). Carried
+   * onto ResolvedMotion so the neuro layer logs a tap-triggered clip's blend as `tap`, not `gesture`.
+   */
+  trigger?: ReactionTrigger;
 }
 
 export interface ResolvedMotion {
@@ -74,6 +80,8 @@ export interface ResolvedMotion {
   transient: boolean;
   /** Settling-frame dwell before a cycle swap, after the pose rate scaling (ms); absent on literals without it. */
   cycle_dwell_ms?: number;
+  /** The reaction trigger that asked for this clip; absent on ambient/state and plain gesture plays. */
+  trigger?: ReactionTrigger;
 }
 
 type MotionDecision =
@@ -365,6 +373,7 @@ export function createMotionController(
       mirror: signal.mirror === true,
       transient: override,
       cycle_dwell_ms: cycleDwellMs,
+      ...(signal.trigger !== undefined ? { trigger: signal.trigger } : {}),
     };
   }
 
@@ -420,7 +429,11 @@ export function createMotionController(
 
     // if cycle motion (e.g., idle), re-resolve same id and chain a new variant.
     if (current.cycle) {
-      const next = resolve({ id: current.id, mirror: current.mirror });
+      const next = resolve({
+        id: current.id,
+        mirror: current.mirror,
+        ...(current.trigger !== undefined ? { trigger: current.trigger } : {}),
+      });
       if (next) return { action: "play", motion: next };
     }
 

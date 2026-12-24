@@ -7,17 +7,19 @@
  * rules are chosen (a `charge >= 3` rule sees 3 on the third pat); event history is recorded AFTER
  * (a `recent("tap.legs", …) >= 1` rule fires from the second tap).
  */
-import type { EmotionId } from "../../../contract";
+
+import { type ConditionScope, test } from "../../../config/validators/reactions/condition/eval";
 import type { CondNode } from "../../../config/validators/reactions/condition/parser";
 import { parseCondition } from "../../../config/validators/reactions/condition/parser";
-import { type ConditionScope, test } from "../../../config/validators/reactions/condition/eval";
 import type {
   ReactionEffect,
   ReactionEvent,
   ReactionMotionId,
   ReactionRule,
   ReactionsConfig,
+  ReactionTrigger,
 } from "../../../config/validators/reactions/types";
+import type { EmotionId } from "../../../contract";
 
 /** What the engine reads from the Len UX store; never written by the engine. */
 export interface WorldState {
@@ -31,6 +33,9 @@ export interface WorldState {
 
 export interface ReactionOutcome {
   rule_id: string | null;
+  /** The user event that asked for this outcome (tap/pat/pat_end/action); a motion started here
+   *  carries it, so the neuro layer names a tap-triggered clip's fall `tap` (AC-N3). */
+  trigger: ReactionTrigger;
   emotion?: EmotionId;
   motion?: ReactionMotionId;
   replica?: string;
@@ -91,7 +96,8 @@ interface CompiledRule {
 const NEVER = 9007199254740991;
 const HISTORY_CAP = 256;
 
-const asList = <T>(v: T | T[] | undefined): T[] | null => (v === undefined ? null : Array.isArray(v) ? v : [v]);
+const asList = <T>(v: T | T[] | undefined): T[] | null =>
+  v === undefined ? null : Array.isArray(v) ? v : [v];
 
 function compile(config: ReactionsConfig): CompiledRule[] {
   const zones = new Set(config.zones.map((z) => z.id));
@@ -106,7 +112,10 @@ function compile(config: ReactionsConfig): CompiledRule[] {
 }
 
 /** Weighted pick; `weight` defaults to 1. */
-export function pickWeighted<T extends { weight?: number }>(items: readonly T[], rng: () => number): T {
+export function pickWeighted<T extends { weight?: number }>(
+  items: readonly T[],
+  rng: () => number,
+): T {
   let total = 0;
   for (const it of items) total += it.weight ?? 1;
   let r = rng() * total;
@@ -125,7 +134,10 @@ export function eventKeys(e: ReactionEvent): string[] {
   return keys;
 }
 
-export function createReactionEngine(initial: ReactionsConfig, deps: ReactionEngineDeps): ReactionEngine {
+export function createReactionEngine(
+  initial: ReactionsConfig,
+  deps: ReactionEngineDeps,
+): ReactionEngine {
   const rng = deps.rng ?? Math.random;
   const nowFn = deps.now ?? Date.now;
   let config = initial;
@@ -145,7 +157,10 @@ export function createReactionEngine(initial: ReactionsConfig, deps: ReactionEng
 
   function syncWorld(w: WorldState): void {
     const reset = config.charge.reset_on;
-    if ((w.panic && reset.includes("panic")) || (w.status === "stopped" && reset.includes("status:stopped"))) {
+    if (
+      (w.panic && reset.includes("panic")) ||
+      (w.status === "stopped" && reset.includes("status:stopped"))
+    ) {
       charge = 0;
     }
   }
@@ -193,26 +208,35 @@ export function createReactionEngine(initial: ReactionsConfig, deps: ReactionEng
     ruleId: string | null,
     fallback: boolean,
     ts: number,
+    trigger: ReactionTrigger,
     faceOnly = false,
     perchOnly = false,
   ): ReactionOutcome | null {
     const out: ReactionOutcome = {
       rule_id: ruleId,
+      trigger,
       hold_ms: effect.hold_ms ?? config.limits.emotion_hold_ms,
       force: effect.force === true,
       fallback,
     };
     let any = false;
     if (effect.emotion) {
-      out.emotion = "random" in effect.emotion ? pickWeighted(effect.emotion.random, rng).id : effect.emotion.id;
+      out.emotion =
+        "random" in effect.emotion
+          ? pickWeighted(effect.emotion.random, rng).id
+          : effect.emotion.id;
       any = true;
     }
     if (effect.motion && !faceOnly && !perchOnly) {
-      out.motion = "random" in effect.motion ? pickWeighted(effect.motion.random, rng).id : effect.motion.id;
+      out.motion =
+        "random" in effect.motion ? pickWeighted(effect.motion.random, rng).id : effect.motion.id;
       any = true;
     }
     if (effect.replica && !faceOnly) {
-      const text = "random" in effect.replica ? pickWeighted(effect.replica.random, rng).text : effect.replica.text;
+      const text =
+        "random" in effect.replica
+          ? pickWeighted(effect.replica.random, rng).text
+          : effect.replica.text;
       // One replica cooldown for all rules: a fast tapper does not get a wall of text.
       if (ts - lastReplicaAt >= config.limits.replica_cooldown_ms) {
         out.replica = text;
@@ -220,9 +244,11 @@ export function createReactionEngine(initial: ReactionsConfig, deps: ReactionEng
       }
       any = any || out.replica !== undefined;
     }
-    if (!faceOnly && effect.charge) charge = Math.max(0, Math.min(config.charge.threshold, charge + effect.charge));
+    if (!faceOnly && effect.charge)
+      charge = Math.max(0, Math.min(config.charge.threshold, charge + effect.charge));
     if (!faceOnly && effect.counters) {
-      for (const [k, delta] of Object.entries(effect.counters)) counters[k] = (counters[k] ?? 0) + delta;
+      for (const [k, delta] of Object.entries(effect.counters))
+        counters[k] = (counters[k] ?? 0) + delta;
     }
     return any ? out : null;
   }
@@ -283,7 +309,15 @@ export function createReactionEngine(initial: ReactionsConfig, deps: ReactionEng
           lastFire.set(chosen.rule.id, e.ts);
           if (chosen.rule.once) fired.add(chosen.rule.id);
         }
-        outcome = applyEffect(chosen.rule.do, chosen.rule.id, false, e.ts, faceOnly, perchOnly);
+        outcome = applyEffect(
+          chosen.rule.do,
+          chosen.rule.id,
+          false,
+          e.ts,
+          e.trigger,
+          faceOnly,
+          perchOnly,
+        );
         log(faceOnly ? "reaction_face_only" : perchOnly ? "reaction_perch_only" : "reaction", {
           rule_id: chosen.rule.id,
           trigger: e.trigger,
@@ -295,10 +329,20 @@ export function createReactionEngine(initial: ReactionsConfig, deps: ReactionEng
           charge,
         });
       } else if (matched.length > 0) {
-        log("reaction_cooldown", { trigger: e.trigger, zone: e.zone ?? null, action: e.action ?? null });
+        log("reaction_cooldown", {
+          trigger: e.trigger,
+          zone: e.zone ?? null,
+          action: e.action ?? null,
+        });
       } else {
-        log("reaction_unmatched", { trigger: e.trigger, zone: e.zone ?? null, action: e.action ?? null });
-        if (config.fallback) outcome = applyEffect(config.fallback, null, true, e.ts, false, perchOnly);
+        log("reaction_unmatched", {
+          trigger: e.trigger,
+          zone: e.zone ?? null,
+          action: e.action ?? null,
+        });
+        if (config.fallback) {
+          outcome = applyEffect(config.fallback, null, true, e.ts, e.trigger, false, perchOnly);
+        }
       }
       if (!faceOnly) record(e);
       return outcome;
