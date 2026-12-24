@@ -39,7 +39,7 @@ Some modules log under a namespace taken from the file name, while their event n
 | `info` | State transitions and lifecycle milestones | `vrm_loaded`, `state_change`, `backend_call`, `fire`, `turn` |
 | `debug` | High-frequency or per-item detail | per-segment `synth`, per-frame work, poll ticks |
 
-The level is `debug` in a development build and `warn` in a release build, unless `VITE_YUI_LOG_LEVEL` overrides it. A release log therefore holds only `warn` and `error` lines: `dance_leave_perch`, `reaction`, and the debug lines below do not appear in it, while `perch.cover`, `window_sugar.skipped`, and `dance_skipped` do.
+The level is `debug` in a development build and `warn` in a release build, unless `VITE_YUI_LOG_LEVEL` (frontend) or `YUI_LOG_LEVEL` (native `tauri-plugin-log` sink, read once at startup) overrides it. A release log therefore holds only `warn` and `error` lines: `dance_leave_perch`, `reaction`, and the debug lines below do not appear in it, while `perch.cover`, `window_sugar.skipped`, and `dance_skipped` do.
 
 ## Len UX and dances events
 

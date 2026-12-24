@@ -13,6 +13,26 @@ fn level_for(debug: bool) -> log::LevelFilter {
     }
 }
 
+/// Parse a `YUI_LOG_LEVEL` value (`debug|info|warn|error`, case-insensitive).
+/// Empty/unknown values return `None`, so callers keep the default.
+fn parse_level(s: &str) -> Option<log::LevelFilter> {
+    match s.trim().to_ascii_lowercase().as_str() {
+        "debug" => Some(log::LevelFilter::Debug),
+        "info" => Some(log::LevelFilter::Info),
+        "warn" => Some(log::LevelFilter::Warn),
+        "error" => Some(log::LevelFilter::Error),
+        _ => None,
+    }
+}
+
+/// Effective verbosity at startup: valid `YUI_LOG_LEVEL` wins, otherwise the
+/// default for the build (`level_for(debug)`).
+fn resolve_level(env_value: Option<&str>, debug: bool) -> log::LevelFilter {
+    env_value
+        .and_then(parse_level)
+        .unwrap_or_else(|| level_for(debug))
+}
+
 /// Parse a timezone spec: named (`KST`/`UTC`/...) or offset (`+09:00`/`+0900`/`9`/`-5`).
 fn parse_tz_offset(s: &str) -> Option<UtcOffset> {
     let s = s.trim().trim_matches(|c| c == '"' || c == '\'').trim();
@@ -145,10 +165,13 @@ fn date_rotating_target(dir: PathBuf, base: String, offset: UtcOffset) -> tauri_
 /// timezone offset it writes with, so sibling sinks (turn records) land beside it.
 pub fn init(app: &tauri::App) -> tauri::Result<(PathBuf, UtcOffset)> {
     let log_offset = resolve_log_offset();
+    // Read the QA/support override once at startup; no runtime re-reading.
+    let env_level = std::env::var("YUI_LOG_LEVEL").ok();
+    let level = resolve_level(env_level.as_deref(), cfg!(debug_assertions));
     let mut builder = tauri_plugin_log::Builder::new()
         // Drop the plugin's default Stdout + LogDir targets; only the ones below apply.
         .clear_targets()
-        .level(level_for(cfg!(debug_assertions)))
+        .level(level)
         .format(move |out, message, record| {
             out.finish(format_args!(
                 "{}",
@@ -192,6 +215,55 @@ mod tests {
     #[test]
     fn level_for_release_is_warn() {
         assert_eq!(level_for(false), log::LevelFilter::Warn);
+    }
+
+    // ── YUI_LOG_LEVEL parsing and startup resolution ─────────────────────────────
+
+    #[test]
+    fn parse_level_accepts_valid_names_case_insensitively() {
+        assert_eq!(parse_level("debug"), Some(log::LevelFilter::Debug));
+        assert_eq!(parse_level("INFO"), Some(log::LevelFilter::Info));
+        assert_eq!(parse_level(" Warn "), Some(log::LevelFilter::Warn));
+        assert_eq!(parse_level("error"), Some(log::LevelFilter::Error));
+    }
+
+    #[test]
+    fn parse_level_rejects_invalid_and_empty() {
+        assert_eq!(parse_level(""), None);
+        assert_eq!(parse_level("   "), None);
+        assert_eq!(parse_level("verbose"), None);
+        assert_eq!(parse_level("trace"), None);
+        assert_eq!(parse_level("1"), None);
+        assert_eq!(parse_level("warning"), None);
+    }
+
+    #[test]
+    fn resolve_level_without_env_keeps_build_default() {
+        assert_eq!(resolve_level(None, true), log::LevelFilter::Debug);
+        assert_eq!(resolve_level(None, false), log::LevelFilter::Warn);
+    }
+
+    #[test]
+    fn resolve_level_invalid_or_empty_env_keeps_build_default() {
+        assert_eq!(resolve_level(Some(""), false), log::LevelFilter::Warn);
+        assert_eq!(resolve_level(Some("bogus"), false), log::LevelFilter::Warn);
+        assert_eq!(resolve_level(Some("bogus"), true), log::LevelFilter::Debug);
+    }
+
+    #[test]
+    fn resolve_level_valid_env_overrides_release_default() {
+        assert_eq!(
+            resolve_level(Some("info"), false),
+            log::LevelFilter::Info
+        );
+        assert_eq!(
+            resolve_level(Some("DEBUG"), false),
+            log::LevelFilter::Debug
+        );
+        assert_eq!(
+            resolve_level(Some("error"), true),
+            log::LevelFilter::Error
+        );
     }
 
     // ── noisy_targets: third-party crates that flood debug logs ──────────────────

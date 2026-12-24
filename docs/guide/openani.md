@@ -45,7 +45,7 @@ The status command returns `state` (`off`, `starting`, `ready`, `degraded`, `err
 
 The neuro layer logs one `openani_layer` info line per weight transition with `phase`, `w`, `reason` and `t_ms`. `phase` is `rise_start`, `rise_end`, `fall_start` or `fall_end`; `reason` is `idle`, `tap`, `dance`, `gesture` or `retry`. This measures the 200/300 ms blends of AC-N2, AC-N3 and AC-N4.
 
-Release builds keep only warn and error lines, so build the QA binary with `VITE_YUI_LOG_LEVEL=info` to see these lines in the YUI log. In the pet WebView, `__yuiOpenaniDebug()` returns `{state, w, reason, t_ms}` for the same values without devtools.
+Release builds keep only warn and error lines. Set the `YUI_LOG_LEVEL=info` environment variable (read at app startup, no rebuild needed) or build the QA binary with `VITE_YUI_LOG_LEVEL=info` to see these lines in the YUI log. In the pet WebView, `__yuiOpenaniDebug()` returns `{state, w, reason, t_ms}` for the same values without devtools.
 
 ## Mock producer
 
