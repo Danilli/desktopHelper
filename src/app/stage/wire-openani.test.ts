@@ -74,6 +74,8 @@ function setup(
       session_id: "s1",
       face: true,
       gestures: ["wave", "heart"],
+      sample_p50_ms: 0.002,
+      sample_p95_ms: 0.004,
     })),
     sample: vi.fn(async (timeMs, state) => {
       calls.sample.push({ timeMs, state });
@@ -364,6 +366,7 @@ describe("wireOpenani", () => {
           face: { weights: Record<string, number> };
           frame: { fps: number };
           sample: { n: number };
+          sample_rust: { p50_ms?: number; p95_ms?: number };
           bones: Record<string, { diff_deg: number }>;
         };
       }
@@ -375,6 +378,7 @@ describe("wireOpenani", () => {
     expect(snap.bones.hips!.diff_deg).toBe(0);
     expect(snap.frame.fps).toBe(30);
     expect(snap.sample.n).toBe(1);
+    expect(snap.sample_rust).toEqual({ p50_ms: 0.002, p95_ms: 0.004 });
     t.dispose();
   });
 

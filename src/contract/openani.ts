@@ -36,6 +36,9 @@ export interface OpenaniStatus {
   gestures?: string[];
   face?: boolean;
   last_pose_age_ms?: number;
+  /** p50 / p95 of the last 120 Rust `openani_sample` calls in ms (PERF-04, AC-P8). */
+  sample_p50_ms?: number;
+  sample_p95_ms?: number;
 }
 
 export interface SampleIdle {

@@ -322,6 +322,8 @@ export function wireOpenani(deps: OpenaniWiringDeps): void {
   // also written to the YUI log as a WARN line every 3 s (the RDP stand has no WebView CDP).
   const sampleTimes = createTimingRing(120);
   const sampleSummary = () => sampleTimes.summary();
+  // Rust-side `openani_sample` p50/p95 from the last `openani_status` poll (AC-P8 metric).
+  let rustSampleLatency: { p50_ms?: number; p95_ms?: number } = {};
   const debugSnapshot = (): Record<string, unknown> => {
     const status = deps.status?.get();
     const qa = renderer.getOpenaniQaDebug?.();
@@ -348,6 +350,7 @@ export function wireOpenani(deps: OpenaniWiringDeps): void {
         frame_ms: [],
       },
       sample: sampleSummary(),
+      sample_rust: rustSampleLatency,
     };
   };
   const debugHook = (): Record<string, unknown> => debugSnapshot();
@@ -382,6 +385,10 @@ export function wireOpenani(deps: OpenaniWiringDeps): void {
       .then((status) => {
         if (disposed) return;
         deps.status?.set(toOpenaniUiStatus(status));
+        rustSampleLatency = {
+          p50_ms: status.sample_p50_ms,
+          p95_ms: status.sample_p95_ms,
+        };
         if (status.session_id && status.session_id !== sessionId) {
           sessionId = status.session_id;
         }

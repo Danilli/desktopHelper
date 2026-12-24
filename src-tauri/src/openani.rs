@@ -22,6 +22,10 @@ pub const STALE_FALLBACK: Duration = Duration::from_millis(1500);
 pub const STOP_GRACE: Duration = Duration::from_millis(350);
 pub const MAX_INVALID_STREAK: u32 = 5;
 pub const STDERR_TAIL_LINES: usize = 20;
+/// Rolling window of `openani_sample` Rust call durations exposed in `openani_status` (PERF-04).
+pub const SAMPLE_LATENCY_RING: usize = 120;
+/// Minimum spacing of the `openani_sample_stats` WARN snapshot behind `YUI_QADEBUG=1`.
+pub const SAMPLE_STATS_WARN_INTERVAL: Duration = Duration::from_secs(60);
 
 /// Humanoid joints the producer may send (VRM 1.0 names from three-vrm).
 pub const SUPPORTED_BONES: &[&str] = &[
@@ -395,6 +399,19 @@ struct HostState {
     stopping: Option<Arc<AtomicBool>>,
     exit_notify: Option<Arc<Notify>>,
     started_at: Option<Instant>,
+    /// Durations (ms) of the last `SAMPLE_LATENCY_RING` Rust `openani_sample` calls (PERF-04).
+    sample_latency: VecDeque<f64>,
+    sample_latency_warned_at: Option<Instant>,
+}
+
+/// Summary of the `openani_sample` Rust time ring, same shape as the renderer `TimingSummary`.
+#[derive(Clone, Copy, Debug, PartialEq)]
+struct SampleLatencySummary {
+    n: usize,
+    avg_ms: f64,
+    p50_ms: f64,
+    p95_ms: f64,
+    max_ms: f64,
 }
 
 impl HostState {
@@ -422,6 +439,8 @@ impl HostState {
             stopping: None,
             exit_notify: None,
             started_at: None,
+            sample_latency: VecDeque::with_capacity(SAMPLE_LATENCY_RING),
+            sample_latency_warned_at: None,
         }
     }
 
@@ -436,6 +455,101 @@ impl HostState {
         self.queued_time = None;
         self.last_pose = None;
         self.last_pose_at = None;
+    }
+
+    /// Body of `openani_sample` (called with the host lock held): updates the producer state and
+    /// returns the cached last pose without waiting for the producer.
+    fn sample_locked(&mut self, time_ms: u64, state: serde_json::Value) -> SampleResponse {
+        self.sample_state = state;
+        if !matches!(
+            self.state,
+            HostStateKind::Ready | HostStateKind::Degraded | HostStateKind::Starting
+        ) {
+            return SampleResponse {
+                pose: None,
+                age_ms: 0,
+            };
+        }
+        if self.state == HostStateKind::Starting {
+            return SampleResponse {
+                pose: None,
+                age_ms: 0,
+            };
+        }
+        if self.pending_time.is_some() {
+            self.queued_time = Some(time_ms);
+        } else {
+            // Try to send immediately.
+            if let Some(tx) = &self.tx {
+                let line = sample_line(time_ms, &self.sample_state);
+                if tx.send(line).is_ok() {
+                    self.pending_time = Some(time_ms);
+                    self.pending_since = Some(Instant::now());
+                }
+            }
+        }
+        match (&self.last_pose, self.last_pose_at) {
+            (Some(pose), Some(at)) => SampleResponse {
+                pose: Some(pose.clone()),
+                age_ms: at.elapsed().as_millis() as u64,
+            },
+            _ => SampleResponse {
+                pose: None,
+                age_ms: 0,
+            },
+        }
+    }
+
+    /// Records one Rust `openani_sample` call duration; returns a snapshot when the 60 s WARN
+    /// interval has elapsed so the caller can log it after unlocking.
+    fn record_sample_latency(&mut self, ms: f64) -> Option<SampleLatencySummary> {
+        if ms.is_finite() {
+            if self.sample_latency.len() >= SAMPLE_LATENCY_RING {
+                self.sample_latency.pop_front();
+            }
+            self.sample_latency.push_back(ms);
+        }
+        let due = self
+            .sample_latency_warned_at
+            .map_or(true, |at| at.elapsed() >= SAMPLE_STATS_WARN_INTERVAL);
+        if !due || self.sample_latency.is_empty() {
+            return None;
+        }
+        self.sample_latency_warned_at = Some(Instant::now());
+        Some(summarize_latency(&self.sample_latency))
+    }
+}
+
+fn round3(value: f64) -> f64 {
+    (value * 1000.0).round() / 1000.0
+}
+
+/// Nearest-rank percentile over a sorted slice (same definition as `src/renderer/qa-stats.ts`).
+fn percentile_ms(sorted: &[f64], p: f64) -> f64 {
+    let rank = ((p * sorted.len() as f64).ceil() as usize).saturating_sub(1);
+    round3(sorted[rank.min(sorted.len() - 1)])
+}
+
+fn summarize_latency(samples: &VecDeque<f64>) -> SampleLatencySummary {
+    let mut values: Vec<f64> = samples.iter().copied().filter(|v| v.is_finite()).collect();
+    if values.is_empty() {
+        return SampleLatencySummary {
+            n: 0,
+            avg_ms: 0.0,
+            p50_ms: 0.0,
+            p95_ms: 0.0,
+            max_ms: 0.0,
+        };
+    }
+    values.sort_by(|a, b| a.total_cmp(b));
+    let n = values.len();
+    let avg = values.iter().sum::<f64>() / n as f64;
+    SampleLatencySummary {
+        n,
+        avg_ms: round3(avg),
+        p50_ms: percentile_ms(&values, 0.5),
+        p95_ms: percentile_ms(&values, 0.95),
+        max_ms: round3(*values.last().unwrap_or(&0.0)),
     }
 }
 
@@ -973,6 +1087,11 @@ impl OpenaniHost {
 
     pub fn status(&self) -> StatusResponse {
         let st = self.inner.lock().unwrap();
+        let latency = if st.sample_latency.is_empty() {
+            None
+        } else {
+            Some(summarize_latency(&st.sample_latency))
+        };
         StatusResponse {
             state: st.state.as_str().to_string(),
             session_id: st.session_id.clone(),
@@ -991,50 +1110,33 @@ impl OpenaniHost {
             },
             face: Some(st.face),
             last_pose_age_ms: st.last_pose_at.map(|at| at.elapsed().as_millis() as u64),
+            sample_p50_ms: latency.map(|s| s.p50_ms),
+            sample_p95_ms: latency.map(|s| s.p95_ms),
         }
     }
 
     /// Non-blocking pull: returns the last valid pose and its age.
     pub fn sample(&self, time_ms: u64, state: serde_json::Value) -> SampleResponse {
+        let started = Instant::now();
         let mut st = self.inner.lock().unwrap();
-        st.sample_state = state;
-        if !matches!(
-            st.state,
-            HostStateKind::Ready | HostStateKind::Degraded | HostStateKind::Starting
-        ) {
-            return SampleResponse {
-                pose: None,
-                age_ms: 0,
-            };
-        }
-        if st.state == HostStateKind::Starting {
-            return SampleResponse {
-                pose: None,
-                age_ms: 0,
-            };
-        }
-        if st.pending_time.is_some() {
-            st.queued_time = Some(time_ms);
-        } else {
-            // Try to send immediately.
-            if let Some(tx) = &st.tx {
-                let line = sample_line(time_ms, &st.sample_state);
-                if tx.send(line).is_ok() {
-                    st.pending_time = Some(time_ms);
-                    st.pending_since = Some(Instant::now());
-                }
+        let response = st.sample_locked(time_ms, state);
+        // Rust-side command time (lock wait + state update + cached pose clone), PERF-04.
+        let elapsed_ms = started.elapsed().as_secs_f64() * 1000.0;
+        let warn_summary = st.record_sample_latency(elapsed_ms);
+        drop(st);
+        if let Some(s) = warn_summary {
+            if qa_flag_from(std::env::var("YUI_QADEBUG").ok().as_deref()) {
+                log::warn!(
+                    "openani_sample_stats n={} avg_ms={:.3} p50_ms={:.3} p95_ms={:.3} max_ms={:.3}",
+                    s.n,
+                    s.avg_ms,
+                    s.p50_ms,
+                    s.p95_ms,
+                    s.max_ms
+                );
             }
         }
-        match (&st.last_pose, st.last_pose_at) {
-            (Some(pose), Some(at)) => SampleResponse {
-                pose: Some(pose.clone()),
-                age_ms: at.elapsed().as_millis() as u64,
-            },
-            _ => SampleResponse {
-                pose: None,
-                age_ms: 0,
-            },
-        }
+        response
     }
 
     pub fn send_line(&self, session_id: &str, line: String) -> bool {
@@ -1080,6 +1182,11 @@ pub struct StatusResponse {
     pub face: Option<bool>,
     #[serde(skip_serializing_if = "Option::is_none")]
     pub last_pose_age_ms: Option<u64>,
+    /// p50 / p95 of the last 120 Rust `openani_sample` calls in ms (PERF-04, AC-P8).
+    #[serde(skip_serializing_if = "Option::is_none")]
+    pub sample_p50_ms: Option<f64>,
+    #[serde(skip_serializing_if = "Option::is_none")]
+    pub sample_p95_ms: Option<f64>,
 }
 
 #[derive(Clone, Debug, Serialize)]
@@ -1502,6 +1609,48 @@ mod tests {
     }
 
     #[test]
+    fn sample_latency_ring_and_status_fields() {
+        // Nearest-rank percentiles over fixed values match src/renderer/qa-stats.ts.
+        let mut ring = VecDeque::new();
+        for v in [1.0, 2.0, 3.0, 4.0, 5.0] {
+            ring.push_back(v);
+        }
+        let summary = summarize_latency(&ring);
+        assert_eq!(summary.n, 5);
+        assert_eq!(summary.avg_ms, 3.0);
+        assert_eq!(summary.p50_ms, 3.0);
+        assert_eq!(summary.p95_ms, 5.0);
+        assert_eq!(summary.max_ms, 5.0);
+
+        // The ring keeps only the newest SAMPLE_LATENCY_RING samples; WARN snapshot is throttled.
+        let mut st = HostState::new();
+        assert!(st.record_sample_latency(0.0).is_some());
+        assert!(st.record_sample_latency(1.0).is_none());
+        for i in 2..150 {
+            st.record_sample_latency(f64::from(i));
+        }
+        assert_eq!(st.sample_latency.len(), SAMPLE_LATENCY_RING);
+        assert_eq!(st.sample_latency.front().copied(), Some(30.0));
+        assert!(st.sample_latency_warned_at.is_some());
+
+        // openani_status exposes the Rust-side p50/p95 once samples were taken.
+        let (host, mut rx) = ready_host_with_tx();
+        assert!(host.status().sample_p50_ms.is_none());
+        assert!(host.status().sample_p95_ms.is_none());
+        host.sample(250, serde_json::json!({ "pose": "Front" }));
+        let _ = rx.try_recv();
+        host.sample(600, serde_json::json!({ "pose": "Front" }));
+        let status = host.status();
+        let p50 = status.sample_p50_ms.unwrap();
+        let p95 = status.sample_p95_ms.unwrap();
+        assert!((0.0..=p95).contains(&p50), "p50 {p50} p95 {p95}");
+        assert!(
+            host.inner.lock().unwrap().sample_latency.len() == 2,
+            "both sample calls were recorded"
+        );
+    }
+
+    #[test]
     fn sample_sets_pending_and_returns_null_before_pose() {
         let (host, mut rx) = ready_host_with_tx();
         let resp = host.sample(250, serde_json::json!({ "pose": "Front" }));
@@ -1675,6 +1824,8 @@ mod tests {
         assert_eq!(status.ready_ms, Some(1234));
         assert_eq!(status.bones_accepted, Some(43));
         assert!(status.last_pose_age_ms.is_none());
+        assert!(status.sample_p50_ms.is_none());
+        assert!(status.sample_p95_ms.is_none());
     }
 
     #[test]

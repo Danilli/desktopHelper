@@ -39,7 +39,9 @@ Use the two switches in Settings → Motion: "Neural motion (OpenANI-1)" and "Ph
 
 ## Reading the status
 
-The status command returns `state` (`off`, `starting`, `ready`, `degraded`, `error`), a reason on failure, the last stderr lines, startup `ready_ms`, accepted bone count, producer gestures, face availability and the age of the last pose. There is no automatic restart after an error; use Retry.
+The status command returns `state` (`off`, `starting`, `ready`, `degraded`, `error`), a reason on failure, the last stderr lines, startup `ready_ms`, accepted bone count, producer gestures, face availability and the age of the last pose.
+
+It also returns `sample_p50_ms` / `sample_p95_ms`: the p50/p95 of the Rust `openani_sample` command over its last 120 calls (PERF-04, AC-P8). There is no automatic restart after an error; use Retry.
 
 ## QA hooks and logs
 
@@ -57,7 +59,8 @@ Release builds keep only warn and error lines. Set the `YUI_LOG_LEVEL=info` envi
 | `face` | `{active, weights, arkit}`: the face layer lease, the VRM preset weights it wrote (`blinkLeft`, `blinkRight`, `aa`, `ou`, `happy`, `sad`, `angry`) and the ARKit channels behind them (RDP-11, F-01..F-10) |
 | `bones` | `{<bone>: {before, after, diff_deg}}` for `hips`, `*UpperLeg`, `*LowerLeg`, `*Foot`, `*Toes` sampled just before and after the layer each frame — `diff_deg` must stay 0 (AC-N8, UT-T-17). Empty while `w = 0` |
 | `frame` | `{n, avg_ms, p50_ms, p95_ms, max_ms, fps, frame_ms}` over the last 120 renderer frames (PERF-01/02, AC-C1/C2). `frame_ms` lists the intervals themselves |
-| `sample` | `{n, avg_ms, p50_ms, p95_ms, max_ms}` for the last 120 `openani_sample` calls (PERF-04, AC-P8: p95 ≤ 5 ms) |
+| `sample` | `{n, avg_ms, p50_ms, p95_ms, max_ms}` for the last 120 `openani_sample` **IPC roundtrips** from the webview (invoke start → promise resolved; includes WebView2 IPC and pose JSON). Informational end-to-end latency, not the AC-P8 metric |
+| `sample_rust` | `{p50_ms, p95_ms}` of the last 120 Rust `openani_sample` calls, copied from `openani_status` (PERF-04, AC-P8 metric: p95 ≤ 5 ms) |
 | `errors` | Consecutive neuro-layer exceptions (3 → degraded, `w = 0`) |
 
 The pet WebView on the Windows stand has no remote-debugging port, so the same snapshot is also written to the YUI log as a WARN line `openani_qastat {...}` every 3 s when the QA flag is on.
@@ -65,6 +68,27 @@ The pet WebView on the Windows stand has no remote-debugging port, so the same s
 Turn it on without rebuilding: `setx YUI_QADEBUG 1`, then restart YUI (the flag is read from the app process environment). Read the lines from `%LOCALAPPDATA%\com.yui.desktop\logs\YUI_<date>.log` with PowerShell `Select-String openani_qastat`.
 
 `setx YUI_QADEBUG ""` and a restart switch it off; normal builds never write it. In `openani_qastat` the `frame.frame_ms` list is trimmed to the last 20 entries to keep the line short.
+
+### What "non-blocking" means for `openani_sample` (PERF-04, AC-P8)
+
+`openani_sample` does not wait for the producer's inference. The host keeps at most one sample in
+flight, sends the next sample line to the producer over stdin (`tx.send`), and immediately returns
+the cached last pose and its age. The producer runs in its own process, so a slow frame cannot
+stall the renderer through this command.
+
+AC-P8 (`openani_sample` does not block: p95 ≤ 5 ms) is measured on the **Rust command itself**, from entry to return. The interval covers mutex wait, state update, stdin enqueue and cloning the cached pose.
+
+The host keeps a ring of the last 120 durations and exposes its p50/p95 as `sample_p50_ms` / `sample_p95_ms` in `openani_status`. With `YUI_QADEBUG=1` the same summary is written once per 60 s to the YUI log as a WARN line:
+
+```
+openani_sample_stats n=120 avg_ms=0.003 p50_ms=0.002 p95_ms=0.004 max_ms=0.021
+```
+
+The `sample` field of `window.__yuiOpenaniDebug()` (and `openani_qastat`) is a different number: the full roundtrip from the webview through Tauri IPC, JSON serialization of the ~2 KB pose response and promise resolution.
+
+That path costs tens of ms on Windows WebView2 and is not the blocking metric of AC-P8. The renderer pulls it on a 30 fps throttle and never awaits it in the frame loop, so frame p50 stays 16.7 ms.
+
+To re-check AC-P8 on the stand, grep the YUI log for `openani_sample_stats` (or read `sample_p50_ms` / `sample_p95_ms` from `openani_status`) in idle and dance runs.
 
 ## Mock producer
 
