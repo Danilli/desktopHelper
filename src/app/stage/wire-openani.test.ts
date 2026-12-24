@@ -282,6 +282,50 @@ describe("wireOpenani", () => {
     t.dispose();
   });
 
+  it("logs openani_speech on send, openani_speech_rejected on accepted:false and the skip reasons", async () => {
+    // Not ready: the hook must not call the client and must say why it returned.
+    const starting = setup({ ready: false });
+    await starting.ready();
+    starting.hooks().speech?.(new Uint8Array([1, 2, 3]).buffer, 120);
+    expect(starting.calls.speech).toHaveLength(0);
+    expect(starting.log.info).toHaveBeenLastCalledWith("openani_speech_skipped", {
+      reason: "not_ready",
+    });
+    starting.dispose();
+
+    const t = setup();
+    await t.ready();
+    // Drive the playback clock so start_ms carries the last TTS elapsed time, as in the send test.
+    t.tick(1.5);
+    for (let i = 0; i < 6; i += 1) await Promise.resolve();
+
+    // Empty wav: skipped before encoding.
+    t.hooks().speech?.(new ArrayBuffer(0), 120);
+    expect(t.log.info).toHaveBeenLastCalledWith("openani_speech_skipped", { reason: "empty_wav" });
+
+    // The speech layer switch is off in the shared store: skipped as fidelity_off.
+    t.neuro.setFidelity("speech", false);
+    t.hooks().speech?.(new Uint8Array([1, 2, 3]).buffer, 120);
+    expect(t.calls.speech).toHaveLength(0);
+    expect(t.log.info).toHaveBeenLastCalledWith("openani_speech_skipped", {
+      reason: "fidelity_off",
+    });
+    t.neuro.setFidelity("speech", true);
+
+    // Producer refuses the wav: warn with its byte size.
+    vi.mocked(t.client.speech).mockResolvedValueOnce({ accepted: false });
+    t.hooks().speech?.(new Uint8Array([1, 2, 3, 4]).buffer, 120.4);
+    await Promise.resolve();
+    expect(t.log.info).toHaveBeenLastCalledWith("openani_speech", {
+      sent: true,
+      bytes: 4,
+      start_ms: 1500,
+      duration_ms: 120,
+    });
+    expect(t.log.warn).toHaveBeenLastCalledWith("openani_speech_rejected", { bytes: 4 });
+    t.dispose();
+  });
+
   it("forwards mapped gestures only when ready and cooldown elapsed", async () => {
     const t = setup();
     await t.ready();

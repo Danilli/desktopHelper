@@ -313,11 +313,31 @@ export function wireOpenani(deps: OpenaniWiringDeps): void {
         })
         .catch((err) => log.warn("openani_gesture_failed", { name, error: String(err) }));
     },
-    speech(wav, _durationMs) {
+    speech(wav, durationMs) {
       const cfg = effectiveConfig();
-      if (!sessionId || !ready || !isEnabled()) return;
-      if (!cfg.fidelity.speech || !neuroMotionSettings.get().speech) return;
-      if (wav.byteLength === 0) return;
+      // QA: every early return logs its reason, so a stand log shows whether the TTS hook
+      // was never called or called and stopped at a specific guard.
+      if (!sessionId) {
+        log.info("openani_speech_skipped", { reason: "no_session" });
+        return;
+      }
+      if (!ready) {
+        log.info("openani_speech_skipped", { reason: "not_ready" });
+        return;
+      }
+      if (!isEnabled()) {
+        log.info("openani_speech_skipped", { reason: "disabled" });
+        return;
+      }
+      if (!cfg.fidelity.speech || !neuroMotionSettings.get().speech) {
+        log.info("openani_speech_skipped", { reason: "fidelity_off" });
+        return;
+      }
+      const bytes = wav.byteLength;
+      if (bytes === 0) {
+        log.info("openani_speech_skipped", { reason: "empty_wav" });
+        return;
+      }
       let encoded: string;
       try {
         encoded = arrayBufferToBase64(wav);
@@ -327,15 +347,26 @@ export function wireOpenani(deps: OpenaniWiringDeps): void {
       }
       speaking = true;
       const id = sessionId;
+      const startMs = Math.max(0, Math.round(lastElapsedMs));
+      const durationMsRounded = Math.max(0, Math.round(durationMs));
       void client
-        .speech(id, "", Math.max(0, Math.round(lastElapsedMs)), encoded)
+        .speech(id, "", startMs, encoded)
         .then((res) => {
-          if (!res.accepted) speaking = false;
+          if (!res.accepted) {
+            speaking = false;
+            log.warn("openani_speech_rejected", { bytes });
+          }
         })
         .catch((err) => {
           speaking = false;
           log.warn("openani_speech_failed", { error: String(err) });
         });
+      log.info("openani_speech", {
+        sent: true,
+        bytes,
+        start_ms: startMs,
+        duration_ms: durationMsRounded,
+      });
     },
     clearSpeech() {
       speaking = false;
