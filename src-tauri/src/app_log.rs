@@ -252,18 +252,9 @@ mod tests {
 
     #[test]
     fn resolve_level_valid_env_overrides_release_default() {
-        assert_eq!(
-            resolve_level(Some("info"), false),
-            log::LevelFilter::Info
-        );
-        assert_eq!(
-            resolve_level(Some("DEBUG"), false),
-            log::LevelFilter::Debug
-        );
-        assert_eq!(
-            resolve_level(Some("error"), true),
-            log::LevelFilter::Error
-        );
+        assert_eq!(resolve_level(Some("info"), false), log::LevelFilter::Info);
+        assert_eq!(resolve_level(Some("DEBUG"), false), log::LevelFilter::Debug);
+        assert_eq!(resolve_level(Some("error"), true), log::LevelFilter::Error);
     }
 
     // ── noisy_targets: third-party crates that flood debug logs ──────────────────

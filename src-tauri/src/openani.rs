@@ -125,12 +125,19 @@ pub struct PoseFrame {
 
 /// Validates one producer `pose` line against the expected sample time (spec §3.4).
 /// Returns the frame with normalized quaternions and clamped face weights.
-pub fn decode_pose_line(line: &str, expected_time_ms: u64, received_at_ms: u64) -> Result<PoseFrame, String> {
+pub fn decode_pose_line(
+    line: &str,
+    expected_time_ms: u64,
+    received_at_ms: u64,
+) -> Result<PoseFrame, String> {
     if line.len() > MAX_LINE_BYTES {
         return Err("line too long".into());
     }
-    let value: serde_json::Value = serde_json::from_str(line).map_err(|_| "invalid json".to_string())?;
-    let obj = value.as_object().ok_or_else(|| "not an object".to_string())?;
+    let value: serde_json::Value =
+        serde_json::from_str(line).map_err(|_| "invalid json".to_string())?;
+    let obj = value
+        .as_object()
+        .ok_or_else(|| "not an object".to_string())?;
     if obj.get("type").and_then(|v| v.as_str()) != Some("pose") {
         return Err("not a pose".into());
     }
@@ -154,13 +161,17 @@ pub fn decode_pose_line(line: &str, expected_time_ms: u64, received_at_ms: u64) 
         if !is_supported_bone(name) {
             return Err(format!("unsupported bone {name}"));
         }
-        let arr = raw.as_array().ok_or_else(|| "rotation not array".to_string())?;
+        let arr = raw
+            .as_array()
+            .ok_or_else(|| "rotation not array".to_string())?;
         if arr.len() != 4 {
             return Err("rotation length".into());
         }
         let mut q = [0.0f64; 4];
         for (i, item) in arr.iter().enumerate() {
-            let n = item.as_f64().ok_or_else(|| "rotation not finite".to_string())?;
+            let n = item
+                .as_f64()
+                .ok_or_else(|| "rotation not finite".to_string())?;
             if !n.is_finite() {
                 return Err("rotation not finite".into());
             }
@@ -178,12 +189,16 @@ pub fn decode_pose_line(line: &str, expected_time_ms: u64, received_at_ms: u64) 
 
     let mut face = HashMap::new();
     if let Some(face_val) = obj.get("face") {
-        let face_obj = face_val.as_object().ok_or_else(|| "face not object".to_string())?;
+        let face_obj = face_val
+            .as_object()
+            .ok_or_else(|| "face not object".to_string())?;
         if face_obj.len() > MAX_FACE_CHANNELS {
             return Err("too many face channels".into());
         }
         for (channel, raw) in face_obj {
-            let w = raw.as_f64().ok_or_else(|| "face weight not a number".to_string())?;
+            let w = raw
+                .as_f64()
+                .ok_or_else(|| "face weight not a number".to_string())?;
             if !w.is_finite() {
                 return Err("face weight not finite".into());
             }
@@ -193,7 +208,9 @@ pub fn decode_pose_line(line: &str, expected_time_ms: u64, received_at_ms: u64) 
 
     let support = match obj.get("support") {
         Some(v) => {
-            let s = v.as_f64().ok_or_else(|| "support not a number".to_string())?;
+            let s = v
+                .as_f64()
+                .ok_or_else(|| "support not a number".to_string())?;
             if !s.is_finite() || !(-1.0..=1.0).contains(&s) {
                 return Err("support out of range".into());
             }
@@ -202,7 +219,9 @@ pub fn decode_pose_line(line: &str, expected_time_ms: u64, received_at_ms: u64) 
         None => 0.0,
     };
     let hem_contact = match obj.get("hem_contact") {
-        Some(v) => v.as_bool().ok_or_else(|| "hem_contact not bool".to_string())?,
+        Some(v) => v
+            .as_bool()
+            .ok_or_else(|| "hem_contact not bool".to_string())?,
         None => false,
     };
 
@@ -227,8 +246,11 @@ pub fn decode_ready_line(line: &str) -> Result<ReadyInfo, String> {
     if line.len() > MAX_LINE_BYTES {
         return Err("line too long".into());
     }
-    let value: serde_json::Value = serde_json::from_str(line).map_err(|_| "invalid json".to_string())?;
-    let obj = value.as_object().ok_or_else(|| "not an object".to_string())?;
+    let value: serde_json::Value =
+        serde_json::from_str(line).map_err(|_| "invalid json".to_string())?;
+    let obj = value
+        .as_object()
+        .ok_or_else(|| "not an object".to_string())?;
     match obj.get("type").and_then(|v| v.as_str()) {
         Some("ready") => {
             if obj.get("version").and_then(|v| v.as_u64()) != Some(1) {
@@ -277,7 +299,10 @@ pub fn resolve_avatar_path(
         return Err("avatar path is empty".into());
     }
     let logical = avatar.strip_prefix('/').unwrap_or(avatar);
-    if let Some(name) = logical.strip_prefix("vrms/").or_else(|| logical.strip_prefix("vrms\\")) {
+    if let Some(name) = logical
+        .strip_prefix("vrms/")
+        .or_else(|| logical.strip_prefix("vrms\\"))
+    {
         if let Some(dir) = app_data_vrms {
             let candidate = dir.join(name);
             if candidate.is_file() {
@@ -320,11 +345,7 @@ pub fn build_command(
             .stderr(Stdio::piped())
             .kill_on_drop(true);
         for key in ENV_ALLOWLIST {
-            if let Some(value) = env
-                .get(*key)
-                .cloned()
-                .or_else(|| std::env::var(key).ok())
-            {
+            if let Some(value) = env.get(*key).cloned().or_else(|| std::env::var(key).ok()) {
                 c.env(key, value);
             }
         }
@@ -716,13 +737,21 @@ impl OpenaniHost {
                 return;
             }
             if line.len() > MAX_LINE_BYTES {
+                let looks_like_json = line.trim_start().starts_with('{');
                 self.note_invalid_locked(&mut st);
+                if looks_like_json {
+                    self.release_pending_after_invalid(&mut st);
+                }
                 return;
             }
             let value: serde_json::Value = match serde_json::from_str(line) {
                 Ok(v) => v,
                 Err(_) => {
+                    let looks_like_json = line.trim_start().starts_with('{');
                     self.note_invalid_locked(&mut st);
+                    if looks_like_json {
+                        self.release_pending_after_invalid(&mut st);
+                    }
                     return;
                 }
             };
@@ -733,9 +762,7 @@ impl OpenaniHost {
                         st.reason = None;
                         st.face = ready.face;
                         st.gestures = ready.gestures;
-                        st.ready_ms = st
-                            .started_at
-                            .map(|t| t.elapsed().as_millis() as u64);
+                        st.ready_ms = st.started_at.map(|t| t.elapsed().as_millis() as u64);
                         st.invalid_streak = 0;
                         notify_ready = true;
                     }
@@ -769,13 +796,18 @@ impl OpenaniHost {
                                 if st.invalid_streak >= MAX_INVALID_STREAK {
                                     st.state = HostStateKind::Error;
                                     st.reason = Some(format!("invalid frames: {e}"));
+                                } else {
+                                    self.release_pending_after_invalid(&mut st);
                                 }
                             }
                         },
                     }
                 }
                 Some(_) => {}
-                None => self.note_invalid_locked(&mut st),
+                None => {
+                    self.note_invalid_locked(&mut st);
+                    self.release_pending_after_invalid(&mut st);
+                }
             }
         }
         if notify_ready {
@@ -798,6 +830,19 @@ impl OpenaniHost {
                 tree.kill();
             }
         }
+    }
+
+    /// Frees the in-flight sample after an invalid frame that was the producer's reply to it.
+    /// The producer answers one line per request, so an invalid pose still consumed the request;
+    /// without this the next sample stayed queued forever and the 5-invalid breaker could never
+    /// trip (INT-06/INT-19: malformed poses wedged the session in `degraded` until Retry).
+    fn release_pending_after_invalid(&self, st: &mut HostState) {
+        if st.state == HostStateKind::Error || st.pending_time.is_none() {
+            return;
+        }
+        st.pending_time = None;
+        st.pending_since = None;
+        self.pump_sample_locked(st);
     }
 
     fn on_reader_closed(&self, id: &str) {
@@ -945,9 +990,7 @@ impl OpenaniHost {
                 Some(st.gestures.clone())
             },
             face: Some(st.face),
-            last_pose_age_ms: st
-                .last_pose_at
-                .map(|at| at.elapsed().as_millis() as u64),
+            last_pose_age_ms: st.last_pose_at.map(|at| at.elapsed().as_millis() as u64),
         }
     }
 
@@ -1264,10 +1307,7 @@ mod tests {
     fn at_most_55_rotations() {
         let mut rotations = serde_json::Map::new();
         for name in SUPPORTED_BONES.iter().take(55) {
-            rotations.insert(
-                (*name).to_string(),
-                serde_json::json!([0.0, 0.0, 0.0, 1.0]),
-            );
+            rotations.insert((*name).to_string(), serde_json::json!([0.0, 0.0, 0.0, 1.0]));
         }
         assert!(decode_pose_line(
             &pose_json(serde_json::json!({"rotations": rotations})),
@@ -1279,13 +1319,15 @@ mod tests {
         let extra = SUPPORTED_BONES.get(55).copied().unwrap_or("spine");
         too_many.insert(extra.to_string(), serde_json::json!([0.0, 0.0, 0.0, 1.0]));
         // If a duplicate key replaced an entry, pad to 56 distinct ones when available.
-        assert!(decode_pose_line(
-            &pose_json(serde_json::json!({"rotations": too_many})),
-            250,
-            1
-        )
-        .is_err()
-            || SUPPORTED_BONES.len() < 56);
+        assert!(
+            decode_pose_line(
+                &pose_json(serde_json::json!({"rotations": too_many})),
+                250,
+                1
+            )
+            .is_err()
+                || SUPPORTED_BONES.len() < 56
+        );
     }
 
     #[test]
@@ -1347,10 +1389,14 @@ mod tests {
     #[test]
     fn support_bounds() {
         for ok in [-1.0, 0.0, 1.0] {
-            assert!(decode_pose_line(&pose_json(serde_json::json!({"support": ok})), 250, 1).is_ok());
+            assert!(
+                decode_pose_line(&pose_json(serde_json::json!({"support": ok})), 250, 1).is_ok()
+            );
         }
         for bad in [-1.01, 1.01] {
-            assert!(decode_pose_line(&pose_json(serde_json::json!({"support": bad})), 250, 1).is_err());
+            assert!(
+                decode_pose_line(&pose_json(serde_json::json!({"support": bad})), 250, 1).is_err()
+            );
         }
     }
 
@@ -1520,7 +1566,11 @@ mod tests {
         }
         let st = host.inner.lock().unwrap();
         assert_eq!(st.state, HostStateKind::Error);
-        assert!(st.reason.as_deref().unwrap_or("").contains("invalid frames"));
+        assert!(st
+            .reason
+            .as_deref()
+            .unwrap_or("")
+            .contains("invalid frames"));
         drop(st);
         // A stop message was pushed onto the producer stdin channel.
         assert_eq!(rx.try_recv().unwrap(), r#"{"type":"stop"}"#);
@@ -1556,7 +1606,10 @@ mod tests {
         assert!(st.pending_since.is_some());
         drop(st);
         host.sample(600, serde_json::json!({ "pose": "Front" }));
-        assert!(rx.try_recv().is_err(), "no second sample line while one is pending");
+        assert!(
+            rx.try_recv().is_err(),
+            "no second sample line while one is pending"
+        );
         let st = host.inner.lock().unwrap();
         assert_eq!(st.queued_time, Some(600));
         drop(st);
@@ -1603,6 +1656,11 @@ mod tests {
         let (host, _rx) = ready_host_with_tx();
         host.push_stderr("s1", "err one".to_string());
         host.push_stderr("s1", "err two".to_string());
+        {
+            let mut st = host.inner.lock().unwrap();
+            st.bones_accepted = Some(43);
+            st.ready_ms = Some(1234);
+        }
         let status = host.status();
         assert_eq!(status.state.as_str(), "ready");
         assert_eq!(status.face, Some(true));
@@ -1611,6 +1669,12 @@ mod tests {
             status.stderr_tail,
             Some(vec!["err one".to_string(), "err two".to_string()])
         );
+        // Every StatusResponse field is populated and mirrors the session state.
+        assert_eq!(status.session_id.as_deref(), Some("s1"));
+        assert!(status.reason.is_none());
+        assert_eq!(status.ready_ms, Some(1234));
+        assert_eq!(status.bones_accepted, Some(43));
+        assert!(status.last_pose_age_ms.is_none());
     }
 
     #[test]
@@ -1632,13 +1696,165 @@ mod tests {
         assert!(is_supported_bone("leftThumbIntermediate"));
         assert!(is_supported_bone("rightThumbIntermediate"));
         let mut rotations = serde_json::Map::new();
-        rotations.insert("leftThumbIntermediate".to_string(), serde_json::json!([0.0, 0.0, 0.0, 1.0]));
-        rotations.insert("rightThumbIntermediate".to_string(), serde_json::json!([0.0, 0.0, 0.0, 1.0]));
+        rotations.insert(
+            "leftThumbIntermediate".to_string(),
+            serde_json::json!([0.0, 0.0, 0.0, 1.0]),
+        );
+        rotations.insert(
+            "rightThumbIntermediate".to_string(),
+            serde_json::json!([0.0, 0.0, 0.0, 1.0]),
+        );
         assert!(decode_pose_line(
             &pose_json(serde_json::json!({ "rotations": rotations })),
             250,
             1
         )
         .is_ok());
+    }
+
+    #[test]
+    fn nan_and_inf_literals_are_rejected() {
+        // JSON has no NaN/Infinity: serde_json rejects the literal before any field is read.
+        for bad in [
+            r#"{"type":"pose","time_ms":250,"rotations":{"spine":[0.0,0.0,0.0,1.0]},"support":NaN}"#,
+            r#"{"type":"pose","time_ms":250,"rotations":{"spine":[0.0,0.0,0.0,1.0]},"support":Infinity}"#,
+            r#"{"type":"pose","time_ms":250,"rotations":{"spine":[NaN,0.0,0.0,1.0]}}"#,
+            r#"{"type":"pose","time_ms":250,"rotations":{"spine":[0.0,0.0,0.0,1.0]},"face":{"jawOpen":-Infinity}}"#,
+        ] {
+            assert!(decode_pose_line(bad, 250, 1).is_err(), "must reject {bad}");
+        }
+    }
+
+    #[test]
+    fn spawn_rejects_missing_program_and_avatar() {
+        // build_command: empty program and a path that does not exist are refused before spawn.
+        assert_eq!(
+            build_command("", &[], &HashMap::new()).err().as_deref(),
+            Some("program is not set")
+        );
+        assert_eq!(
+            build_command("/nonexistent/openani-producer", &[], &HashMap::new())
+                .err()
+                .as_deref(),
+            Some("program not found")
+        );
+        // resolve_avatar_path: empty and missing files are refused (AC-1.7).
+        assert_eq!(
+            resolve_avatar_path("", None, None).unwrap_err(),
+            "avatar path is empty"
+        );
+        assert_eq!(
+            resolve_avatar_path("/nonexistent/model.vrm", None, None).unwrap_err(),
+            "avatar file not found"
+        );
+        assert_eq!(
+            resolve_avatar_path("/vrms/missing.vrm", None, None).unwrap_err(),
+            "avatar file not found"
+        );
+    }
+
+    #[test]
+    fn sample_is_inert_when_not_running() {
+        let host = test_host();
+        // off
+        let resp = host.sample(100, serde_json::json!({ "pose": "Front" }));
+        assert!(resp.pose.is_none());
+        assert_eq!(resp.age_ms, 0);
+        // starting: no sample line is sent while the producer has not reported ready.
+        let (tx, mut rx) = tokio::sync::mpsc::unbounded_channel();
+        {
+            let mut st = host.inner.lock().unwrap();
+            st.state = HostStateKind::Starting;
+            st.session_id = Some("s1".to_string());
+            st.tx = Some(tx);
+        }
+        let resp = host.sample(200, serde_json::json!({ "pose": "Front" }));
+        assert!(resp.pose.is_none());
+        assert_eq!(resp.age_ms, 0);
+        assert!(rx.try_recv().is_err());
+        let st = host.inner.lock().unwrap();
+        assert_eq!(st.pending_time, None);
+    }
+
+    #[test]
+    fn stop_sends_stop_and_clears_the_session() {
+        let (host, mut rx) = ready_host_with_tx();
+        host.sample(250, serde_json::json!({ "pose": "Front" }));
+        let _ = rx.try_recv();
+        tauri::async_runtime::block_on(host.stop_current(None));
+        assert_eq!(rx.try_recv().unwrap(), "{\"type\":\"stop\"}");
+        let st = host.inner.lock().unwrap();
+        assert_eq!(st.state, HostStateKind::Off);
+        assert!(st.session_id.is_none());
+        assert!(st.reason.is_none());
+        assert_eq!(st.pending_time, None);
+        assert!(st.last_pose.is_none());
+    }
+
+    #[test]
+    fn valid_pose_after_invalid_reply_recovers() {
+        let (host, mut rx) = ready_host_with_tx();
+        host.sample(100, serde_json::json!({ "pose": "Front" }));
+        let _ = rx.try_recv();
+        // The producer answers the request with a wrong time_ms: frame rejected, slot released.
+        host.on_stdout_line("s1", &pose_json(serde_json::json!({ "time_ms": 101 })));
+        {
+            let st = host.inner.lock().unwrap();
+            assert_eq!(st.invalid_streak, 1);
+            assert_eq!(st.pending_time, None);
+            assert_eq!(st.state, HostStateKind::Ready);
+            assert!(st.last_pose.is_none());
+        }
+        // The next sample goes out immediately and its matching pose resets the streak.
+        host.sample(200, serde_json::json!({ "pose": "Front" }));
+        assert!(
+            rx.try_recv().is_ok(),
+            "next sample must be sent after an invalid reply"
+        );
+        host.on_stdout_line("s1", &pose_json(serde_json::json!({ "time_ms": 200 })));
+        let st = host.inner.lock().unwrap();
+        assert_eq!(st.invalid_streak, 0);
+        assert_eq!(st.last_pose.as_ref().map(|p| p.time_ms), Some(200));
+        assert_eq!(st.state, HostStateKind::Ready);
+    }
+
+    #[test]
+    fn five_invalid_pose_replies_error_and_stop() {
+        let (host, mut rx) = ready_host_with_tx();
+        for i in 0..u64::from(MAX_INVALID_STREAK) {
+            let time_ms = 100 + i;
+            host.sample(time_ms, serde_json::json!({ "pose": "Front" }));
+            let sent = rx.try_recv().expect("sample line goes out for every try");
+            assert!(
+                sent.contains(&format!("\"time_ms\":{time_ms}")),
+                "sent {sent}"
+            );
+            // A pose with a mismatched time_ms: rejected, in-flight slot released for the next try.
+            host.on_stdout_line(
+                "s1",
+                &pose_json(serde_json::json!({ "time_ms": time_ms + 1 })),
+            );
+        }
+        let st = host.inner.lock().unwrap();
+        assert_eq!(st.invalid_streak, MAX_INVALID_STREAK);
+        assert_eq!(st.state, HostStateKind::Error);
+        assert!(st
+            .reason
+            .as_deref()
+            .unwrap_or("")
+            .contains("invalid frames"));
+        drop(st);
+        assert_eq!(rx.try_recv().unwrap(), "{\"type\":\"stop\"}");
+    }
+
+    #[test]
+    fn qa_flag_parsing() {
+        assert!(!qa_flag_from(None));
+        assert!(!qa_flag_from(Some("")));
+        assert!(!qa_flag_from(Some("0")));
+        assert!(!qa_flag_from(Some("off")));
+        for on in ["1", "true", "TRUE", " yes ", "on"] {
+            assert!(qa_flag_from(Some(on)), "{on} must enable the QA log");
+        }
     }
 }
