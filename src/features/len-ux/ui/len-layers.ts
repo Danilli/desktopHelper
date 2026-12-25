@@ -13,12 +13,12 @@
  * hidden by default (F-05) and returns only through the `showRail` opt-in.
  */
 
+import type { LenState, LenStatusFrame } from "../../../contract/len-events";
+import { t } from "../../../ui/i18n";
 import { createHoldGate, HOLD_MS } from "../dispatcher/hold";
 import { bubbleLines, counterSeconds, tone } from "../dispatcher/status-text";
 import { type LenSnapshot, viewOf } from "../dispatcher/store";
 import type { ThoughtQueue } from "../dispatcher/thought-queue";
-import type { LenState, LenStatusFrame } from "../../../contract/len-events";
-import { t } from "../../../ui/i18n";
 import "./len-layers.css";
 
 export type RailActionId = "encourage" | "pat" | "praise" | "stop_turn" | "rest" | "dances";
@@ -91,9 +91,16 @@ const EDGE = 4;
 /** Status bubble gap above the head and size of its pointer diamond (both CSS px). */
 const BUBBLE_GAP = 40;
 const TAIL_SIZE = 14;
+/** Thought cloud beside the head: clearance from the head bone to the cloud's near (right) edge,
+ *  and its margin to the window / work-area edge (CSS px). The cloud's tail is on that near edge. */
+const CLOUD_HEAD_GAP = 56;
+const CLOUD_EDGE = 4;
+/** Head bone height under the hair top when only the silhouette is known (measured: 48 px). */
+const HEAD_BONE_DY = 48;
 /** Fallback heights when layout is not readable (jsdom / display:none). */
 const RAIL_FALLBACK_QTY = 376;
 const BUBBLE_FALLBACK_H = 44;
+const CLOUD_FALLBACK_H = 34;
 /** Default idle status-bubble peek after a tap (ms) when the config omits or breaks the value. */
 export const STATUS_PEEK_DEFAULT_MS = 4000;
 const STATUS_PEEK_MIN_MS = 1000;
@@ -212,6 +219,34 @@ function bubblePosition(
   const tail = top + sbH <= hairTop - 8 ? "bottom" : "top";
   const tailX = clamp(cx - left - TAIL_SIZE / 2, 8, sbW - TAIL_SIZE - 8);
   return { left, top, tail, tailX };
+}
+
+interface CloudPlacement {
+  left: number;
+  top: number;
+}
+
+/**
+ * Thought cloud beside the head (guide: «a cloud beside her head»): its near edge sits
+ * CLOUD_HEAD_GAP left of the head bone and its middle at the head bone's height, so the tail on
+ * that edge points at the head. Below the hair top by the gap, the cloud clears the hair, and the
+ * status bubble hangs 40 px above the hair — the cloud never covers either. Without the head bone
+ * it falls back to the silhouette centre and the measured head height under the hair top.
+ */
+function cloudPosition(
+  g: LenLayerGeometry,
+  cloudW: number,
+  cloudH: number,
+  wa: Box,
+): CloudPlacement | null {
+  const { silhouette: s, head } = g;
+  const cx = head ? head.x : s ? (s.left + s.right) / 2 : null;
+  const cy = head ? head.y : s ? s.top + HEAD_BONE_DY : null;
+  if (cx === null || cy === null || !(cloudW > 0) || !(cloudH > 0)) return null;
+  return {
+    left: clamp(cx - CLOUD_HEAD_GAP - cloudW, wa.left + CLOUD_EDGE, wa.right - CLOUD_EDGE - cloudW),
+    top: clamp(cy - cloudH / 2, wa.top + CLOUD_EDGE, wa.bottom - CLOUD_EDGE - cloudH),
+  };
 }
 
 const RAIL: ReadonlyArray<{ id: RailActionId; icon: string; tip: string } | { sep: true }> = [
@@ -550,10 +585,13 @@ export function createLenLayers(deps: LenLayersDeps): LenLayers {
     if (!st || st.state !== "idle") return;
     const deadline = minHold ? minHold.until : peekUntil;
     if (deadline === null || deadline === undefined) return;
-    wakeTimer = setTimeoutImpl(() => {
-      wakeTimer = null;
-      tick();
-    }, Math.max(0, deadline - n));
+    wakeTimer = setTimeoutImpl(
+      () => {
+        wakeTimer = null;
+        tick();
+      },
+      Math.max(0, deadline - n),
+    );
   }
 
   function setBubbleVisible(visible: boolean): void {
@@ -817,6 +855,13 @@ export function createLenLayers(deps: LenLayersDeps): LenLayers {
       }
     }
     relayoutPanel();
+    // The cloud follows the head on its own: it must land even while the bubble is hidden.
+    const cloudH = cloud.offsetHeight || CLOUD_FALLBACK_H;
+    const cloudPos = cloudPosition(g, cloud.offsetWidth, cloudH, wa);
+    if (cloudPos) {
+      setStyle(cloud, "left", `${Math.round(cloudPos.left)}px`);
+      setStyle(cloud, "top", `${Math.round(cloudPos.top)}px`);
+    }
     const sbH = sb.offsetHeight || BUBBLE_FALLBACK_H;
     const pos = bubblePosition(g, sb.offsetWidth, sbH, wa);
     if (!pos) return;
