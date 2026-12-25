@@ -26,6 +26,7 @@
     "allow-app-started-at",
     "allow-capture-screen",
     "allow-capture-screen-at",
+    "allow-monitor-index-at",
     "allow-import-vrm-file",
     "allow-read-user-config",
     "allow-write-user-config",

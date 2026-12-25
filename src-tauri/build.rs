@@ -13,6 +13,7 @@ const COMMANDS: &[&str] = &[
     "app_started_at",
     "capture_screen",
     "capture_screen_at",
+    "monitor_index_at",
     "import_vrm_file",
     "read_user_config",
     "write_user_config",

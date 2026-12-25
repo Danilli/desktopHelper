@@ -13,6 +13,20 @@ import { afterEach, describe, expect, it, vi } from "vitest";
 import type { ScreenSource } from "../../../contract";
 import { createTauriScreenCapturer, createTauriScreenSourceProvider } from "./tauri-screen";
 
+// The geometry adapter reads the real window's outer frame and backing scale; resolveAuto tests
+// feed them per case (physical px, like Tauri returns on Windows).
+const win = vi.hoisted(() => ({
+  outerPosition: vi.fn(),
+  outerSize: vi.fn(),
+  scaleFactor: vi.fn(),
+}));
+vi.mock("@tauri-apps/api/window", () => ({
+  availableMonitors: vi.fn(async () => []),
+  cursorPosition: vi.fn(async () => ({ x: 0, y: 0 })),
+  getCurrentWindow: vi.fn(() => win),
+  primaryMonitor: vi.fn(async () => null),
+}));
+
 // ─── createTauriScreenSourceProvider ──────────────────────────────────────────
 
 describe("createTauriScreenSourceProvider — DTO mapping", () => {
@@ -199,5 +213,61 @@ describe("Tauri point capture", () => {
     await expect(
       createTauriScreenCapturer(1280, invoke).captureAt({ x: 10, y: 20 }, 1),
     ).resolves.toBeNull();
+  });
+});
+
+describe("createTauriScreenCapturer — resolveAuto (auto: screen with the avatar)", () => {
+  afterEach(() => {
+    vi.unstubAllGlobals();
+    vi.clearAllMocks();
+  });
+
+  const MONITORS = [
+    { index: 0, name: "Unknown Monitor 65655", width: 1920, height: 1080, isPrimary: true },
+    { index: 1, name: "24MP55", width: 2560, height: 1440, isPrimary: false },
+  ];
+
+  it("picks display 1 when the avatar window sits on the second display", async () => {
+    vi.stubGlobal("navigator", { platform: "Win32" });
+    // Tester's stand: window outer frame [2038.4, 228, 476, 712] in screen points on a 1.25 display,
+    // i.e. physical (2548, 285) 595×890 as Tauri reports it.
+    win.outerPosition.mockResolvedValue({ x: 2548, y: 285 });
+    win.outerSize.mockResolvedValue({ width: 595, height: 890 });
+    win.scaleFactor.mockResolvedValue(1.25);
+    const invoke = vi.fn();
+    invoke.mockImplementation(async (cmd: string) => {
+      if (cmd === "list_screen_sources") return MONITORS;
+      if (cmd === "monitor_index_at") return 1;
+      return null;
+    });
+
+    const capturer = createTauriScreenCapturer(undefined, invoke);
+    await expect(capturer.resolveAuto?.()).resolves.toEqual({
+      kind: "monitor",
+      index: 1,
+      label: "24MP55",
+    });
+    // Window centre (2276.4, 584) screen points × 1.25 = physical px the OS hit-test reads.
+    expect(invoke).toHaveBeenCalledWith("monitor_index_at", { x: 2846, y: 730 });
+  });
+
+  it("falls back to the primary display when the lookup is refused (ACL or no display)", async () => {
+    vi.stubGlobal("navigator", { platform: "Win32" });
+    win.outerPosition.mockResolvedValue({ x: 2548, y: 285 });
+    win.outerSize.mockResolvedValue({ width: 595, height: 890 });
+    win.scaleFactor.mockResolvedValue(1.25);
+    const invoke = vi.fn();
+    invoke.mockImplementation(async (cmd: string) => {
+      if (cmd === "list_screen_sources") return MONITORS;
+      if (cmd === "monitor_index_at") throw new Error("monitor_index_at not allowed");
+      return null;
+    });
+
+    const capturer = createTauriScreenCapturer(undefined, invoke);
+    await expect(capturer.resolveAuto?.()).resolves.toEqual({
+      kind: "monitor",
+      index: 0,
+      label: "Unknown Monitor 65655",
+    });
   });
 });

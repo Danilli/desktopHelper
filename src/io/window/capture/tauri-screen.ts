@@ -113,11 +113,18 @@ export function createTauriScreenCapturer(
         },
         monitorIndexAt: async (point, monitorScale) => {
           const at = toCapturePoint(point, monitorScale);
-          const index = await invoke<number | null>("monitor_index_at", {
-            x: Math.round(at.x),
-            y: Math.round(at.y),
-          });
-          return typeof index === "number" ? index : null;
+          try {
+            const index = await invoke<number | null>("monitor_index_at", {
+              x: Math.round(at.x),
+              y: Math.round(at.y),
+            });
+            return typeof index === "number" ? index : null;
+          } catch (error) {
+            // A refused command (missing manifest/capability entry) must not fall back to the primary
+            // display in silence: the WARN names the cause instead of leaving "auto" looking applied.
+            log.warn("auto_monitor_lookup_failed", { error: String(error) });
+            return null;
+          }
         },
         listMonitors: () => createTauriScreenSourceProvider(invoke).listMonitors(),
       });
