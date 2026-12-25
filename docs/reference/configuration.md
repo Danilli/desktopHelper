@@ -273,7 +273,7 @@ The **Window push-back** switch on **Motion and desktop** is the per-device swit
 
 ### Len user overrides
 
-The Лен page and the Len build store their differences in `<app data>/configs/user.json` (`%APPDATA%\com.yui.desktop\configs\user.json` on Windows). Shipped `configs/*.json` are never rewritten.
+The Поведение page and the Len build store their differences in `<app data>/configs/user.json` (`%APPDATA%\com.yui.desktop\configs\user.json` on Windows). Shipped `configs/*.json` are never rewritten.
 
 | Key | Meaning |
 | --- | --- |
@@ -289,7 +289,7 @@ The file is written atomically through a temporary file and capped at 64 KiB. Th
 
 ## Reactions
 
-`configs/reactions.json` defines the six click zones, the reaction rules, their conditions, and the hidden pat charge. Its keys, grammar, and the cards on Settings › Лен are in [Reactions](reactions.md).
+`configs/reactions.json` defines the six click zones, the reaction rules, their conditions, and the hidden pat charge. Its keys, grammar, and the cards on Settings › Поведение are in [Reactions](reactions.md).
 
 ## Hotkeys
 

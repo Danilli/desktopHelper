@@ -2,7 +2,7 @@
 
 `configs/reactions.json` defines what a click, a pat, or an action button does to her face, motion, and speech bubble, locally and without a backend turn.
 
-The file is validated at load and hot-reloaded. A file with any error is refused and the previous valid version stays live. The Settings › Лен page edits the same rules through `user.json` ([Len user overrides](configuration.md#len-user-overrides)).
+The file is validated at load and hot-reloaded. A file with any error is refused and the previous valid version stays live. The Settings › Поведение page edits the same rules through `user.json` ([Len user overrides](configuration.md#len-user-overrides)).
 
 ## File shape
 
@@ -121,9 +121,9 @@ count("action.praise") >= 4 and recent("action.praise", 60000) >= 3
 zone == "head" and chance(0.25)
 ```
 
-## Settings › Лен cards
+## Settings › Поведение cards
 
-The Лен page shows the shipped rules as fourteen cards. A `pat.*` rule and its `action.pat.*` twin with the same condition and effect collapse into one card that writes both ids.
+The Поведение page shows the shipped rules as fourteen cards. A `pat.*` rule and its `action.pat.*` twin with the same condition and effect collapse into one card that writes both ids.
 
 | Card | Rule ids | Trigger |
 | --- | --- | --- |
@@ -142,7 +142,7 @@ The Лен page shows the shipped rules as fourteen cards. A `pat.*` rule and it
 | Похвалить · перебор | `action.praise.shy` | Action `praise`, four or more in total and three in a minute |
 | Отдохнуть | `action.rest` | Action `rest` |
 
-The hidden pat charge adds one on each pat and on each `pat` action, and decays after `decay_ms`. A panic resets it. The Лен page does not show it.
+The hidden pat charge adds one on each pat and on each `pat` action, and decays after `decay_ms`. A panic resets it. The Поведение page does not show it.
 
 ## Runtime behaviour
 

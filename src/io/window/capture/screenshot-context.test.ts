@@ -8,14 +8,17 @@
  */
 
 import { describe, expect, it } from "vitest";
-import type { ScreenshotSettings } from "../../../settings/capture/screenshot-settings";
-import { buildScreenshotBlock, type ScreenCapture } from "./screenshot-context";
+import {
+  buildScreenshotBlock,
+  type ScreenCapture,
+  type ScreenshotBlockSettings,
+} from "./screenshot-context";
 
 const BASE_SOURCE = { kind: "monitor" as const, index: 0 };
 
 describe("buildScreenshotBlock — disabled", () => {
   it("returns undefined when enabled=false regardless of capture", () => {
-    const settings: ScreenshotSettings = {
+    const settings: ScreenshotBlockSettings = {
       enabled: false,
       allowRequests: false,
       source: BASE_SOURCE,
@@ -30,7 +33,7 @@ describe("buildScreenshotBlock — disabled", () => {
 
 describe("buildScreenshotBlock — enabled, no capture", () => {
   it("returns {enabled:true, source} with no image fields", () => {
-    const settings: ScreenshotSettings = {
+    const settings: ScreenshotBlockSettings = {
       enabled: true,
       allowRequests: false,
       source: { kind: "monitor", index: 1, label: "메인" },
@@ -42,7 +45,7 @@ describe("buildScreenshotBlock — enabled, no capture", () => {
 
 describe("buildScreenshotBlock — enabled, with capture", () => {
   it("carries the pixels and drops the capture dimensions no consumer reads", () => {
-    const settings: ScreenshotSettings = {
+    const settings: ScreenshotBlockSettings = {
       enabled: true,
       allowRequests: false,
       source: { kind: "monitor", index: 0 },
@@ -59,7 +62,7 @@ describe("buildScreenshotBlock — enabled, with capture", () => {
   });
 
   it("states a blocked capture without an image", () => {
-    const settings: ScreenshotSettings = {
+    const settings: ScreenshotBlockSettings = {
       enabled: true,
       allowRequests: false,
       source: { kind: "monitor", index: 0, label: "Built-in Retina Display" },
@@ -74,7 +77,7 @@ describe("buildScreenshotBlock — enabled, with capture", () => {
 
   it("source in result matches settings.source (not mutated)", () => {
     const source = { kind: "monitor" as const, index: 2, label: "외부" };
-    const settings: ScreenshotSettings = { enabled: true, allowRequests: false, source };
+    const settings: ScreenshotBlockSettings = { enabled: true, allowRequests: false, source };
     const capture: ScreenCapture = {
       data_url: "data:image/png;base64,test",
     };

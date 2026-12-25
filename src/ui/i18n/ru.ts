@@ -351,7 +351,7 @@ const ru: Record<string, string> = {
   "tabs.perms": "Разрешения",
   "tabs.plugins": "Плагины",
   "tabs.motion": "Движения и рабочий стол",
-  "tabs.len": "Лен",
+  "tabs.len": "Поведение",
   "rail.group_character": "Этот персонаж",
   "rail.group_app": "Все персонажи",
   "search.placeholder": "Поиск по настройкам",
@@ -683,6 +683,9 @@ const ru: Record<string, string> = {
   "screenshot.label": "Прикреплять скриншот",
   "screenshot.source_label": "Какой экран отправлять",
   "screenshot.source_aria": "Какой экран отправлять",
+  "screenshot.source_auto": "Авто (экран с аватаром)",
+  "screenshot.source_auto_sub":
+    "Снимает экран, где сейчас окно аватара, и следует за ней при переносе на другой экран",
   "screenshot.monitor_primary": "Основной",
   "screenshot.display": "Экран {n}",
   "screenshot.agent_note":
@@ -884,8 +887,6 @@ const ru: Record<string, string> = {
   "neuro_motion.state_error": "Ошибка",
   "neuro_motion.retry": "Повторить",
   "neuro_motion.stderr_tail": "Хвост stderr продюсера",
-  "neuro_motion.save": "Сохранить",
-  "neuro_motion.saved": "Сохранено",
   "neuro_motion.save_error": "Не удалось сохранить",
   "neuro_motion.notice": "Веса и инференс OpenANI-1: Apache-2.0 · продюсер OpenANImates: MIT",
   "neuro_motion.build": "YUI {version} · сборка {build}",

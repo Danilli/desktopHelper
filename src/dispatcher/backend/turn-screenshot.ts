@@ -12,6 +12,7 @@ import type { ScreenSource } from "../../contract";
 import {
   buildScreenshotBlock,
   type ScreenCapture,
+  type ScreenshotBlockSettings,
 } from "../../io/window/capture/screenshot-context";
 import type { ScreenshotSettings } from "../../settings/capture/screenshot-settings";
 import type { ScreenshotResult } from "./context-builder";
@@ -27,13 +28,40 @@ export interface TurnScreenshotInput {
   maxTurnBytes: number | undefined;
   /** Performs the capture; called only when the pixels have somewhere to go. */
   capture: (source: ScreenSource) => Promise<ScreenCapture | "blocked" | null>;
+  /**
+   * The display holding the avatar, for `source.kind === "auto"`. Absent or failing, the primary
+   * display is used, so an auto source never blocks a turn.
+   */
+  resolveAuto?: () => Promise<ScreenSource>;
 }
 
+/** The last-resort auto display when nothing can tell where the avatar is: monitor 0. */
+const AUTO_FALLBACK: ScreenSource = { kind: "monitor", index: 0 };
+
 export async function resolveTurnScreenshot(input: TurnScreenshotInput): Promise<ScreenshotResult> {
-  const { settings, onUnsupported, isWebSocket, maxTurnBytes, capture } = input;
+  const { onUnsupported, isWebSocket, maxTurnBytes, capture, resolveAuto } = input;
+  const base = input.settings;
 
   // Switch off: no capture and no source line (AC-ARCH-53 `omitted:disabled`).
-  if (!settings.enabled) return { outcome: "omitted:disabled" };
+  if (!base.enabled) return { outcome: "omitted:disabled" };
+
+  // "Auto (the screen with the avatar)": resolve the display once, before anything that carries
+  // a source — the capture and the source line both name the display it chose.
+  let source: ScreenSource;
+  if (base.source.kind === "auto") {
+    try {
+      source = (await resolveAuto?.()) ?? AUTO_FALLBACK;
+    } catch {
+      source = AUTO_FALLBACK;
+    }
+  } else {
+    source = base.source;
+  }
+  const settings: ScreenshotBlockSettings = {
+    enabled: base.enabled,
+    allowRequests: base.allowRequests,
+    source,
+  };
 
   // A WS backend that stated no limit cannot take an image: default `omit` skips the capture so
   // xcap is not spent on pixels nobody accepts; `legacy_source_line` keeps the old line only.

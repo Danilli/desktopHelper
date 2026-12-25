@@ -43,7 +43,7 @@ With a Len backend connected, a status bubble above her head shows what Len is d
 
 Middle-click opens a small actions panel with six tiles: encourage, pat, praise, stop the turn, rest, dances, and an emergency STOP. Hold СТОП for 1.5 seconds, or press `Ctrl+Alt+Shift+S` from any app, to cut Len's hands off; hold **Вернуть руки** to resume.
 
-The phrases, reactions, and her avatar scale are on Settings › **Лен** ([Len UX](len-ux.md)). The **Танцы** entry opens a window that plays the built-in dance clips and your own `.vrma` files with matching music ([Dances](dances.md)).
+The phrases, reactions, and her avatar scale are on Settings › **Поведение** ([Len UX](len-ux.md)). The **Танцы** entry opens a window that plays the built-in dance clips and your own `.vrma` files with matching music ([Dances](dances.md)).
 
 ## Your coding agents
 
@@ -61,7 +61,9 @@ Her backend agent runs the routine; she is the face of it. Ask her to start a 25
 
 A reminder can reach you as a spoken turn at its time, or wait quietly while you are in **Rest** or **Focus** and arrive when you are back. An item that needs a decision, such as a schedule conflict, becomes a **Thread** you open from the chip.
 
-Ask her to look at your screen, or to read a page you are signed in to in [ego lite](https://github.com/yw0nam/YUI/blob/main/plugins/browser/README.md). The skill tells her to ask you before she sends, submits, or pays anything; YUI itself does not gate each page action. When a job needs a local app, she proposes a plugin for it and you decide.
+Ask her to look at your screen, or to read a page you are signed in to in [ego lite](https://github.com/yw0nam/YUI/blob/main/plugins/browser/README.md). On Permissions › **Screen to send**, **Авто (экран с аватаром)** attaches the display her window is on and follows her to another display when you move her; picking a display fixes the screen instead.
+
+The skill tells her to ask you before she sends, submits, or pays anything; YUI itself does not gate each page action. When a job needs a local app, she proposes a plugin for it and you decide.
 
 The skills behind these routines are in the [skills folder](https://github.com/yw0nam/YUI/blob/main/skills/README.md).
 

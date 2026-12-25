@@ -9,6 +9,7 @@ import { defaultNeuroMotionConfig } from "../../../../config/user-config";
 import type { Logger } from "../../../../logger";
 import { createLipsyncSettings } from "../../../../settings/avatar/lipsync-settings";
 import { createNeuroMotionSettings } from "../../../../settings/avatar/neuro-motion-settings";
+import type { NeuroConfigPatch } from "../../../../settings/avatar/neuro-motion-user-sync";
 import {
   createOpenaniStatusStore,
   type OpenaniStatusStore,
@@ -137,10 +138,10 @@ describe("Motion page — OpenANI-1 panel", () => {
     await within(page.el).findByLabelText("Python executable");
   });
 
-  it("loads path/args from user.json, edits preset and fidelity, and saves back", async () => {
+  it("loads path/args from user.json and applies every field on change without a Save button", async () => {
     setLocale("en");
     const status = createOpenaniStatusStore();
-    const saveConfig = vi.fn(async (_next: NeuroMotionConfig) => {});
+    const saveConfig = vi.fn(async (_patch: NeuroConfigPatch) => {});
     const config: NeuroMotionConfig = {
       ...defaultNeuroMotionConfig(),
       program: "D:\\venv\\python.exe",
@@ -159,8 +160,18 @@ describe("Motion page — OpenANI-1 panel", () => {
     expect(program.value).toBe("D:\\venv\\python.exe");
     const args = within(page.el).getByLabelText("Arguments (one per line)") as HTMLTextAreaElement;
     expect(args.value).toBe("producer.py\n--avatar\n{avatar}");
+    // No Save button: every field is applied by its own change.
+    expect(within(page.el).queryByRole("button", { name: "Save" })).toBeNull();
 
     act(() => fireEvent.change(program, { target: { value: "D:\\new\\python.exe" } }));
+    // The text field writes user.json after the typing pause, with no button to press.
+    await waitFor(() =>
+      expect(saveConfig).toHaveBeenLastCalledWith({
+        program: "D:\\new\\python.exe",
+        args: ["producer.py", "--avatar", "{avatar}"],
+      }),
+    );
+
     const preset = within(page.el).getByLabelText("Motion preset") as HTMLSelectElement;
     act(() => fireEvent.change(preset, { target: { value: "lively" } }));
     expect(neuroMotionSettings.get().motion_preset).toBe("lively");
@@ -169,15 +180,14 @@ describe("Motion page — OpenANI-1 panel", () => {
     act(() => fireEvent.click(speech));
     expect(neuroMotionSettings.get().speech).toBe(false);
 
-    act(() => fireEvent.click(within(page.el).getByRole("button", { name: "Save" })));
-    await waitFor(() => expect(saveConfig).toHaveBeenCalledTimes(1));
-    const saved = saveConfig.mock.calls[0]![0];
-    expect(saved.program).toBe("D:\\new\\python.exe");
-    expect(saved.args).toEqual(["producer.py", "--avatar", "{avatar}"]);
-    expect(saved.motion_preset).toBe("lively");
-    expect(saved.fidelity.speech).toBe(false);
-    // Untouched fields survive the save.
-    expect(saved.idle).toEqual(config.idle);
-    expect(saved.timing).toEqual(config.timing);
+    // The args field saves its own edit on blur (the leaving-the-field flush).
+    act(() => fireEvent.change(args, { target: { value: "producer.py\n--style 12" } }));
+    act(() => fireEvent.blur(args));
+    await waitFor(() =>
+      expect(saveConfig).toHaveBeenLastCalledWith({
+        program: "D:\\new\\python.exe",
+        args: ["producer.py", "--style 12"],
+      }),
+    );
   });
 });

@@ -1,5 +1,5 @@
 /**
- * The «Лен» tab view (82 §2): three segments over one draft — Фразы (local replica lines),
+ * The «Поведение» tab view (82 §2): three segments over one draft — Фразы (local replica lines),
  * Реакции (13 action cards) and Аватар (60–120 % slider, pose-change speeds and a live preview
  * note). All state and validation live in len-page.ts / len-model.ts; this file only draws them.
  */

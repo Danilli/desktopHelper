@@ -1,14 +1,17 @@
 /** Settings → Motion: OpenANI-1 path/args, live host status with Retry, preset and fidelity fields. */
 
-import { useEffect, useState, useSyncExternalStore } from "react";
+import { useEffect, useRef, useState, useSyncExternalStore } from "react";
 import type { NeuroMotionConfig, NeuroMotionPreset } from "../../../../config/user-config";
 import type { Logger } from "../../../../logger";
+import type { NeuroConfigPatch } from "../../../../settings/avatar/neuro-motion-user-sync";
 import { t } from "../../../../ui/i18n";
 import type { NeuroMotionPort } from "./motion-ports";
 import type { OpenaniUiPort } from "./openani-ui-port";
 
 const PRESETS: readonly NeuroMotionPreset[] = ["calm", "lively", "weight-shift"];
 const FIDELITY_KEYS = ["face", "gestures", "speech"] as const;
+/** Text fields write user.json after a typing pause: one edit is one write instead of one per key. */
+const TEXT_SAVE_DELAY_MS = 400;
 const STATE_KEYS: Record<string, string> = {
   off: "neuro_motion.state_off",
   starting: "neuro_motion.state_starting",
@@ -26,8 +29,9 @@ interface NeuroSettingsPanelProps {
 export function NeuroSettingsPanel({ openani, neuro, log }: NeuroSettingsPanelProps) {
   const [draft, setDraft] = useState<NeuroMotionConfig | null>(null);
   const [argsText, setArgsText] = useState("");
-  const [notice, setNotice] = useState<"saved" | "error" | null>(null);
-  const [saving, setSaving] = useState(false);
+  const [error, setError] = useState(false);
+  const saveTimer = useRef<ReturnType<typeof setTimeout> | null>(null);
+  const pendingText = useRef<{ program: string; args: string[] } | null>(null);
   const status = useSyncExternalStore(openani.status.subscribe, openani.status.get);
   const stored = neuro?.current?.();
 
@@ -43,7 +47,7 @@ export function NeuroSettingsPanel({ openani, neuro, log }: NeuroSettingsPanelPr
       .catch((err) => {
         if (!alive) return;
         log.warn("neuro_config_load_failed", { error: String(err) });
-        setNotice("error");
+        setError(true);
       });
     return () => {
       alive = false;
@@ -59,35 +63,71 @@ export function NeuroSettingsPanel({ openani, neuro, log }: NeuroSettingsPanelPr
 
   function patchDraft(patch: Partial<NeuroMotionConfig>): void {
     setDraft((prev) => (prev ? { ...prev, ...patch } : prev));
-    setNotice(null);
+    setError(false);
   }
 
-  async function save(): Promise<void> {
-    if (!draft || saving) return;
-    const args = argsText
-      .split(/\r?\n/)
-      .map((line) => line.trim())
-      .filter((line) => line.length > 0);
-    const next: NeuroMotionConfig = {
-      ...draft,
-      program: draft.program.trim(),
-      args,
-      motion_preset: preset,
-      fidelity,
-    };
-    setSaving(true);
+  // Every field applies as it changes (no Save button): the preset and fidelity go through the neuro
+  // store, which writes user.json, and the two text fields are written on blur or after a typing pause.
+  async function persist(patch: NeuroConfigPatch): Promise<void> {
     try {
-      await openani.saveConfig(next);
-      neuro?.setPreset?.(preset);
-      setDraft(next);
-      setNotice("saved");
-      log.info("neuro_config_saved", { preset, args: args.length });
+      await openani.saveConfig(patch);
+      setError(false);
     } catch (err) {
-      setNotice("error");
+      setError(true);
       log.warn("neuro_config_save_failed", { error: String(err) });
-    } finally {
-      setSaving(false);
     }
+  }
+
+  function persistText(): void {
+    if (saveTimer.current !== null) {
+      clearTimeout(saveTimer.current);
+      saveTimer.current = null;
+    }
+    const next = pendingText.current;
+    pendingText.current = null;
+    if (!next) return;
+    log.info("neuro_config_saved", { args: next.args.length });
+    void persist({ program: next.program.trim(), args: next.args });
+  }
+
+  function queueText(program: string, text: string): void {
+    pendingText.current = {
+      program,
+      args: text
+        .split(/\r?\n/)
+        .map((line) => line.trim())
+        .filter((line) => line.length > 0),
+    };
+    if (saveTimer.current !== null) clearTimeout(saveTimer.current);
+    saveTimer.current = setTimeout(persistText, TEXT_SAVE_DELAY_MS);
+  }
+
+  // A pending text edit is written when the panel closes, so typing then leaving loses nothing.
+  useEffect(
+    () => () => {
+      if (saveTimer.current !== null) {
+        clearTimeout(saveTimer.current);
+        saveTimer.current = null;
+      }
+      const next = pendingText.current;
+      pendingText.current = null;
+      if (next) {
+        void openani.saveConfig({ program: next.program.trim(), args: next.args }).catch(() => {});
+      }
+    },
+    [openani],
+  );
+
+  function applyPreset(next: NeuroMotionPreset): void {
+    patchDraft({ motion_preset: next });
+    if (neuro?.setPreset) neuro.setPreset(next);
+    else void persist({ motion_preset: next });
+  }
+
+  function applyFidelity(key: (typeof FIDELITY_KEYS)[number], on: boolean): void {
+    patchDraft({ fidelity: { ...fidelity, [key]: on } });
+    if (neuro?.setFidelity) neuro.setFidelity(key, on);
+    else void persist({ fidelity: { [key]: on } });
   }
 
   // N-01: ignore a stale tail from the previous run once the host reports off.
@@ -144,7 +184,12 @@ export function NeuroSettingsPanel({ openani, neuro, log }: NeuroSettingsPanelPr
             autoComplete="off"
             value={draft?.program ?? ""}
             disabled={!draft}
-            onChange={(e) => patchDraft({ program: e.currentTarget.value })}
+            onChange={(e) => {
+              const program = e.currentTarget.value;
+              patchDraft({ program });
+              queueText(program, argsText);
+            }}
+            onBlur={persistText}
           />
         </label>
         <label className="yui-neuro-panel__field" htmlFor="yui-neuro-args">
@@ -157,9 +202,12 @@ export function NeuroSettingsPanel({ openani, neuro, log }: NeuroSettingsPanelPr
             value={argsText}
             disabled={!draft}
             onChange={(e) => {
-              setArgsText(e.currentTarget.value);
-              setNotice(null);
+              const text = e.currentTarget.value;
+              setArgsText(text);
+              setError(false);
+              queueText(draft?.program ?? "", text);
             }}
+            onBlur={persistText}
           />
         </label>
         <div className="yui-neuro-panel__field">
@@ -169,11 +217,7 @@ export function NeuroSettingsPanel({ openani, neuro, log }: NeuroSettingsPanelPr
             className="yui-neuro-panel__select"
             value={preset}
             disabled={!draft}
-            onChange={(e) => {
-              const next = e.currentTarget.value as NeuroMotionPreset;
-              patchDraft({ motion_preset: next });
-              neuro?.setPreset?.(next);
-            }}
+            onChange={(e) => applyPreset(e.currentTarget.value as NeuroMotionPreset)}
           >
             {PRESETS.map((p) => (
               <option key={p} value={p}>
@@ -189,36 +233,17 @@ export function NeuroSettingsPanel({ openani, neuro, log }: NeuroSettingsPanelPr
               <input
                 type="checkbox"
                 checked={fidelity[key]}
-                onChange={(e) => {
-                  const on = e.currentTarget.checked;
-                  patchDraft({ fidelity: { ...fidelity, [key]: on } });
-                  neuro?.setFidelity?.(key, on);
-                }}
+                onChange={(e) => applyFidelity(key, e.currentTarget.checked)}
               />
               <span>{t(`neuro_motion.fidelity_${key}`)}</span>
             </label>
           ))}
         </fieldset>
-        <div className="yui-neuro-panel__actions">
-          <button
-            type="button"
-            className="yui-neuro-panel__save"
-            onClick={() => {
-              void save();
-            }}
-            disabled={!draft || saving}
-          >
-            {t("neuro_motion.save")}
-          </button>
-          {notice === "saved" ? (
-            <span className="yui-neuro-panel__notice">{t("neuro_motion.saved")}</span>
-          ) : null}
-          {notice === "error" ? (
-            <span className="yui-neuro-panel__notice yui-neuro-panel__notice--error">
-              {t("neuro_motion.save_error")}
-            </span>
-          ) : null}
-        </div>
+        {error ? (
+          <span className="yui-neuro-panel__notice yui-neuro-panel__notice--error" role="alert">
+            {t("neuro_motion.save_error")}
+          </span>
+        ) : null}
         <p className="yui-neuro-panel__license">{t("neuro_motion.notice")}</p>
         {/* DOC-04: the running build, so a stand screenshot names its commit and UTC build date. */}
         <p className="yui-neuro-panel__license" data-build-id={__YUI_BUILD_ID__}>

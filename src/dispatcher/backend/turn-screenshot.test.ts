@@ -111,3 +111,42 @@ describe("resolveTurnScreenshot — capture outcomes", () => {
     expect(result).toEqual({ outcome: "omitted:capture_error", reason: "capture_failed" });
   });
 });
+
+describe("resolveTurnScreenshot — auto source", () => {
+  const AUTO: ScreenshotSettings = {
+    enabled: true,
+    allowRequests: false,
+    source: { kind: "auto" },
+  };
+
+  it("captures the display resolveAuto names and sends that display as the source", async () => {
+    const capture = vi.fn(async () => ({ data_url: "data:image/png;base64,AAA" }));
+    const display = { kind: "monitor" as const, index: 1, label: "Studio" };
+    const resolveAuto = vi.fn(async () => display);
+
+    const result = await resolveTurnScreenshot(input({ settings: AUTO, capture, resolveAuto }));
+
+    expect(resolveAuto).toHaveBeenCalledOnce();
+    expect(capture).toHaveBeenCalledWith(display);
+    expect(result).toEqual({
+      outcome: "attached",
+      screenshot: { enabled: true, source: display, data_url: "data:image/png;base64,AAA" },
+    });
+  });
+
+  it("falls back to the primary display (monitor 0) when the auto lookup fails", async () => {
+    const capture = vi.fn(async () => null);
+    const result = await resolveTurnScreenshot(
+      input({
+        settings: AUTO,
+        capture,
+        resolveAuto: async () => {
+          throw new Error("no window");
+        },
+      }),
+    );
+
+    expect(capture).toHaveBeenCalledWith({ kind: "monitor", index: 0 });
+    expect(result).toEqual({ outcome: "omitted:capture_error", reason: "capture_failed" });
+  });
+});

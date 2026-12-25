@@ -13,16 +13,16 @@ The settings window opens from **Settings…** in the tray menu or from **Settin
 | History | The conversation, session by session, on this device, with the context meter and delegated tasks; a reset keeps the earlier turns |
 | Together | Several characters at once, up to 4, with main always on; Relations off hides the sliders and keeps the stored values; Mood off hides her Mood and keeps the stored one |
 | Listening and bubble | Her ears and speech bubble: the speech recognition server and key, voice input, the Push to talk shortcut, Bubble display (Recede, Keep until dismissed, Voice only), and the pronunciation list (case-sensitive, longest word wins) |
-| Permissions | What she may see of your screen; both switches are off by default, and screen watch sends no pixels without Attach screenshot |
+| Permissions | What she may see of your screen; both switches are off by default, and screen watch sends no pixels without Attach screenshot. Under Attach screenshot, **Screen to send** starts with **Авто (экран с аватаром)** — the display her window is on, following her when moved to another display — then one entry per display |
 | Plugins | MCP servers and skills for every character's backend; install from the catalog, then Allow each one before it runs ([Plugins](plugins.md)) |
 | Proactive | When she speaks first, and the workflows she fires on demand ([Features](features.md#proactive-and-context)) |
 | Motion and desktop | How she enters on launch, moves, climbs, falls, and spends power; a motion you turn off drops out of her vocabulary. Also holds the **Window push-back** switch (`yui.window-sugar`) for a window that covers her seat |
-| Лен | Answers on touch and buttons, base phrases, and Len's size. Three segments: **Фразы**, **Реакции**, and **Аватар** ([Len UX](len-ux.md)) |
+| Поведение | Answers on touch and buttons, base phrases, and her size, for this character. Three segments: **Фразы**, **Реакции**, and **Аватар** ([Len UX](len-ux.md)) |
 | General | Language, Appearance, Text size, Your name, Developer Tools with the context inspector and the motion preview, and Help with its guides and First conversation Replay, for this device |
 
-## Len
+## Behavior
 
-The **Лен** page edits `user.json` overrides for this character's Len layer; the shipped files never change ([Len user overrides](../reference/configuration.md#len-user-overrides)).
+The **Поведение** page edits `user.json` overrides for this character's touch reactions and size; the shipped files never change ([Len user overrides](../reference/configuration.md#len-user-overrides)).
 
 **Фразы** lists the short bubble lines per reaction, up to 10 phrases of 80 characters each. An empty list keeps the rule silent. The greeting is not here; it lives on **Persona**.
 

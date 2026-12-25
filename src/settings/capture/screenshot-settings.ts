@@ -6,10 +6,13 @@
 import type { ScreenSource } from "../../contract";
 import { createPersistedStore, localStorageStore, type PersistedStorage } from "../persisted-store";
 
+/** The capture source the user picks: a concrete screen, or `auto` — the screen the avatar is on. */
+export type ScreenshotSource = ScreenSource | { kind: "auto" };
+
 export interface ScreenshotSettings {
   enabled: boolean;
   allowRequests: boolean;
-  source: ScreenSource;
+  source: ScreenshotSource;
 }
 
 export type ScreenshotStorage = PersistedStorage<ScreenshotSettings>;
@@ -20,10 +23,12 @@ const DEFAULT_SETTINGS: ScreenshotSettings = {
   source: { kind: "monitor", index: 0 },
 };
 
-function isScreenSource(v: unknown): v is ScreenSource {
+function isScreenshotSource(v: unknown): v is ScreenshotSource {
   if (v === null || typeof v !== "object") return false;
   const s = v as Record<string, unknown>;
   switch (s.kind) {
+    case "auto":
+      return true;
     case "monitor":
       return typeof s.index === "number" && Number.isInteger(s.index) && s.index >= 0;
     case "browser_tab":
@@ -40,7 +45,7 @@ function isValidSettings(v: unknown): v is ScreenshotSettings {
   const s = v as Record<string, unknown>;
   if (typeof s.enabled !== "boolean") return false;
   if (s.allowRequests !== undefined && typeof s.allowRequests !== "boolean") return false;
-  return isScreenSource(s.source);
+  return isScreenshotSource(s.source);
 }
 
 export function createScreenshotSettings(opts?: { storage?: ScreenshotStorage }) {
@@ -67,7 +72,7 @@ export function createScreenshotSettings(opts?: { storage?: ScreenshotStorage })
       core.commit({ ...core.current(), allowRequests });
     },
 
-    setSource(source: ScreenSource): void {
+    setSource(source: ScreenshotSource): void {
       core.commit({ ...core.current(), source });
     },
 

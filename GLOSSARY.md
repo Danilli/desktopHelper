@@ -498,7 +498,7 @@ _Avoid_: sender, emitter
 ### Configuration
 
 **Reaction zone**:
-A part of the character's body — head, shoulders, chest, hands, hips, or legs — that a click is matched against. Each zone plays its own local reaction and is edited on Settings › Лен.
+A part of the character's body — head, shoulders, chest, hands, hips, or legs — that a click is matched against. Each zone plays its own local reaction and is edited on Settings › Поведение.
 
 **Reaction rule**:
 One entry that says when a click, pat, or action button plays a given emotion, motion, and line. The shipped rules live in `configs/reactions.json`; the user's changes are kept in `user.json`.

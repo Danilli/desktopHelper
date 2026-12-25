@@ -412,8 +412,8 @@ export async function wireSettingsWindow(deps: {
       if (!springboneWriter.busy()) syncSpringboneStoreFromUser(loaded.config.springbone);
       return cfg;
     },
-    saveConfig: async (next) => {
-      await neuroWriter.write(next);
+    saveConfig: async (patch) => {
+      await neuroWriter.write(patch);
     },
   };
 
@@ -605,7 +605,7 @@ export async function wireSettingsWindow(deps: {
       motionsSection,
       pushToTalkRow,
       clearLocalAccess: () => localAccess.clearPreset(presetIdForWindow()),
-      // Len build (86 §B / 87) + the «Лен» tab (83/82).
+      // Len build (86 §B / 87) + the «Поведение» tab (83/82).
       hideSettings: true,
       lenSettings,
     });

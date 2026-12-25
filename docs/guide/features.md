@@ -14,7 +14,7 @@ Everything YUI does, grouped by area. [What she can do](capabilities.md) covers 
 | Camera | Auto-framing, zoom with the wheel, orbit with Shift+drag, and a reset to the front view |
 | Relations | Her feelings toward you and the other characters, set by hand or by the backend |
 | Len panel | A status bubble above her head in 10 states, with a thought cloud of the latest `len.thought` lines, up to 60 characters each and a full-text tooltip ([Len UX](len-ux.md)) |
-| Len settings | On Settings › Лен: the bubble phrases, the reaction cards, and her avatar scale from 60% to 120% ([Settings](settings.md#len)) |
+| Behavior settings | On Settings › Поведение: the bubble phrases, the reaction cards, and her avatar scale from 60% to 120% ([Settings](settings.md#behavior)) |
 
 The backend can pick all 10 emotions and the motions each character allows (8 shipped, plus the user's custom motions). Each emotion has a fallback.
 

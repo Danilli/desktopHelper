@@ -1,5 +1,5 @@
 /**
- * The «Лен» settings page controller (83 §1–§5, 82 §2): loads the shipped reactions base and the
+ * The «Поведение» settings page controller (83 §1–§5, 82 §2): loads the shipped reactions base and the
  * user's user.json, keeps one draft across the three segments (Фразы / Реакции / Аватар), and
  * saves the diff back to user.json only on «Сохранить». The React view is a thin renderer.
  */

@@ -471,7 +471,7 @@ export const ROWS: readonly SettingRow[] = [
       return source.kind === "monitor" ? source.index : null;
     },
     type: "number | null",
-    note: "null means a window or tab source and cannot be written",
+    note: "null means auto (her screen), a window or a tab source, and cannot be written",
     write: (stores, value) =>
       stores.screenshotSettings.setSource({ kind: "monitor", index: value as number }),
     ordinalKey: "screenshot.display",

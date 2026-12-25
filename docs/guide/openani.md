@@ -19,7 +19,7 @@ Full Apache-2.0 text and the OpenANI-1 NOTICE are in `third_party/openani-1/`.
 
 ## Settings
 
-Settings live in `configs/user.json` under `neuro_motion` and `springbone`. Both toggles default to off.
+Settings live in `configs/user.json` under `neuro_motion` and `springbone`. Both toggles default to off. The Motion page panel applies every field as it changes — there is no Save button: the preset and fidelity toggles go through the shared neuro store, and the program and arguments text fields are written after a typing pause or when you leave the field.
 
 | Field | Meaning |
 | --- | --- |

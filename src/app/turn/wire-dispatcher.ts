@@ -272,6 +272,7 @@ export function wireDispatcher(deps: {
           isWebSocket: isWebSocketApi(getEndpoints().chat_api),
           maxTurnBytes: webSocketClient?.getMaxTurnBytes(),
           capture: (source) => screenCapturer.capture(source),
+          resolveAuto: async () => screenCapturer.resolveAuto?.() ?? { kind: "monitor", index: 0 },
         }),
       getPrevious: previousTurn.get,
       getToolSwitches: () => turnTools().switches(),

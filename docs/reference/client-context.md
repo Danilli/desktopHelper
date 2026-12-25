@@ -260,6 +260,8 @@ The `yui.screenshot` settings hold two independent booleans. Both default to fal
 
 The selected `source` governs automatic attachment only.
 
+The **Авто (экран с аватаром)** choice is resolved before the turn: the source line and the pixels name the display holding her window (the primary display when it cannot be told), so the line below is always one of the three kinds.
+
 #### When the line appears
 
 The line is present only when automatic attachment is enabled (`screenshot.enabled`).

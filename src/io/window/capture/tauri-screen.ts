@@ -7,7 +7,8 @@ import { invoke as tauriInvoke } from "@tauri-apps/api/core";
 import type { ScreenPoint, ScreenSource } from "../../../contract";
 import { createLogger } from "../../../logger";
 import { isTauri } from "../../../tauri-env";
-import { toCapturePoint } from "../geometry/tauri-frame-window";
+import { screenWindow, toCapturePoint } from "../geometry/tauri-frame-window";
+import { resolveAutoMonitorSource } from "./auto-monitor";
 import {
   createBrowserScreenSourceProvider,
   type MonitorInfo,
@@ -97,6 +98,29 @@ export function createTauriScreenCapturer(
     capture(source: ScreenSource): Promise<ScreenCapture | "blocked" | null> {
       if (source.kind !== "monitor") return Promise.resolve(null);
       return captureWith("capture_screen", { index: source.index, maxEdge });
+    },
+    // The avatar is this window: its centre names the display through the OS point → monitor rule,
+    // so moving the window to another display moves the auto capture with it on the next turn.
+    resolveAuto(): Promise<ScreenSource> {
+      return resolveAutoMonitorSource({
+        windowCenter: async () => {
+          const win = screenWindow();
+          const [frame, scale] = await Promise.all([win.frame(), win.backingScale()]);
+          return {
+            point: { x: frame.x + frame.width / 2, y: frame.y + frame.height / 2 },
+            scale: scale > 0 ? scale : 1,
+          };
+        },
+        monitorIndexAt: async (point, monitorScale) => {
+          const at = toCapturePoint(point, monitorScale);
+          const index = await invoke<number | null>("monitor_index_at", {
+            x: Math.round(at.x),
+            y: Math.round(at.y),
+          });
+          return typeof index === "number" ? index : null;
+        },
+        listMonitors: () => createTauriScreenSourceProvider(invoke).listMonitors(),
+      });
     },
   };
 }

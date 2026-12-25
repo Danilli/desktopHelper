@@ -182,3 +182,18 @@ describe("createScreenshotSettings — source validation", () => {
     expect(store.get()).toEqual({ enabled: false, allowRequests: false, source: DEFAULT_SOURCE });
   });
 });
+
+describe("createScreenshotSettings — auto source", () => {
+  it("accepts the auto source from storage and persists it on setSource", () => {
+    const restored = createScreenshotSettings({
+      storage: fakeStorage({ enabled: true, allowRequests: false, source: { kind: "auto" } }),
+    });
+    expect(restored.get().source).toEqual({ kind: "auto" });
+
+    const storage = fakeStorage(null);
+    const store = createScreenshotSettings({ storage });
+    store.setSource({ kind: "auto" });
+    expect(store.get().source).toEqual({ kind: "auto" });
+    expect(storage.saved.at(-1)?.source).toEqual({ kind: "auto" });
+  });
+});

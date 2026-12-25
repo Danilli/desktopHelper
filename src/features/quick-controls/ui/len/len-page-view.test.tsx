@@ -1,5 +1,5 @@
 // @vitest-environment jsdom
-/** The «Лен» tab view: the Avatar segment's two pose-speed sliders and the footer without reset. */
+/** The «Поведение» tab view: the Avatar segment's two pose-speed sliders and the footer without reset. */
 
 import { readFileSync } from "node:fs";
 import { resolve } from "node:path";

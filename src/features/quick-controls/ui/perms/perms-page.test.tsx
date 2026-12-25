@@ -180,18 +180,29 @@ describe("monitor list", () => {
     { index: 1, width: 2560, height: 1440 },
   ];
 
-  it("renders one radio per monitor with the current source checked, and follows the store", async () => {
+  it("renders Auto first, then one radio per monitor with the current source checked, and follows the store", async () => {
     const { settings, view, open } = build({ enabled: true, listMonitors: TWO });
     await open();
 
     const radios = view.getAllByRole("radio");
-    expect(radios).toHaveLength(2);
-    expect(radios[0]!.getAttribute("aria-checked")).toBe("true");
-    expect(radios[1]!.getAttribute("aria-checked")).toBe("false");
+    expect(radios).toHaveLength(3);
+    expect(radios[0]!.textContent).toContain("Auto (screen with the avatar)");
+    expect(radios[0]!.querySelector(".yui-mon__meta")?.textContent).toBe(
+      "Captures the screen her window is on, and follows her to another screen when moved",
+    );
+    expect(radios[0]!.getAttribute("aria-checked")).toBe("false");
+    expect(radios[1]!.getAttribute("aria-checked")).toBe("true");
+    expect(radios[2]!.getAttribute("aria-checked")).toBe("false");
 
     await act(async () => settings.setSource({ kind: "monitor", index: 1 }));
     expect(radios[0]!.getAttribute("aria-checked")).toBe("false");
-    expect(radios[1]!.getAttribute("aria-checked")).toBe("true");
+    expect(radios[1]!.getAttribute("aria-checked")).toBe("false");
+    expect(radios[2]!.getAttribute("aria-checked")).toBe("true");
+
+    await act(async () => fireEvent.click(radios[0]!));
+    expect(settings.get().source).toEqual({ kind: "auto" });
+    expect(radios[0]!.getAttribute("aria-checked")).toBe("true");
+    expect(radios[2]!.getAttribute("aria-checked")).toBe("false");
   });
 
   it("renders the empty notice, and a successful empty result is not requested again", async () => {
@@ -226,7 +237,8 @@ describe("monitor list", () => {
     page.refresh();
     await settle();
     expect(listMonitors).toHaveBeenCalledTimes(2);
-    expect(view.getAllByRole("radio")).toHaveLength(1);
+    // The retry filled the list: the Auto row plus its one monitor.
+    expect(view.getAllByRole("radio")).toHaveLength(2);
     expect(view.queryByRole("status")).toBeNull();
   });
 });
@@ -277,7 +289,8 @@ describe("createQuickControls — monitor picker error/empty state", () => {
     });
 
     const rows = qc.el.querySelectorAll<HTMLButtonElement>(".yui-mon[role=radio]");
-    expect(rows).toHaveLength(2);
+    expect(rows).toHaveLength(3);
+    expect(rows[0]!.classList.contains("yui-mon--auto")).toBe(true);
     expect(qc.el.querySelector(".yui-mon__error")).toBeNull();
     expect(qc.el.querySelector(".yui-mon__empty")).toBeNull();
 
@@ -297,7 +310,8 @@ describe("createQuickControls — monitor picker error/empty state", () => {
     expect(err).not.toBeNull();
     expect(err!.getAttribute("role")).toBe("status");
     expect(err!.textContent).toBe("Could not load the display list.");
-    expect(qc.el.querySelectorAll(".yui-mon[role=radio]")).toHaveLength(0);
+    // The Auto row needs no list, so it is the one row still shown.
+    expect(qc.el.querySelectorAll(".yui-mon[role=radio]")).toHaveLength(1);
 
     act(() => qc.dispose());
   });
@@ -309,7 +323,7 @@ describe("createQuickControls — monitor picker error/empty state", () => {
     expect(empty).not.toBeNull();
     expect(empty!.getAttribute("role")).toBe("status");
     expect(empty!.textContent).toBe("No displays found.");
-    expect(qc.el.querySelectorAll(".yui-mon[role=radio]")).toHaveLength(0);
+    expect(qc.el.querySelectorAll(".yui-mon[role=radio]")).toHaveLength(1);
 
     act(() => qc.dispose());
   });

@@ -28,6 +28,8 @@ pub fn handler() -> impl Fn(Invoke) -> bool + Send + Sync + 'static {
         crate::screenshot::capture_screen,
         #[cfg(desktop)]
         crate::screenshot::capture_screen_at,
+        #[cfg(desktop)]
+        crate::screenshot::monitor_index_at,
         crate::vrm_import::import_vrm_file,
         crate::user_config::read_user_config,
         crate::user_config::write_user_config,

@@ -1,6 +1,7 @@
 /** What the Motion page needs from the OpenANI-1 host: live status, Retry, and user.json fields. */
 
 import type { NeuroMotionConfig } from "../../../../config/user-config";
+import type { NeuroConfigPatch } from "../../../../settings/avatar/neuro-motion-user-sync";
 import type { OpenaniUiStatus } from "../../../../settings/avatar/openani-status-store";
 
 export interface OpenaniUiPort {
@@ -13,6 +14,6 @@ export interface OpenaniUiPort {
   retry(): void;
   /** Reads `neuro_motion` from user.json. */
   loadConfig(): Promise<NeuroMotionConfig>;
-  /** Writes `neuro_motion` back to user.json (preserving the other fields). */
-  saveConfig(next: NeuroMotionConfig): Promise<void>;
+  /** Merges a field edit into `neuro_motion` in user.json (the other fields stay as stored). */
+  saveConfig(patch: NeuroConfigPatch): Promise<void>;
 }

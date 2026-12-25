@@ -223,6 +223,18 @@ pub async fn capture_screen_at(x: i32, y: i32, max_edge: u32) -> Result<CaptureD
     })?
 }
 
+/// The index (in `list_screen_sources` order) of the display holding a capture point — the same
+/// point space `capture_screen_at` takes. `None` when no display matches, so the caller falls back
+/// to the primary display.
+#[command]
+pub fn monitor_index_at(x: i32, y: i32) -> Option<u32> {
+    let at = xcap::Monitor::from_point(x, y).ok()?;
+    let id = at.id().ok()?;
+    let monitors = xcap::Monitor::all().ok()?;
+    let index = monitors.into_iter().position(|m| m.id().ok() == Some(id))?;
+    Some(index as u32)
+}
+
 // ─── Tests ────────────────────────────────────────────────────────────────────
 
 #[cfg(test)]

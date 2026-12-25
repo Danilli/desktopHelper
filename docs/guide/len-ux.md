@@ -77,7 +77,7 @@ The panel is hidden while a confirmation card or the STOP plank is up. While Len
 
 A click on her body lands in one of six zones: head, shoulders, chest, hands, hips, and legs. Each zone plays a local reaction from `configs/reactions.json`: an emotion, a motion, and a short bubble line.
 
-The mapping and the phrases are edited on [Settings › Лен](settings.md#len). Four quick clicks in three seconds are boredom, not a reaction, and reach the backend as `tap_bored`. A held press on the head is a head pat (`head_pat`, once a minute).
+The mapping and the phrases are edited on [Settings › Поведение](settings.md#behavior). Four quick clicks in three seconds are boredom, not a reaction, and reach the backend as `tap_bored`. A held press on the head is a head pat (`head_pat`, once a minute).
 
 While she sits or peeks on a window, a reaction plays its emotion and replica without its motion. While she dances, only her face changes.
 
@@ -99,6 +99,6 @@ The confirmation card and STOP call a local LenExec service on `127.0.0.1:8651`.
 ## Next
 
 - [Reactions reference](../reference/reactions.md)
-- [Settings › Лен](settings.md#len)
+- [Settings › Поведение](settings.md#behavior)
 - [Dances](dances.md)
 - [Len UX frames](../reference/websocket-transport.md#len-ux-frames)

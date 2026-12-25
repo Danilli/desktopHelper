@@ -1,4 +1,4 @@
-/** The screen source radiogroup: one radio per monitor, or the notice that says why there is none. */
+/** The screen source radiogroup: auto (the avatar's screen) first, one radio per monitor, or the notice why there is none. */
 
 import { useSyncExternalStore } from "react";
 import "./monitor-list.css";
@@ -19,6 +19,22 @@ export function MonitorList({
   const source = useSyncExternalStore(settings.subscribe, () => settings.current().source);
   return (
     <div className="yui-monitors" role="radiogroup" aria-label={t("screenshot.source_aria")}>
+      {/* Auto needs no monitor list: it resolves the display at capture time, so it stays pickable
+          when the list is still loading or failed. */}
+      {/* biome-ignore lint/a11y/useSemanticElements: a button row styled by the shared radio-row CSS */}
+      <button
+        className="yui-mon yui-mon--auto"
+        type="button"
+        role="radio"
+        aria-checked={source.kind === "auto"}
+        onClick={() => settings.setSource({ kind: "auto" })}
+      >
+        <span className="yui-mon__tick" aria-hidden="true" />
+        <span className="yui-mon__body">
+          <span className="yui-mon__name">{t("screenshot.source_auto")}</span>
+          <span className="yui-mon__meta">{t("screenshot.source_auto_sub")}</span>
+        </span>
+      </button>
       {state.kind === "list" &&
         state.monitors.map((mon) => {
           const name = t("screenshot.display", { n: mon.index + 1 });

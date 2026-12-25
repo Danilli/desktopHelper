@@ -23,6 +23,8 @@ export interface ScreenCapturer {
   capture(source: ScreenSource): Promise<ScreenCapture | "blocked" | null>;
   /** A capture at a screen point, with the scale of the monitor that holds it. */
   captureAt(point: ScreenPoint, scale: number): Promise<ScreenCapture | "blocked" | null>;
+  /** The display holding this window (the avatar), for the "auto" source; primary when unknown. */
+  resolveAuto?(): Promise<ScreenSource>;
 }
 
 export const noopScreenCapturer: ScreenCapturer = {
@@ -31,6 +33,9 @@ export const noopScreenCapturer: ScreenCapturer = {
   },
   capture(_source: ScreenSource): Promise<ScreenCapture | "blocked" | null> {
     return Promise.resolve(null);
+  },
+  resolveAuto(): Promise<ScreenSource> {
+    return Promise.resolve({ kind: "monitor", index: 0 });
   },
 };
 
