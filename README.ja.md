@@ -157,7 +157,7 @@ YUIにはテレメトリー、アクセス解析、クラッシュレポート�
 
 ## ビルドID
 
-ビルドには `__YUI_BUILD_ID__` が埋め込まれます。値は短い git sha と UTC の日付（`<sha>-<YYYY-MM-DD>`）で、`YUI_BUILD_ID=<id> pnpm build` で上書きできます。
+ビルドには `__YUI_BUILD_ID__` が埋め込まれます。値は短い git sha と UTC の日付（`<sha>-<YYYY-MM-DD>`）で、`YUI_BUILD_ID=<id> pnpm build` で上書きできます。payload ビルドは `.git` のないアーカイブから走るため、`payload_build.ps1` が `YUI_BUILD_ID=<dev_sync.tgz の sha256 先頭 7 桁>-<UTC の日付>` を設定します。未設定で git も使えない場合は `local-<UTC YYYYMMDD-HHmm>` になります。
 
 確認する場所は3つです。設定 → モーションのニューロモーションパネル末尾の `YUI 0.8.1 · build …` 行、WebView コンソールの `window.__yuiBuildId`、起動時ログの `app_build` 行（`version` と `build_id`）です。
 

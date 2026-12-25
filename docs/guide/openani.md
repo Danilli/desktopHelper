@@ -120,6 +120,6 @@ It speaks the host side of the protocol — `init`/`ready` 60 s, one in-flight `
 
 ## Build id
 
-The build carries `__YUI_BUILD_ID__`: the short git sha and the UTC build date (`<sha>-<YYYY-MM-DD>`). Set `YUI_BUILD_ID=<id> pnpm build` to override it; it reads `unknown` when git is unavailable.
+The build carries `__YUI_BUILD_ID__`: the short git sha and the UTC build date (`<sha>-<YYYY-MM-DD>`). Set `YUI_BUILD_ID=<id> pnpm build` to override it. A payload build runs from a source archive without `.git`, so `payload_build.ps1` sets `YUI_BUILD_ID=<first 7 hex of the dev_sync.tgz sha256>-<UTC date>`; with no override and no git the id reads `local-<UTC YYYYMMDD-HHmm>`.
 
 To see the running build, open Settings → Motion: the neural motion panel ends with a `YUI 0.8.1 · build …` line. The same id is on `window.__yuiBuildId` in the WebView console and in the `app_build` log line at startup (`version`, `build_id`).

@@ -18,10 +18,15 @@ describe("resolveBuildId", () => {
     expect(id).toBe("abc1234-2026-12-24");
   });
 
-  it("returns unknown when git is unavailable", () => {
+  it("names the UTC build minute when git is unavailable (payload archive without .git)", () => {
     const gitSha = () => {
       throw new Error("not a git repository");
     };
-    expect(resolveBuildId({ env: {}, gitSha })).toBe("unknown");
+    const id = resolveBuildId({
+      env: {},
+      gitSha,
+      now: () => new Date("2026-12-25T14:32:07Z"),
+    });
+    expect(id).toBe("local-20261225-1432");
   });
 });

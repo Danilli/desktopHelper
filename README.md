@@ -150,7 +150,7 @@ pnpm tauri dev           # окно-питомец в оболочке Tauri, п
 
 Подробнее: [Install](docs/guide/installation.md), [`CONTRIBUTING.md`](CONTRIBUTING.md) (что нужно для PR, гейты CI), [Build, run and logs](docs/agent-guide/build-run.md), [Project structure](docs/agent-guide/project-structure.md).
 
-**Build id.** В сборку зашит `__YUI_BUILD_ID__` — короткий git sha и дата сборки по UTC (`<sha>-<YYYY-MM-DD>`); переопределить можно `YUI_BUILD_ID=<id> pnpm build`. Где посмотреть: в Настройках → «Движения и рабочий стол» панель нейро-моушна заканчивается строкой `YUI 0.8.1 · build …`; в консоли WebView — `window.__yuiBuildId`; в логе при старте — строка `app_build` (`version`, `build_id`).
+**Build id.** В сборку зашит `__YUI_BUILD_ID__` — короткий git sha и дата сборки по UTC (`<sha>-<YYYY-MM-DD>`); переопределить можно `YUI_BUILD_ID=<id> pnpm build`. Payload-сборка идёт из архива без `.git`, поэтому `payload_build.ps1` сам ставит `YUI_BUILD_ID=<первые 7 символов sha256 архива dev_sync.tgz>-<дата UTC>`; если id не задан и git недоступен, пишется `local-<UTC YYYYMMDD-HHmm>`. Где посмотреть: в Настройках → «Движения и рабочий стол» панель нейро-моушна заканчивается строкой `YUI 0.8.1 · build …`; в консоли WebView — `window.__yuiBuildId`; в логе при старте — строка `app_build` (`version`, `build_id`).
 
 ## Документация
 
