@@ -9,6 +9,7 @@ import {
   defaultUserConfig,
   type UserConfig,
 } from "../../../../config/user-config";
+import { defaultLlmTriggers, type LlmTriggerKey } from "../../../../config/validators/llm-triggers";
 import type { ReactionsConfig } from "../../../../config/validators/reactions/types";
 import type { PageView } from "../page-view";
 import {
@@ -21,13 +22,15 @@ import {
   type LenCardDef,
   type LenDraft,
   type LenIssue,
+  resetLlmTriggers as resetDraftLlmTriggers,
   setAvatarScale,
+  setLlmTrigger as setDraftLlmTrigger,
   setPoseRate as setDraftPoseRate,
   updateCard,
   validateDraft,
 } from "./len-model";
 
-export type LenSegment = "phrases" | "reactions" | "avatar";
+export type LenSegment = "phrases" | "reactions" | "thoughts" | "avatar";
 type LenUserStatus = "ok" | "missing" | "invalid" | "unsupported_version";
 
 /** What the settings window gives the page (all I/O lives in the app layer). */
@@ -80,6 +83,8 @@ export interface LenPage extends PageView {
   clearCardReplica(cardKey: string): void;
   setScale(pct: number): void;
   setPoseRate(axis: "idle" | "sit", value: number): void;
+  setLlmTrigger(key: LlmTriggerKey, value: boolean): void;
+  resetLlmTriggers(): void;
   revertCard(cardKey: string): void;
   armCancel(): void;
   disarmCancel(): void;
@@ -91,6 +96,7 @@ const EMPTY_DRAFT: LenDraft = {
   avatarScalePct: 100,
   poseRate: { idle: DEFAULT_POSE_RATE, sit: DEFAULT_POSE_RATE },
   cards: {},
+  llmTriggers: defaultLlmTriggers(),
 };
 const EMPTY_USER: UserConfig = { ...defaultUserConfig() };
 
@@ -256,6 +262,12 @@ export function createLenPageCore(port: LenSettingsPort): LenPageCore {
     },
     setPoseRate(axis, value) {
       withDraft(setDraftPoseRate(state.draft, axis, value));
+    },
+    setLlmTrigger(key, value) {
+      withDraft(setDraftLlmTrigger(state.draft, key, value));
+    },
+    resetLlmTriggers() {
+      withDraft(resetDraftLlmTriggers(state.draft));
     },
     revertCard(cardKey) {
       const saved = state.savedDraft.cards[cardKey];

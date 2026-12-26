@@ -63,7 +63,8 @@ export type CandidateReason =
   | "network_drop"
   | "network_stall"
   | "http_4xx_drop"
-  | "skill_too_large";
+  | "skill_too_large"
+  | "trigger_disabled";
 
 /** One self-started candidate's ending, so the backend can read why she did or did not speak. */
 export interface CandidateRecord {

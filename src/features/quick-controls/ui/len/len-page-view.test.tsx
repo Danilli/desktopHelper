@@ -46,9 +46,16 @@ async function buildPage() {
 }
 
 function openAvatarSegment(page: Awaited<ReturnType<typeof buildPage>>): void {
-  const tab = [...page.el.querySelectorAll<HTMLButtonElement>(".len-settings__seg .yui-seg__btn")].find(
-    (b) => b.textContent?.includes("Аватар"),
-  )!;
+  const tab = [
+    ...page.el.querySelectorAll<HTMLButtonElement>(".len-settings__seg .yui-seg__btn"),
+  ].find((b) => b.textContent?.includes("Аватар"))!;
+  act(() => tab.click());
+}
+
+function openThoughtsSegment(page: Awaited<ReturnType<typeof buildPage>>): void {
+  const tab = [
+    ...page.el.querySelectorAll<HTMLButtonElement>(".len-settings__seg .yui-seg__btn"),
+  ].find((b) => b.textContent?.trim() === "Размышления")!;
   act(() => tab.click());
 }
 
@@ -104,9 +111,42 @@ describe("LenPageView — pose-change speed sliders (83 AC-128)", () => {
     act(() => idle.focus());
     act(() => fireEvent.keyDown(idle, { key: "ArrowRight" }));
 
-    const labels = [...page.el.querySelectorAll<HTMLButtonElement>(".len-settings__savebar button")].map(
-      (b) => b.textContent,
-    );
+    const labels = [
+      ...page.el.querySelectorAll<HTMLButtonElement>(".len-settings__savebar button"),
+    ].map((b) => b.textContent);
     expect(labels).toEqual(["Отмена", "Сохранить"]);
+  });
+});
+
+describe("LenPageView — «Размышления» triggers (AC-LT-09)", () => {
+  it("renders 4 segments, 8 family headers, 19 switches and the always-on chat row", async () => {
+    const page = await buildPage();
+    const segs = [
+      ...page.el.querySelectorAll<HTMLButtonElement>(".len-settings__seg .yui-seg__btn"),
+    ].map((b) => b.textContent?.trim());
+    expect(segs).toEqual(["Фразы", "Реакции", "Размышления", "Аватар"]);
+
+    openThoughtsSegment(page);
+    expect(page.el.querySelectorAll("[data-family]")).toHaveLength(8);
+    expect(page.el.querySelectorAll('[role="switch"]')).toHaveLength(19);
+    expect(page.el.textContent).toContain("Общение в чате и голосом");
+    expect(page.el.textContent).toContain("всегда включено");
+    expect(page.el.textContent).toContain("Только при общении");
+    expect(page.el.textContent).toContain("0 из 19 вкл");
+  });
+
+  it("shows the enabled count with the right plural form; a switch click marks a change", async () => {
+    const page = await buildPage();
+    openThoughtsSegment(page);
+
+    const switches = [...page.el.querySelectorAll<HTMLButtonElement>('[role="switch"]')];
+    const pat = switches.find((s) => s.getAttribute("aria-label") === "Поглаживание по голове")!;
+    const sit = switches.find((s) => s.getAttribute("aria-label") === "Посадка на окно")!;
+    act(() => pat.click());
+    act(() => sit.click());
+
+    expect(page.changes()).toBe(2);
+    expect(page.el.textContent).toContain("При общении и ещё 2 повода");
+    expect(page.el.textContent).toContain("2 из 19 вкл");
   });
 });

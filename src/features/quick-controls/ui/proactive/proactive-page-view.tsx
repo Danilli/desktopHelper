@@ -1,5 +1,7 @@
 /** The Proactive page: how often she speaks up over her day, the sources, then Advanced. */
 
+import { useSyncExternalStore } from "react";
+import type { LlmTriggerSettings } from "../../../../config/validators/llm-triggers";
 import type { RateLimitDefaults } from "../../../../settings/backend/guardrails-settings";
 import type { ScreenOverrides } from "../../../../settings/capture/screen-settings";
 import { t } from "../../../../ui/i18n";
@@ -15,6 +17,26 @@ import { ThreadsGroup } from "./threads/threads-group";
 
 const MINUTES = { kind: "minutes", field: "idle_min" } as const;
 const TIME = { kind: "time", field: "time" } as const;
+
+// Fallbacks so the one hook call stays unconditional when the llm_triggers deps are absent.
+const NOOP_SUBSCRIBE = () => () => {};
+const NOOP_TRIGGERS = (): LlmTriggerSettings | undefined => undefined;
+
+/** A muted hint + link to «Поведение → Размышления», shown under a cue list while its trigger is off. */
+function LlmTriggerHint({ hint, onOpen }: { hint: string; onOpen?: () => void }) {
+  return (
+    <p className="yui-proactive__llm-hint">
+      {hint}{" "}
+      <button
+        className="yui-link-btn yui-page-link yui-proactive__llm-link"
+        type="button"
+        onClick={onOpen}
+      >
+        {t("cue.llm_link")}
+      </button>
+    </p>
+  );
+}
 
 export function ProactivePageView({
   basePaceSettings,
@@ -37,6 +59,9 @@ export function ProactivePageView({
   threadReactionThresholdsSettings,
   boundId,
   workflowSettings,
+  getLlmTriggers,
+  subscribeLlmTriggers,
+  openLlmTriggers,
   log,
   revision,
 }: Omit<ProactivePageDeps, "getRateLimitDefaults" | "getScreenDefaults"> & {
@@ -48,6 +73,10 @@ export function ProactivePageView({
   // One read per cue store, shared by everything on the page that shows its entries.
   const proactive = useSnapshot(proactiveSettings.get, proactiveSettings.subscribe);
   const schedule = useSnapshot(scheduleSettings.get, scheduleSettings.subscribe);
+  const llmTriggers = useSyncExternalStore(
+    subscribeLlmTriggers ?? NOOP_SUBSCRIBE,
+    getLlmTriggers ?? NOOP_TRIGGERS,
+  );
 
   return (
     <>
@@ -74,6 +103,9 @@ export function ProactivePageView({
           trigger={MINUTES}
           addLabel={t("cue.proactive_add")}
         />
+        {llmTriggers?.idle_cue === false ? (
+          <LlmTriggerHint hint={t("cue.proactive_llm_hint")} onOpen={openLlmTriggers} />
+        ) : null}
         <CueListGroup
           snapshot={schedule}
           store={scheduleSettings}
@@ -84,6 +116,9 @@ export function ProactivePageView({
           trigger={TIME}
           addLabel={t("cue.schedule_add")}
         />
+        {llmTriggers?.schedule_cue === false ? (
+          <LlmTriggerHint hint={t("cue.schedule_llm_hint")} onOpen={openLlmTriggers} />
+        ) : null}
         {screenSettings && screenKnobSettings ? (
           <ScreenGroup
             settings={screenSettings}

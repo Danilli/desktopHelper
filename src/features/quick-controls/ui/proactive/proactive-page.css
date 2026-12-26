@@ -10,3 +10,12 @@
 .yui-proactive .yui-num > .yui-num__unit {
   width: 3rem;
 }
+
+/* A muted note + link shown under a cue list while its llm trigger is off. */
+.yui-proactive__llm-hint {
+  margin: 0.5rem 0.25rem 0.625rem;
+  font-size: var(--yui-fs-sub);
+  line-height: 1.5;
+  color: var(--yui-text-mute);
+  text-wrap: pretty;
+}

@@ -1,7 +1,12 @@
 import { readFileSync } from "node:fs";
 import { resolve } from "node:path";
 import { describe, expect, it } from "vitest";
-import { defaultUserConfig, parseUserConfig, type UserConfig } from "../../../../config/user-config";
+import {
+  defaultUserConfig,
+  parseUserConfig,
+  type UserConfig,
+} from "../../../../config/user-config";
+import { defaultLlmTriggers } from "../../../../config/validators/llm-triggers";
 import { validateReactions } from "../../../../config/validators/reactions/reactions";
 import {
   buildCards,
@@ -9,14 +14,19 @@ import {
   countChanges,
   createDraft,
   phraseGroups,
+  resetLlmTriggers,
+  setLlmTrigger,
   setPoseRate,
   updateCard,
   validateDraft,
 } from "./len-model";
 
-const shipped = (): any => JSON.parse(readFileSync(resolve(process.cwd(), "configs/reactions.json"), "utf-8"));
+const shipped = (): any =>
+  JSON.parse(readFileSync(resolve(process.cwd(), "configs/reactions.json"), "utf-8"));
 const base = () => validateReactions("reactions.json", shipped());
-const MOTION_IDS = new Set(Object.keys(JSON.parse(readFileSync(resolve(process.cwd(), "configs/motions.json"), "utf-8"))));
+const MOTION_IDS = new Set(
+  Object.keys(JSON.parse(readFileSync(resolve(process.cwd(), "configs/motions.json"), "utf-8"))),
+);
 
 describe("len-model: cards from the shipped config", () => {
   it("builds 14 cards: 8 tap + 6 action, with pat/action.pat twins collapsed", () => {
@@ -46,13 +56,18 @@ describe("len-model: cards from the shipped config", () => {
 
 describe("len-model: draft, validation and diff serialization", () => {
   const cards = buildCards(base());
-  const user = (over: Partial<UserConfig> = {}): UserConfig => ({ ...defaultUserConfig(), ...over });
+  const user = (over: Partial<UserConfig> = {}): UserConfig => ({
+    ...defaultUserConfig(),
+    ...over,
+  });
 
   it("editing one phrase writes only that rule's replica override, no emotion/motion", () => {
     let draft = createDraft(cards, user());
     draft = updateCard(draft, cards, "action.praise", { replica: ["Спасибо, родной!"] });
     const out = buildUserConfig(cards, draft, user());
-    expect(out.reaction_rules).toEqual({ "action.praise": { replica: { text: "Спасибо, родной!" } } });
+    expect(out.reaction_rules).toEqual({
+      "action.praise": { replica: { text: "Спасибо, родной!" } },
+    });
     expect(out.avatar_scale_pct).toBe(100);
     const parsed = parseUserConfig(out);
     expect(parsed.kind).toBe("ok");
@@ -60,7 +75,9 @@ describe("len-model: draft, validation and diff serialization", () => {
 
   it("two phrases become a random pool; clearing all writes replica: null", () => {
     let draft = createDraft(cards, user());
-    draft = updateCard(draft, cards, "tap.legs.ticklish", { replica: ["Ой, щекотно!", "Не надо!"] });
+    draft = updateCard(draft, cards, "tap.legs.ticklish", {
+      replica: ["Ой, щекотно!", "Не надо!"],
+    });
     expect(buildUserConfig(cards, draft, user()).reaction_rules["tap.legs.ticklish"]).toEqual({
       replica: { random: [{ text: "Ой, щекотно!" }, { text: "Не надо!" }] },
     });
@@ -106,13 +123,42 @@ describe("len-model: draft, validation and diff serialization", () => {
     draft = { ...draft, avatarScalePct: 80 };
     expect(countChanges(cards, draft, saved)).toBe(3);
     const issues = validateDraft(cards, draft, MOTION_IDS, user());
-    expect(issues.some((i) => i.kind === "long" && i.blocking && i.cardKey === "tap.head")).toBe(true);
-    expect(issues.some((i) => i.kind === "motion" && i.blocking && i.cardKey === "tap.head")).toBe(true);
-    const withEmpty = updateCard(createDraft(cards, user()), cards, "tap.head", { replica: ["  "] });
-    expect(validateDraft(cards, withEmpty, MOTION_IDS).some((i) => i.kind === "empty" && i.blocking)).toBe(true);
+    expect(issues.some((i) => i.kind === "long" && i.blocking && i.cardKey === "tap.head")).toBe(
+      true,
+    );
+    expect(issues.some((i) => i.kind === "motion" && i.blocking && i.cardKey === "tap.head")).toBe(
+      true,
+    );
+    const withEmpty = updateCard(createDraft(cards, user()), cards, "tap.head", {
+      replica: ["  "],
+    });
+    expect(
+      validateDraft(cards, withEmpty, MOTION_IDS).some((i) => i.kind === "empty" && i.blocking),
+    ).toBe(true);
     const dup = updateCard(createDraft(cards, user()), cards, "tap.head", { replica: ["a", "a"] });
     const dupIssue = validateDraft(cards, dup, MOTION_IDS).find((i) => i.kind === "duplicate");
     expect(dupIssue?.blocking).toBe(false);
+  });
+
+  it("buildUserConfig carries the draft's llm_triggers and counts each key as a change", () => {
+    const saved = createDraft(cards, user());
+    let draft = createDraft(cards, user());
+    expect(countChanges(cards, draft, saved)).toBe(0);
+
+    draft = setLlmTrigger(draft, "touch_head_pat", true);
+    draft = setLlmTrigger(draft, "window_sit", true);
+    expect(countChanges(cards, draft, saved)).toBe(2);
+    const out = buildUserConfig(cards, draft, user());
+    expect(Object.keys(out.llm_triggers)).toHaveLength(19);
+    expect(out.llm_triggers.touch_head_pat).toBe(true);
+    expect(out.llm_triggers.window_sit).toBe(true);
+    expect(out.llm_triggers.touch_tap_bored).toBe(false);
+
+    // Reset writes all 19 false («только при общении»).
+    const reset = resetLlmTriggers(draft);
+    expect(buildUserConfig(cards, reset, user()).llm_triggers).toEqual(defaultLlmTriggers());
+    // Unchanged value leaves the draft alone (no extra change).
+    expect(setLlmTrigger(reset, "idle_cue", false)).toBe(reset);
   });
 
   it("default user config keeps the shipped values (100 %, pose rate 1.0, no overrides)", () => {
@@ -161,9 +207,9 @@ describe("len-model: draft, validation and diff serialization", () => {
   it("pose rate: a corrupted draft value blocks save", () => {
     const draft = createDraft(cards, user());
     const bad = { ...draft, poseRate: { idle: 3, sit: 1 } };
-    expect(validateDraft(cards, bad, MOTION_IDS).some((i) => i.field === "pose" && i.blocking)).toBe(
-      true,
-    );
+    expect(
+      validateDraft(cards, bad, MOTION_IDS).some((i) => i.field === "pose" && i.blocking),
+    ).toBe(true);
     const offGrid = { ...draft, poseRate: { idle: 1.23, sit: 1 } };
     expect(
       validateDraft(cards, offGrid, MOTION_IDS).some((i) => i.field === "pose" && i.blocking),

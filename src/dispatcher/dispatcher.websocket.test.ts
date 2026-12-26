@@ -15,6 +15,7 @@ import { type BusEnvelope, createEventBus, type EventBus } from "./core/event-bu
 import { createGuardrails } from "./core/guardrails";
 import { createDispatcher, type Dispatcher } from "./dispatcher";
 import {
+  ALL_LLM_TRIGGERS,
   CONFIG,
   createTestBackendCaller as createBackendCaller,
   createDefaultAddressedChain,
@@ -85,6 +86,7 @@ beforeEach(() => {
     turnLog: createTurnLog(),
     hasOutstandingSpeech: () => false,
     addressedChain: createDefaultAddressedChain(),
+    llmTriggers: () => ALL_LLM_TRIGGERS,
     peekConfig: () => PEEK_CONFIG,
     logger: makeLogger(),
   });

@@ -15,6 +15,7 @@ import { type BusEnvelope, createEventBus, type EventBus } from "./core/event-bu
 import { createGuardrails, type Guardrails } from "./core/guardrails";
 import { createDispatcher, type Dispatcher } from "./dispatcher";
 import {
+  ALL_LLM_TRIGGERS,
   createDefaultAddressedChain,
   type DeferredCall,
   env,
@@ -98,6 +99,7 @@ beforeEach(() => {
     turnLog,
     hasOutstandingSpeech: () => speaking,
     addressedChain: createDefaultAddressedChain(),
+    llmTriggers: () => ALL_LLM_TRIGGERS,
     onTurnDropped,
     peek: { enter: peekEnter, exit: peekExit },
     logger,
@@ -198,6 +200,7 @@ describe("dispatcher — onUserTurnFailed seam (issue #274)", () => {
       turnLog,
       hasOutstandingSpeech: () => speaking,
       addressedChain: createDefaultAddressedChain(),
+      llmTriggers: () => ALL_LLM_TRIGGERS,
       logger,
       onUserTurnFailed: sink,
     });
@@ -256,6 +259,7 @@ describe("dispatcher — onUserTurnFailed seam (issue #274)", () => {
       turnLog,
       hasOutstandingSpeech: () => speaking,
       addressedChain: createDefaultAddressedChain(),
+      llmTriggers: () => ALL_LLM_TRIGGERS,
       logger,
       onUserTurnFailed: sink,
     });
@@ -628,6 +632,7 @@ describe("dispatcher — onTurnFailed seam", () => {
       turnLog,
       hasOutstandingSpeech: () => speaking,
       addressedChain: createDefaultAddressedChain(),
+      llmTriggers: () => ALL_LLM_TRIGGERS,
       onTurnDropped,
       logger,
       onTurnFailed: sink,

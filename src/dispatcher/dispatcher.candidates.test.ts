@@ -14,6 +14,7 @@ import { type BusEnvelope, createEventBus, type EventBus } from "./core/event-bu
 import { createGuardrails, type Guardrails } from "./core/guardrails";
 import { createDispatcher, type Dispatcher, type DispatcherDeps } from "./dispatcher";
 import {
+  ALL_LLM_TRIGGERS,
   createDefaultAddressedChain,
   type DeferredCall,
   makeDeferredBackendCaller,
@@ -113,6 +114,7 @@ function make(over: Partial<DispatcherDeps> = {}): Dispatcher {
     turnLog,
     hasOutstandingSpeech: () => false,
     addressedChain: createDefaultAddressedChain(),
+    llmTriggers: () => ALL_LLM_TRIGGERS,
     logger,
     peekConfig: () => PEEK_CONFIG,
     isDndOn: () => dndOn,

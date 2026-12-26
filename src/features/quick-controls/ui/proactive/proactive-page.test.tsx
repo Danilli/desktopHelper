@@ -2,6 +2,10 @@
 import { fireEvent, within } from "@testing-library/react";
 import { act } from "react";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
+import {
+  defaultLlmTriggers,
+  type LlmTriggerSettings,
+} from "../../../../config/validators/llm-triggers";
 import type { Logger } from "../../../../logger";
 import { createActiveHoursSettings } from "../../../../settings/active-hours/active-hours-settings";
 import { createBasePaceSettings } from "../../../../settings/active-hours/base-pace-settings";
@@ -1271,5 +1275,68 @@ describe("createProactivePage — the source groups", () => {
 
       expect(vi.getTimerCount()).toBe(0);
     });
+  });
+});
+
+describe("createProactivePage — the LLM-trigger hints", () => {
+  /** Builds the page with llm_triggers wired to a fixed snapshot, plus an openLlmTriggers spy. */
+  function buildTriggers(overrides: Partial<LlmTriggerSettings>) {
+    const triggers: LlmTriggerSettings = { ...defaultLlmTriggers(), ...overrides };
+    const openLlmTriggers = vi.fn();
+    const built = build({
+      getLlmTriggers: () => triggers,
+      subscribeLlmTriggers: () => () => {},
+      openLlmTriggers,
+    });
+    return { ...built, openLlmTriggers };
+  }
+
+  const hints = (page: RenderedPage) =>
+    [...page.el.querySelectorAll<HTMLElement>(".yui-proactive__llm-hint")].map(
+      (el) => el.textContent,
+    );
+
+  it("shows the idle hint only while idle_cue is off", () => {
+    const { page } = buildTriggers({ idle_cue: false, schedule_cue: true });
+
+    expect(hints(page)).toHaveLength(1);
+    expect(hints(page)[0]).toContain("Quiet for a while");
+    expect(hints(page)[0]).not.toContain("Scheduled greetings");
+  });
+
+  it("shows the schedule hint only while schedule_cue is off", () => {
+    const { page } = buildTriggers({ idle_cue: true, schedule_cue: false });
+
+    expect(hints(page)).toHaveLength(1);
+    expect(hints(page)[0]).toContain("Scheduled greetings");
+    expect(hints(page)[0]).not.toContain("Quiet for a while");
+  });
+
+  it("shows both hints when both triggers are off", () => {
+    const { page } = buildTriggers({ idle_cue: false, schedule_cue: false });
+
+    expect(hints(page)).toHaveLength(2);
+  });
+
+  it("shows no hint when both triggers are on", () => {
+    const { page } = buildTriggers({ idle_cue: true, schedule_cue: true });
+
+    expect(hints(page)).toHaveLength(0);
+  });
+
+  it("opens «Поведение → Размышления» from a hint's link", () => {
+    const { page, openLlmTriggers } = buildTriggers({ idle_cue: false, schedule_cue: true });
+    const link = page.el.querySelector<HTMLButtonElement>(".yui-proactive__llm-link");
+
+    expect(link).not.toBeNull();
+    fireEvent.click(link!);
+
+    expect(openLlmTriggers).toHaveBeenCalledOnce();
+  });
+
+  it("shows no hint when the llm_triggers deps are absent", () => {
+    const { page } = build();
+
+    expect(hints(page)).toHaveLength(0);
   });
 });

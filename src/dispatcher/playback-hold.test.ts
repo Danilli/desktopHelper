@@ -19,6 +19,7 @@ import { type BusEnvelope, createEventBus, type EventBus } from "./core/event-bu
 import { createGuardrails, type Guardrails, type GuardrailsConfig } from "./core/guardrails";
 import { createDispatcher, type Dispatcher } from "./dispatcher";
 import {
+  ALL_LLM_TRIGGERS,
   CONFIG,
   completedEvent,
   createTestBackendCaller as createBackendCaller,
@@ -192,6 +193,7 @@ describe("dispatcher — turn admission across the amplitude flag (#512)", () =>
       turnLog,
       hasOutstandingSpeech: () => speechPlayback.hasOutstandingSpeech(),
       addressedChain: createDefaultAddressedChain(),
+      llmTriggers: () => ALL_LLM_TRIGGERS,
       logger: makeLogger(),
     });
   });

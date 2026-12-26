@@ -152,6 +152,7 @@ describe("wireDispatcher", () => {
       reasoning: {} as never,
       getEndpoints: () => endpoints,
       getGuardrails: () => ({}) as never,
+      getLlmTriggers: () => ({}) as never,
       getConfig: () => ({}) as never,
       getSecret: () => Promise.resolve(undefined),
       getFetch: () => Promise.resolve(undefined),

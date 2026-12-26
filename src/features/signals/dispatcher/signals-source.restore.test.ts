@@ -8,6 +8,7 @@ import { composePacedPipelineBusy } from "../../../dispatcher/core/paced-pipelin
 import { createProactivePacer } from "../../../dispatcher/core/proactive-pacer";
 import { createDispatcher } from "../../../dispatcher/dispatcher";
 import {
+  ALL_LLM_TRIGGERS,
   createDefaultAddressedChain,
   makeLogger,
   NOW,
@@ -60,6 +61,7 @@ it("restores signals after a failed milestone turn is dropped", async () => {
     renderer: {} as never,
     hasOutstandingSpeech: () => false,
     addressedChain: createDefaultAddressedChain(),
+    llmTriggers: () => ALL_LLM_TRIGGERS,
     logger: makeLogger(),
     onTurnDropped: (env) => signalsSource.restore(env),
     drainSignals: () => signalsSource.drain(),
@@ -140,6 +142,7 @@ it("sends the batched groups with the turn that takes the free slot, and keeps t
     renderer: {} as never,
     hasOutstandingSpeech: () => false,
     addressedChain: createDefaultAddressedChain(),
+    llmTriggers: () => ALL_LLM_TRIGGERS,
     logger: makeLogger(),
     onTurnDropped: (env) => signalsSource.restore(env),
     drainSignals: () => signalsSource.drain(),

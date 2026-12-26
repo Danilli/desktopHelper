@@ -1,6 +1,7 @@
 /** Wires the turn feed, the backend caller, guardrails, the pacer and the dispatcher. */
 import type { AppConfig } from "../../config/load";
 import { CHAT_API_KEY_SECRET } from "../../config/secrets";
+import type { LlmTriggerSettings } from "../../config/validators/llm-triggers";
 import type { EndpointsConfig, Usage } from "../../contract";
 import { isWebSocketApi } from "../../contract";
 import { createBackendCaller as createRealBackendCaller } from "../../dispatcher/backend/backend-caller";
@@ -102,6 +103,8 @@ export function wireDispatcher(deps: {
   reasoning: Pick<ReasoningStore, "append" | "finish" | "interrupt">;
   getEndpoints: () => EndpointsConfig;
   getGuardrails: () => GuardrailsConfig;
+  /** user.json `llm_triggers`: which self-started triggers may call the model, read per envelope. */
+  getLlmTriggers: () => LlmTriggerSettings;
   getConfig: () => AppConfig;
   /** Window-sit seat lift in screen px at the current avatar scale (105 S14). */
   seatLiftPx?: () => number;
@@ -330,6 +333,7 @@ export function wireDispatcher(deps: {
     seatLiftPx: deps.seatLiftPx,
     turnLog,
     turnGate: createTurnGate({ enabled: () => oneVoiceSettings.get().enabled }),
+    llmTriggers: () => deps.getLlmTriggers(),
     hasOutstandingSpeech: () => voice.turnOutput.hasOutstandingSpeech(),
     isDeferringProactive: deps.isDeferringProactive,
     pacer,

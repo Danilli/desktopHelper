@@ -15,6 +15,7 @@ import { type BusEnvelope, createEventBus, type EventBus } from "./core/event-bu
 import { createGuardrails, type Guardrails } from "./core/guardrails";
 import { createDispatcher, type Dispatcher } from "./dispatcher";
 import {
+  ALL_LLM_TRIGGERS,
   createDefaultAddressedChain,
   type DeferredCall,
   env,
@@ -81,6 +82,7 @@ beforeEach(() => {
     turnLog,
     hasOutstandingSpeech: () => false,
     addressedChain: createDefaultAddressedChain(),
+    llmTriggers: () => ALL_LLM_TRIGGERS,
     peek: { enter: peekEnter, exit: peekExit },
     logger,
     peekConfig: () => PEEK_CONFIG,

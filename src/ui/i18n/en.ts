@@ -782,6 +782,11 @@ const en: Record<string, string> = {
   "cue.proactive_sub": "Checks in on a repeating schedule if you've been quiet at work",
   "cue.proactive_add": "Add check-in",
   "cue.proactive_fold": "Check-ins",
+  "cue.proactive_llm_hint":
+    "Works, but without reflection: until the “Quiet for a while” trigger is enabled in “Behavior → Thoughts”, the model is not called on a timer.",
+  "cue.schedule_llm_hint":
+    "Works, but without reflection: until the “Scheduled greetings” trigger is enabled in “Behavior → Thoughts”, the model is not called on a schedule.",
+  "cue.llm_link": "Behavior → Thoughts",
 
   // endpoints
   "endpoints.field_sub": "Leave empty to use the default",

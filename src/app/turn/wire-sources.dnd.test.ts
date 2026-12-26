@@ -6,6 +6,7 @@ import { createEventBus } from "../../dispatcher/core/event-bus";
 import { createGuardrails } from "../../dispatcher/core/guardrails";
 import { createDispatcher } from "../../dispatcher/dispatcher";
 import {
+  ALL_LLM_TRIGGERS,
   createDefaultAddressedChain,
   makeDeferredBackendCaller,
   makeLogger,
@@ -232,6 +233,7 @@ it("ending Focus in main bundles urgent and batched signals into one focus.ended
       turnLog: createTurnLog(),
       hasOutstandingSpeech: () => false,
       addressedChain: createDefaultAddressedChain(),
+      llmTriggers: () => ALL_LLM_TRIGGERS,
       logger: makeLogger(),
       peekConfig: () => ({
         side_out_frac: 0.28,

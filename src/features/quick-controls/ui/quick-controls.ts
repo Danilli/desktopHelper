@@ -18,6 +18,7 @@ import "../../../ui/controls/row/row.css";
 import "./quick-controls.css";
 import "../../../ui/controls/controls.css";
 import type { AvatarOption } from "../../../config/validators/avatar/types";
+import type { LlmTriggerSettings } from "../../../config/validators/llm-triggers";
 import type { PersonaConfig } from "../../../config/validators/persona/types";
 import { type EndpointsConfig, type GuideKey, isWebSocketApi } from "../../../contract";
 import type { RelationPreview } from "../../../contract/types";
@@ -373,6 +374,8 @@ interface QuickControlsOptions {
   clearLocalAccess?: () => Promise<void> | void;
   /** Len settings port (user.json, base reactions, motion catalog, scale preview). */
   lenSettings?: LenSettingsPort;
+  /** llm_triggers read/subscribe (user.json), for the Proactive page's muted hints. */
+  llmTriggers?: { get(): LlmTriggerSettings; subscribe(fn: () => void): () => void };
   /** OpenANI-1 host panel port (status mirror, Retry, user.json neuro_motion fields). */
   openaniUi?: import("./motion/openani-ui-port").OpenaniUiPort;
   /** Len build (86 §B / 87): hide Together, Threads/External signals/Workflows/Screen changes,
@@ -510,6 +513,7 @@ export function createQuickControls({
   pushToTalkRow,
   clearLocalAccess,
   lenSettings,
+  llmTriggers,
   openaniUi,
   hideSettings = false,
 }: QuickControlsOptions): QuickControls {
@@ -528,6 +532,10 @@ export function createQuickControls({
   const presetHeader = createRef<PresetHeaderHandle>();
   const dropHost = createRef<HTMLDivElement>();
 
+  // ── Len page (Фразы · Реакции · Размышления · Аватар): user.json overrides and avatar scale (83/82).
+  // Declared before the Proactive page so its hint link can select the «Размышления» segment on click. ──
+  const lenPage = lenSettings ? createLenPage(lenSettings) : undefined;
+
   // ── Proactive page (how often she speaks up · her day · the sources · Advanced) ──
   const proactivePage = createProactivePage({
     basePaceSettings,
@@ -538,6 +546,12 @@ export function createQuickControls({
     proactiveSettings,
     // Runs on a click, after the tab rail exists.
     openPersona: () => tabs.current?.select("persona"),
+    getLlmTriggers: llmTriggers?.get,
+    subscribeLlmTriggers: llmTriggers?.subscribe,
+    openLlmTriggers: () => {
+      lenPage?.selectSegment("thoughts");
+      tabs.current?.select("len");
+    },
     proactiveGapSettings,
     presenceSettings,
     rateLimitSettings,
@@ -758,9 +772,6 @@ export function createQuickControls({
 
   // ── Permissions page (attach switch · monitor list · screen requests · folder access) ──
   const permsPage = createPermsPage({ settings, sourceProvider, log, localAccessSection });
-
-  // ── Len page (Фразы · Реакции · Аватар): user.json overrides and avatar scale (83/82) ──
-  const lenPage = lenSettings ? createLenPage(lenSettings) : undefined;
 
   // Effective chat protocol: the user's override, else the bundled default.
   function isWebSocketMode(): boolean {

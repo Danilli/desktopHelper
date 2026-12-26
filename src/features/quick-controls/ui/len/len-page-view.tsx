@@ -5,18 +5,27 @@
  */
 import { createElement, useSyncExternalStore } from "react";
 import { POSE_RATE_MAX, POSE_RATE_MIN, POSE_RATE_STEP } from "../../../../config/user-config";
+import { LLM_TRIGGER_KEYS } from "../../../../config/validators/llm-triggers";
 import { Segment } from "../../../../ui/controls/segment";
 import { Select } from "../../../../ui/controls/select";
 import { Slider } from "../../../../ui/controls/slider";
+import { Switch } from "../../../../ui/controls/switch";
 import type { PageView } from "../page-view";
 import type { LenCardDef, LenIssue, PoseRateAxis } from "./len-model";
-import { EMOTION_LABEL, EMOTION_OPTIONS, phraseGroups } from "./len-model";
+import {
+  EMOTION_LABEL,
+  EMOTION_OPTIONS,
+  LLM_TRIGGER_FAMILIES,
+  LLM_TRIGGER_ROW_TEXT,
+  phraseGroups,
+} from "./len-model";
 import { createLenPageCore, type LenPage, type LenSegment } from "./len-page";
 import "./len-page.css";
 
 const SEGMENTS: ReadonlyArray<{ value: LenSegment; label: string }> = [
   { value: "phrases", label: "Фразы" },
   { value: "reactions", label: "Реакции" },
+  { value: "thoughts", label: "Размышления" },
   { value: "avatar", label: "Аватар" },
 ];
 
@@ -302,6 +311,87 @@ function ReactionsSegment({
   );
 }
 
+function ThoughtsSegment({
+  page,
+  state,
+}: {
+  page: LenPage;
+  state: ReturnType<LenPage["getState"]>;
+}) {
+  const triggers = state.draft.llmTriggers;
+  const enabledCount = LLM_TRIGGER_KEYS.filter((k) => triggers[k]).length;
+  const status =
+    enabledCount === 0
+      ? "Только при общении"
+      : `При общении и ещё ${plural(enabledCount, "повод", "повода", "поводов")}`;
+  return (
+    <div className="len-settings__pane">
+      <p className="len-settings__note">
+        Запрос к модели уходит только по включённым поводам. Общение в чате и голосом работает
+        всегда. Настройка не отключает локальные реакции: эмоцию, движение и реплику на клик.
+      </p>
+      <div className="len-settings__card">
+        <div className="len-settings__thoughts-head">
+          <div className="len-settings__thoughts-label">
+            <b>Размышления (LLM)</b>
+            <span className="len-settings__muted" aria-live="polite">
+              Сейчас: {status}
+            </span>
+          </div>
+          <span className="len-settings__count">{enabledCount} из 19 вкл</span>
+        </div>
+      </div>
+      <div className="len-settings__card">
+        <div className="len-settings__thoughts-head">
+          <div className="len-settings__thoughts-label">
+            <b>Общение в чате и голосом</b>
+          </div>
+          <span className="len-settings__muted">всегда включено</span>
+        </div>
+      </div>
+      {LLM_TRIGGER_FAMILIES.map((family) => (
+        <div className="len-settings__group" key={family.title} data-family={family.title}>
+          <div className="len-settings__group-head">
+            <div className="len-settings__group-title">
+              <b>{family.title}</b>
+            </div>
+            <span className="len-settings__muted">
+              {plural(family.keys.length, "повод", "повода", "поводов")}
+            </span>
+          </div>
+          {family.keys.map((key) => {
+            const row = LLM_TRIGGER_ROW_TEXT[key];
+            return (
+              <div className="len-settings__trigger" key={key} data-trigger={key}>
+                <div className="len-settings__trigger-text">
+                  <span className="len-settings__trigger-title">{row.title}</span>
+                  <span className="len-settings__muted">{row.sub}</span>
+                </div>
+                <Switch
+                  checked={triggers[key]}
+                  label={row.title}
+                  onCheckedChange={(v) => page.setLlmTrigger(key, v)}
+                />
+              </div>
+            );
+          })}
+        </div>
+      ))}
+      <div className="len-settings__thoughts-actions">
+        <button
+          type="button"
+          className="yui-link-btn"
+          disabled={enabledCount === 0}
+          onClick={() => page.resetLlmTriggers()}
+        >
+          Сбросить все поводы
+        </button>
+      </div>
+      <p className="len-settings__muted">Изменения переключателей применяются после «Сохранить».</p>
+    </div>
+  );
+}
+
 function AvatarSegment({ page, state }: { page: LenPage; state: ReturnType<LenPage["getState"]> }) {
   const pct = state.draft.avatarScalePct;
   const saved = state.savedDraft.avatarScalePct;
@@ -429,6 +519,9 @@ function LenPageView({ page }: { page: LenPage }) {
     state.draft.avatarScalePct !== state.savedDraft.avatarScalePct ||
     state.draft.poseRate.idle !== state.savedDraft.poseRate.idle ||
     state.draft.poseRate.sit !== state.savedDraft.poseRate.sit;
+  const thoughtsChanged = LLM_TRIGGER_KEYS.some(
+    (k) => state.draft.llmTriggers[k] !== state.savedDraft.llmTriggers[k],
+  );
 
   if (state.fatal) {
     return (
@@ -458,6 +551,7 @@ function LenPageView({ page }: { page: LenPage }) {
               {s.label}
               {(s.value === "phrases" && phrasesChanged) ||
               (s.value === "reactions" && reactionsChanged) ||
+              (s.value === "thoughts" && thoughtsChanged) ||
               (s.value === "avatar" && avatarChanged) ? (
                 <i className="len-settings__dot" aria-hidden="true" />
               ) : null}
@@ -484,6 +578,8 @@ function LenPageView({ page }: { page: LenPage }) {
         <PhrasesSegment page={page} state={state} issues={issues} />
       ) : state.segment === "reactions" ? (
         <ReactionsSegment page={page} state={state} issues={issues} />
+      ) : state.segment === "thoughts" ? (
+        <ThoughtsSegment page={page} state={state} />
       ) : (
         <AvatarSegment page={page} state={state} />
       )}

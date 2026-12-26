@@ -3,7 +3,7 @@
  * single editable draft over (phrases, mapping, avatar scale), validation, and the diff-only
  * serialization to user.json. Pure functions — the React view and the tests share them.
  */
-import type { EmotionId } from "../../../../contract";
+
 import {
   dominantEmotion,
   dominantMotion,
@@ -12,28 +12,98 @@ import {
   POSE_RATE_MAX,
   POSE_RATE_MIN,
   POSE_RATE_STEP,
+  type PoseRate,
   replicaFromTexts,
   replicaTexts,
-  type PoseRate,
   type UserConfig,
   type UserRuleOverride,
 } from "../../../../config/user-config";
 import {
-  REACTION_EMOTION_IDS,
+  defaultLlmTriggers,
+  LLM_TRIGGER_KEYS,
+  type LlmTriggerKey,
+  type LlmTriggerSettings,
+  normalizeLlmTriggers,
+} from "../../../../config/validators/llm-triggers";
+import {
   type PickEmotion,
   type PickMotion,
   type PickReplica,
+  REACTION_EMOTION_IDS,
   type ReactionEffect,
   type ReactionRule,
   type ReactionsConfig,
   type ReactionWhen,
 } from "../../../../config/validators/reactions/types";
+import type { EmotionId } from "../../../../contract";
 
 export const AVATAR_SCALE_MIN = 60;
 export const AVATAR_SCALE_MAX = 120;
 export const AVATAR_SCALE_STEP = 5;
 const REPLICA_MAX_LEN = 80;
 const REPLICA_MAX_COUNT = 10;
+
+/** Russian title + explanation per trigger (82 §3.2), in `LLM_TRIGGER_KEYS` order. */
+export const LLM_TRIGGER_ROW_TEXT: Readonly<Record<LlmTriggerKey, { title: string; sub: string }>> =
+  {
+    touch_tap_bored: { title: "Серия кликов", sub: "4 клика по аватару за 3 секунды." },
+    touch_head_pat: {
+      title: "Поглаживание по голове",
+      sub: "Удержание от 0,3 с, не чаще раза в минуту.",
+    },
+    drag_held: { title: "Удержание на весу", sub: "Драг дольше 5 секунд." },
+    window_sit: { title: "Посадка на окно", sub: "Когда её посадили на окно." },
+    peek: { title: "Подглядывание из-за края", sub: "Когда выглядывает из-за края окна." },
+    dropped: { title: "Падение", sub: "Уронили её или сорвалась сама." },
+    idle_cue: { title: "Тихие паузы", sub: "5, 10 и 30 минут без активности." },
+    schedule_cue: { title: "Приветствия по расписанию", sub: "09:00, 12:00, 18:00, 23:00." },
+    first_activity: { title: "Первый вход за день", sub: "Первый вход за день." },
+    focus_ended: { title: "Конец фокуса", sub: "Таймер фокуса завершился." },
+    screen_app_switched: { title: "Смена приложения", sub: "После 10 минут в прежнем приложении." },
+    screen_long_session: {
+      title: "Долгая работа в приложении",
+      sub: "Больше 45 минут в одном приложении.",
+    },
+    signals_batch: {
+      title: "Сигналы и треды",
+      sub: "Накопленные сигналы по таймеру и реакции в тредах.",
+    },
+    signals_urgent: { title: "Срочные сигналы", sub: "Сигналы, помеченные срочными." },
+    addressed: { title: "Обращение другого персонажа", sub: "Другой персонаж обратился к Лен." },
+    relation_shift: { title: "Смена отношения", sub: "Отношение изменилось сильнее порога." },
+    ui_resisted: {
+      title: "Отказ от действия из меню",
+      sub: "Действие из меню, от которого она «отбилась»: отойти, выключиться, отдых, сброс чата.",
+    },
+    ui_quit_cancelled: {
+      title: "Возврат кнопки Quit",
+      sub: "Кнопка «Quit» вернулась из её удержания.",
+    },
+    ui_control_changed: {
+      title: "Смена настроек и «Стоп речи»",
+      sub: "Звук, темп, click-through, аватар, «Стоп речи».",
+    },
+  };
+
+export interface LlmTriggerFamily {
+  title: string;
+  keys: readonly LlmTriggerKey[];
+}
+
+/** The 8 family headers in UI order (82 §2.1), each carrying its keys in row order. */
+export const LLM_TRIGGER_FAMILIES: readonly LlmTriggerFamily[] = [
+  { title: "Касания", keys: ["touch_tap_bored", "touch_head_pat"] },
+  { title: "Перемещения", keys: ["drag_held", "window_sit", "peek"] },
+  { title: "Падения", keys: ["dropped"] },
+  {
+    title: "Таймеры и расписание",
+    keys: ["idle_cue", "schedule_cue", "first_activity", "focus_ended"],
+  },
+  { title: "Экран", keys: ["screen_app_switched", "screen_long_session"] },
+  { title: "Сигналы", keys: ["signals_batch", "signals_urgent"] },
+  { title: "Персонажи и отношения", keys: ["addressed", "relation_shift"] },
+  { title: "Кнопки и настройки", keys: ["ui_resisted", "ui_quit_cancelled", "ui_control_changed"] },
+];
 
 /** The two pose-change speed sliders (83 D30 / AC-128): standing idle and sitting on the window. */
 const POSE_RATE_AXES = ["idle", "sit"] as const;
@@ -129,7 +199,8 @@ export function buildCards(base: ReactionsConfig, user?: UserConfig): LenCardDef
     const ta = triggersOf(a.when);
     const tb = triggersOf(b.when);
     const aPat = ta.includes("pat") && a.when.zone === undefined;
-    const bAct = tb.includes("action") && singleAction(b.when) === "pat" && b.when.zone === undefined;
+    const bAct =
+      tb.includes("action") && singleAction(b.when) === "pat" && b.when.zone === undefined;
     if (!aPat || !bAct) return false;
     if ((a.when.condition ?? null) !== (b.when.condition ?? null)) return false;
     // Do equivalence ignores the fields the user may override (compare effective `do`).
@@ -221,6 +292,8 @@ export interface LenDraft {
   /** user.json pose_rate: how often poses swap (0.5…2.0, default 1.0). */
   poseRate: PoseRate;
   cards: Record<string, CardDraft>;
+  /** The 19 flat `llm_triggers` keys (all false = «только при общении»). */
+  llmTriggers: LlmTriggerSettings;
 }
 
 /** Initial draft: saved user values over the shipped base (no field dirty). */
@@ -238,6 +311,7 @@ export function createDraft(cards: readonly LenCardDef[], user: UserConfig): Len
     avatarScalePct: user.avatar_scale_pct,
     poseRate: normalizePoseRate(user.pose_rate),
     cards: cardDrafts,
+    llmTriggers: normalizeLlmTriggers(user.llm_triggers),
   };
 }
 
@@ -275,6 +349,17 @@ export function setAvatarScale(draft: LenDraft, pct: number): LenDraft {
   return { ...draft, avatarScalePct: pct };
 }
 
+/** Flip one of the 19 `llm_triggers` keys; an unchanged value leaves the draft alone. */
+export function setLlmTrigger(draft: LenDraft, key: LlmTriggerKey, value: boolean): LenDraft {
+  if (draft.llmTriggers[key] === value) return draft;
+  return { ...draft, llmTriggers: { ...draft.llmTriggers, [key]: value } };
+}
+
+/** All 19 keys off («только при общении»). */
+export function resetLlmTriggers(draft: LenDraft): LenDraft {
+  return { ...draft, llmTriggers: defaultLlmTriggers() };
+}
+
 /** Clamp a pose speed to 0.5…2.0 on the 0.1 grid; a non-number leaves the draft alone. */
 export function setPoseRate(draft: LenDraft, axis: PoseRateAxis, value: number): LenDraft {
   if (!Number.isFinite(value)) return draft;
@@ -301,7 +386,12 @@ export function validateDraft(
 ): LenIssue[] {
   const issues: LenIssue[] = [];
   const scale = draft.avatarScalePct;
-  if (!Number.isFinite(scale) || scale < AVATAR_SCALE_MIN || scale > AVATAR_SCALE_MAX || scale % AVATAR_SCALE_STEP !== 0) {
+  if (
+    !Number.isFinite(scale) ||
+    scale < AVATAR_SCALE_MIN ||
+    scale > AVATAR_SCALE_MAX ||
+    scale % AVATAR_SCALE_STEP !== 0
+  ) {
     issues.push({
       field: "scale",
       kind: "count",
@@ -409,6 +499,9 @@ export function countChanges(
   let n = draft.avatarScalePct !== saved.avatarScalePct ? 1 : 0;
   if (draft.poseRate.idle !== saved.poseRate.idle) n += 1;
   if (draft.poseRate.sit !== saved.poseRate.sit) n += 1;
+  for (const key of LLM_TRIGGER_KEYS) {
+    if (draft.llmTriggers[key] !== saved.llmTriggers[key]) n += 1;
+  }
   for (const card of cards) {
     const a = draft.cards[card.key];
     const b = saved.cards[card.key];
@@ -461,7 +554,7 @@ export function buildUserConfig(
     avatar_scale_pct: draft.avatarScalePct,
     pose_rate: normalizePoseRate(draft.poseRate),
     reaction_rules: rules,
-    llm_triggers: savedUser.llm_triggers,
+    llm_triggers: normalizeLlmTriggers(draft.llmTriggers),
     neuro_motion: savedUser.neuro_motion,
     springbone: savedUser.springbone,
   };

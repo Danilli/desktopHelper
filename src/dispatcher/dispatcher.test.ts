@@ -19,6 +19,7 @@ import { createGuardrails, type Guardrails } from "./core/guardrails";
 import { createTurnGate } from "./core/turn-gate";
 import { createDispatcher, type Dispatcher } from "./dispatcher";
 import {
+  ALL_LLM_TRIGGERS,
   createDefaultAddressedChain,
   type DeferredCall,
   env,
@@ -107,6 +108,7 @@ beforeEach(() => {
     turnLog,
     hasOutstandingSpeech: () => speaking,
     addressedChain: createDefaultAddressedChain(),
+    llmTriggers: () => ALL_LLM_TRIGGERS,
     peek: { enter: peekEnter, exit: peekExit },
     logger,
     peekConfig: () => PEEK_CONFIG,
@@ -888,6 +890,7 @@ describe("dispatcher — turn gate", () => {
       turnLog,
       hasOutstandingSpeech: () => speaking,
       addressedChain: createDefaultAddressedChain(),
+      llmTriggers: () => ALL_LLM_TRIGGERS,
       logger,
       peekConfig: () => PEEK_CONFIG,
       turnGate,
@@ -969,6 +972,7 @@ describe("dispatcher — turn gate across two windows", () => {
       turnLog,
       hasOutstandingSpeech: () => speaking,
       addressedChain: createDefaultAddressedChain(),
+      llmTriggers: () => ALL_LLM_TRIGGERS,
       logger,
       peekConfig: () => PEEK_CONFIG,
       turnGate: createTurnGate({ enabled: () => true, locks, logger }),
@@ -1029,6 +1033,7 @@ describe("dispatcher — deferring proactive turns", () => {
       hasOutstandingSpeech: () => speaking,
       isDeferringProactive: () => deferring,
       addressedChain: createDefaultAddressedChain(),
+      llmTriggers: () => ALL_LLM_TRIGGERS,
       logger,
       peekConfig: () => PEEK_CONFIG,
     });
@@ -1061,6 +1066,7 @@ describe("dispatcher — deferring proactive turns", () => {
       hasOutstandingSpeech: () => speaking,
       isDeferringProactive: () => true,
       addressedChain: createDefaultAddressedChain(),
+      llmTriggers: () => ALL_LLM_TRIGGERS,
       logger,
       peekConfig: () => PEEK_CONFIG,
     });

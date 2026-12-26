@@ -16,6 +16,7 @@ import { type BusEnvelope, createEventBus, type EventBus } from "./core/event-bu
 import { createGuardrails, type Guardrails } from "./core/guardrails";
 import { createDispatcher, type Dispatcher, type DispatcherDeps } from "./dispatcher";
 import {
+  ALL_LLM_TRIGGERS,
   createDefaultAddressedChain,
   type DeferredCall,
   env,
@@ -87,6 +88,7 @@ beforeEach(() => {
     logger,
     peekConfig: () => PEEK_CONFIG,
     addressedChain: createDefaultAddressedChain(),
+    llmTriggers: () => ALL_LLM_TRIGGERS,
   };
   dispatcher = createDispatcher(deps);
 });
@@ -232,6 +234,7 @@ describe("dispatcher — addressed chain cap", () => {
       logger,
       peekConfig: () => PEEK_CONFIG,
       addressedChain: createDefaultAddressedChain(),
+      llmTriggers: () => ALL_LLM_TRIGGERS,
       onTurnClosed,
     });
     d.start();
@@ -275,6 +278,7 @@ describe("dispatcher — addressed chain cap", () => {
       logger,
       peekConfig: () => PEEK_CONFIG,
       addressedChain: createDefaultAddressedChain(),
+      llmTriggers: () => ALL_LLM_TRIGGERS,
       onTurnClosed,
     });
     d.start();
@@ -310,6 +314,7 @@ describe("dispatcher — routed user turns", () => {
       logger,
       peekConfig: () => PEEK_CONFIG,
       addressedChain: createDefaultAddressedChain(),
+      llmTriggers: () => ALL_LLM_TRIGGERS,
       ...hooks,
     });
     d.start();
@@ -389,6 +394,7 @@ describe("dispatcher — guardrail gating (§6)", () => {
       turnLog,
       hasOutstandingSpeech: () => false,
       addressedChain: createDefaultAddressedChain(),
+      llmTriggers: () => ALL_LLM_TRIGGERS,
       logger,
     });
     return { d, g };
@@ -479,6 +485,7 @@ describe("dispatcher — global proactive pacer gate", () => {
       turnLog,
       hasOutstandingSpeech: () => false,
       addressedChain: createDefaultAddressedChain(),
+      llmTriggers: () => ALL_LLM_TRIGGERS,
       logger,
       peekConfig: () => PEEK_CONFIG,
       pacer,
@@ -643,6 +650,7 @@ describe("dispatcher — do-not-disturb gate", () => {
       turnLog,
       hasOutstandingSpeech: () => false,
       addressedChain: createDefaultAddressedChain(),
+      llmTriggers: () => ALL_LLM_TRIGGERS,
       logger,
       peekConfig: () => PEEK_CONFIG,
       isDndOn: () => dndOn,

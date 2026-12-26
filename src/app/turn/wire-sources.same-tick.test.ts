@@ -16,6 +16,7 @@ import { createGuardrails } from "../../dispatcher/core/guardrails";
 import { createProactivePacer } from "../../dispatcher/core/proactive-pacer";
 import { createDispatcher } from "../../dispatcher/dispatcher";
 import {
+  ALL_LLM_TRIGGERS,
   createDefaultAddressedChain,
   type DeferredCall,
   makeDeferredBackendCaller,
@@ -118,6 +119,7 @@ function startPipeline(): {
     turnLog: createTurnLog(),
     hasOutstandingSpeech: () => false,
     addressedChain: createDefaultAddressedChain(),
+    llmTriggers: () => ALL_LLM_TRIGGERS,
     peekConfig: () => ({
       side_out_frac: 0.28,
       side_in_frac: 0.23,

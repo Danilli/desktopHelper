@@ -788,6 +788,11 @@ const ja: Record<string, string> = {
   "cue.proactive_sub": "作業中にしばらく静かにしていると、定期的に先に話しかけます",
   "cue.proactive_add": "声かけを追加",
   "cue.proactive_fold": "声かけ",
+  "cue.proactive_llm_hint":
+    "動作はしますが思考はしません:「ふるまい → 思考」で「しばらく静かなとき」の理由をオンにするまで、タイマーによるモデルの呼び出しは行われません。",
+  "cue.schedule_llm_hint":
+    "動作はしますが思考はしません:「ふるまい → 思考」で「時間帯のあいさつ」の理由をオンにするまで、スケジュールによるモデルの呼び出しは行われません。",
+  "cue.llm_link": "ふるまい → 思考",
 
   // endpoints
   "endpoints.field_sub": "空欄にするとデフォルトを使います",

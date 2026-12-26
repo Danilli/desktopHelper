@@ -1,6 +1,7 @@
 /** The Proactive page: its view, and the redraw of what no store announces. */
 
 import { createElement } from "react";
+import type { LlmTriggerSettings } from "../../../../config/validators/llm-triggers";
 import type { PersonaConfig } from "../../../../config/validators/persona/types";
 import type { Logger } from "../../../../logger";
 import type { ActiveHoursSettingsStore } from "../../../../settings/active-hours/active-hours-settings";
@@ -57,6 +58,12 @@ export interface ProactivePageDeps {
   boundId?: string | null;
   /** External signals / workflows stores. Optional: absent hides the External signals group. */
   workflowSettings?: ReturnType<typeof createWorkflowSettings>;
+  /** Reads the 19 llm_triggers keys from user.json; absent → no muted hints render. */
+  getLlmTriggers?: () => LlmTriggerSettings;
+  /** Notifies when the user's llm_triggers change (a save or external edit). */
+  subscribeLlmTriggers?: (fn: () => void) => () => void;
+  /** Opens «Поведение → Размышления» from a hint's link. */
+  openLlmTriggers?: () => void;
   log: Logger;
 }
 

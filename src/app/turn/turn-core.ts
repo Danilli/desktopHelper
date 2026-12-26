@@ -292,6 +292,7 @@ export async function wireTurnCore(
     reasoning,
     getEndpoints,
     getGuardrails,
+    getLlmTriggers: () => config.getUserConfig().llm_triggers,
     getConfig: () => config.get(),
     seatLiftPx: () =>
       seatLiftPxFor(config.get().avatar.window_sit, config.getUserConfig().avatar_scale_pct),

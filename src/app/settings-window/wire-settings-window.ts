@@ -608,6 +608,11 @@ export async function wireSettingsWindow(deps: {
       // Len build (86 §B / 87) + the «Поведение» tab (83/82).
       hideSettings: true,
       lenSettings,
+      // The Proactive page's muted hints read the 19 llm_triggers keys and follow user.json edits.
+      llmTriggers: {
+        get: () => config.getUserConfig().llm_triggers,
+        subscribe: (fn) => config.subscribeUser(() => fn()),
+      },
     });
   };
 

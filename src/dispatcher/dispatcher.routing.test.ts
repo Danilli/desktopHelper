@@ -17,6 +17,7 @@ import { type BusEnvelope, createEventBus, type EventBus } from "./core/event-bu
 import { createGuardrails, type Guardrails } from "./core/guardrails";
 import { createDispatcher, type Dispatcher } from "./dispatcher";
 import {
+  ALL_LLM_TRIGGERS,
   createDefaultAddressedChain,
   type DeferredCall,
   env,
@@ -101,6 +102,7 @@ beforeEach(() => {
     turnLog,
     hasOutstandingSpeech: () => speaking,
     addressedChain: createDefaultAddressedChain(),
+    llmTriggers: () => ALL_LLM_TRIGGERS,
     peek: { enter: peekEnter, exit: peekExit },
     logger,
     peekConfig: () => PEEK_CONFIG,
@@ -359,6 +361,7 @@ describe("dispatcher — routing (§5.1)", () => {
       turnLog,
       hasOutstandingSpeech: () => speaking,
       addressedChain: createDefaultAddressedChain(),
+      llmTriggers: () => ALL_LLM_TRIGGERS,
       logger,
       peekConfig: () => livePeekConfig,
     });
@@ -455,6 +458,7 @@ describe("dispatcher — routing (§5.1)", () => {
       turnLog,
       hasOutstandingSpeech: () => speaking,
       addressedChain: createDefaultAddressedChain(),
+      llmTriggers: () => ALL_LLM_TRIGGERS,
       logger,
     });
     dispatcher.start();

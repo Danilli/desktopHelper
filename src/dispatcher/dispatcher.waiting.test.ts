@@ -12,6 +12,7 @@ import { createGuardrails, type GuardrailsConfig } from "./core/guardrails";
 import { createProactivePacer } from "./core/proactive-pacer";
 import { createDispatcher, type Dispatcher, type DispatcherDeps } from "./dispatcher";
 import {
+  ALL_LLM_TRIGGERS,
   createDefaultAddressedChain,
   type DeferredCall,
   makeDeferredBackendCaller,
@@ -99,6 +100,7 @@ function make(
     turnLog,
     hasOutstandingSpeech: () => speaking,
     addressedChain: createDefaultAddressedChain(),
+    llmTriggers: () => ALL_LLM_TRIGGERS,
     logger: makeLogger(),
     peekConfig: () => PEEK_CONFIG,
     isDndOn: () => dndOn,

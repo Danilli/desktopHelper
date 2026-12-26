@@ -28,9 +28,10 @@
  */
 
 import type { PeekConfig } from "../config/validators/avatar/types";
+import type { LlmTriggerSettings } from "../config/validators/llm-triggers";
 import type { BodyState, Posture, SignalGroup } from "../contract";
-import type { CandidateOutcome, CandidateReason } from "../io/chat/record/turn-record-log";
 import { setCurrentTurnTrace, traceSpan } from "../io/chat/record/trace";
+import type { CandidateOutcome, CandidateReason } from "../io/chat/record/turn-record-log";
 import type { Logger, LogLevel } from "../logger";
 import { createLogger } from "../logger";
 import type { Renderer } from "../renderer";
@@ -55,6 +56,7 @@ import {
 } from "./core/classify";
 import type { BusEnvelope, EventBus } from "./core/event-bus";
 import type { Guardrails } from "./core/guardrails";
+import { llmTriggerAllowed } from "./core/llm-triggers";
 import type { ProactivePacer } from "./core/proactive-pacer";
 import type { WaitClass } from "./core/trigger-family";
 import type { TurnGate } from "./core/turn-gate";
@@ -99,6 +101,12 @@ export interface DispatcherDeps {
   pacer?: Pick<ProactivePacer, "isHolding" | "noteTurnStart">;
   /** Whether do-not-disturb is on: holds every self-fired trigger in the waiting list and at the lock wait, and drops a fall she started herself. */
   isDndOn?: () => boolean;
+  /**
+   * The 19 `llm_triggers` toggles, read per envelope so an edited `user.json` applies to the next
+   * one without a restart. A trigger whose key is off drops as `trigger_disabled`; a user turn and
+   * every tier-1 reaction pass regardless.
+   */
+  llmTriggers: () => LlmTriggerSettings;
   /** Whether she is suspended (away or locked): a queued Focus end waits for her return. */
   isSuspended?: () => boolean;
   /** Whether the user is present; absent counts as present. Gesture reactions and addressed lines do not wait for it. */
@@ -166,7 +174,8 @@ interface DropRecord {
     | "degraded_drop"
     | "addressed_cap"
     | "waiting_evicted"
-    | "waiting_expired";
+    | "waiting_expired"
+    | "trigger_disabled";
   ts: number;
 }
 
@@ -184,6 +193,7 @@ export const DROP_SEVERITY: Record<DropRecord["reason"], LogLevel> = {
   addressed_cap: "info",
   waiting_evicted: "info",
   waiting_expired: "info",
+  trigger_disabled: "info",
 };
 
 /** in_flight_backend_call. */
@@ -562,6 +572,12 @@ export function createDispatcher(deps: DispatcherDeps): Dispatcher {
       deps.candidates?.end(e.env, "expired", "time", e.id);
       recordDrop(e.env, "waiting_expired");
     }
+    // A key switched off while the candidate waited: drop it before it can fire, returning its
+    // attached signals via recordDrop → onTurnDropped. Runs before planRelease.
+    for (const e of list.take((entry) => !llmTriggerAllowed(entry.env, deps.llmTriggers()))) {
+      deps.candidates?.end(e.env, "dropped", "trigger_disabled", e.id);
+      recordDrop(e.env, "trigger_disabled");
+    }
     const dndOn = deps.isDndOn?.() === true;
     if (focusQueue.length === 0) {
       // One snapshot per tick: release() runs on every 16 ms pump tick, so two copies were pure
@@ -622,6 +638,14 @@ export function createDispatcher(deps: DispatcherDeps): Dispatcher {
       return;
     }
     if (classified.target === "backend_caller") {
+      // The llm_triggers gate: a trigger whose key is off never reaches the backend. Checked first
+      // — before gesture reactions attach, DND, degraded and guardrails — so a disabled trigger
+      // drops (returning its attached signals) without spending a debounce or an hourly slot.
+      if (!llmTriggerAllowed(env, deps.llmTriggers())) {
+        deps.candidates?.end(env, "dropped", "trigger_disabled");
+        recordDrop(env, "trigger_disabled");
+        return;
+      }
       env = gestureReacted.attach(env);
       if (admission.droppedByDnd(env)) return;
       // During degraded, drop non-user (not dnd_override) tier2 before gate —

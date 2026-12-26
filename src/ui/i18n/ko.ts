@@ -781,6 +781,11 @@ const ko: Record<string, string> = {
   "cue.proactive_sub": "작업 중에 한동안 조용하면 주기적으로 먼저 말을 걸어요",
   "cue.proactive_add": "안부 묻기 추가",
   "cue.proactive_fold": "안부 묻기",
+  "cue.proactive_llm_hint":
+    "작동하지만 사고 없이: “행동 → 생각”에서 “한동안 조용할 때” 사유를 켜기 전까지는 타이머로 모델을 호출하지 않아요.",
+  "cue.schedule_llm_hint":
+    "작동하지만 사고 없이: “행동 → 생각”에서 “시간대 인사” 사유를 켜기 전까지는 일정에 따라 모델을 호출하지 않아요.",
+  "cue.llm_link": "행동 → 생각",
 
   // endpoints
   "endpoints.field_sub": "비우면 기본값을 사용해요",

@@ -72,6 +72,7 @@ describe("len-page controller", () => {
       avatar_scale_pct: 100,
       pose_rate: { idle: 1, sit: 1 },
       reaction_rules: { "action.praise": { replica: { text: "Спасибо, родной!" } } },
+      llm_triggers: defaults.llm_triggers,
       // The neuro and SpringBone sections ship with their defaults and survive an unrelated save.
       neuro_motion: defaults.neuro_motion,
       springbone: defaults.springbone,
@@ -142,9 +143,42 @@ describe("len-page controller", () => {
       avatar_scale_pct: 80,
       pose_rate: { idle: 1.5, sit: 1.2 },
       reaction_rules: { "tap.head": { replica: { text: "Привет" } } },
+      llm_triggers: defaults.llm_triggers,
       neuro_motion: defaults.neuro_motion,
       springbone: defaults.springbone,
     });
+    expect(page.changes()).toBe(0);
+  });
+
+  it("toggling triggers then saving writes the llm_triggers block (AC-LT-08)", async () => {
+    const { page, stored } = harness({ raw: null });
+    await page.refresh();
+    page.setLlmTrigger("touch_head_pat", true);
+    page.setLlmTrigger("window_sit", true);
+    expect(page.changes()).toBe(2);
+    await page.save();
+    const saved = JSON.parse(stored()!);
+    expect(Object.keys(saved.llm_triggers)).toHaveLength(19);
+    const on = Object.entries(saved.llm_triggers)
+      .filter(([, v]) => v === true)
+      .map(([k]) => k);
+    expect(on).toEqual(["touch_head_pat", "window_sit"]);
+    expect(page.changes()).toBe(0);
+  });
+
+  it("reset all triggers writes all 19 false (AC-LT-08)", async () => {
+    const raw = '{"version":1,"llm_triggers":{"touch_head_pat":true,"window_sit":true}}';
+    const { page, stored } = harness({ raw });
+    await page.refresh();
+    expect(page.getState().draft.llmTriggers.touch_head_pat).toBe(true);
+    expect(page.getState().draft.llmTriggers.window_sit).toBe(true);
+    expect(page.changes()).toBe(0);
+    page.resetLlmTriggers();
+    expect(page.changes()).toBe(2);
+    await page.save();
+    const saved = JSON.parse(stored()!);
+    expect(Object.keys(saved.llm_triggers)).toHaveLength(19);
+    expect(Object.values(saved.llm_triggers).every((v) => v === false)).toBe(true);
     expect(page.changes()).toBe(0);
   });
 
