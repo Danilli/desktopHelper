@@ -142,21 +142,49 @@ floor:
 - `rig_rotations` + the seam blend ran inside `append_window_locked` under the producer lock, so a
   `sample` arriving while a window is finished queued behind ~60-80 ms of Python.
 
-`third_party/openani-1/patches/openani_producer_speech_latency.patch` (64 lines) is the local
-patch for upstream `models/openani-1/openani_producer.py` (MIT, sha256 9808869e…): it moves those
-two pure-Python steps out of the lock (`prepare_window`), leaving only a generation check and the
-list extend under it. Measured on Honor (quiet, 3 runs each, app-like clock): periodic sample
-stalls 56-79 → 27-52 ms, `max_lat` median 249 → 244 ms, `first_mouth` median 0.51 → 0.53 s — the
-window-generation floor and the discarded window are unchanged. Rejected variants: shrinking the
-rewind cushion 9 → 2 frames (mouth starts earlier in animation time but the first `sample` then
-waits a whole window: `max_lat` 281-292 ms) and moving the wav decode to its own thread (neutral;
-adds a race where a sample is served before the rewind). Apply on the machine that hosts the
-producer:
+`third_party/openani-1/patches/openani_producer_speech_latency.patch` (v4, 270 lines, two files:
+`models/openani-1/openani_producer.py` and `models/openani-1/openani/model.py`) is the local patch
+for upstream OpenANImates (MIT, producer sha256 9808869e…). What it changes:
+
+- **cancels an invalidated window instead of finishing it.** `FlowModel.sample` takes an optional
+  `cancel` callback polled before every network call and returns `None` when it fires;
+  `Body.window` polls it after the audio conditioning, after the body flow, after the features
+  decode and around the face flow, returning `(None, None)`. `prefetch_loop` passes
+  `cancel=lambda: gen != generation`, so a window caught mid-way by a `speech`/`gesture`/preset
+  rewind stops within one flow step instead of burning the remaining 0.1-0.2 s, and the rebuild
+  starts at once;
+- **batches `rig_rotations` and the seam blend over the joints** (upstream loops 43 joints x 13
+  frames with ~7 scipy calls each; now one scipy batch per step). Bit-exact against the upstream
+  loops (max abs diff 0.0 on random 43x13 quaternions, `C:\hermes\perf05\test_vec.py`), ~50 + 57 ms
+  → a few ms per window;
+- moves the two pure-Python steps out of the producer lock (`prepare_window`), leaving only a
+  generation check and the list extend under it — a `sample` that arrives while a window is
+  finished no longer queues behind them.
+
+Measured on Honor (app-like clock; `run_series2.py`/`run_series3.py`, quiet = YUI stopped):
+
+| variant | first_mouth_ms | max_lat_ms |
+|---|---|---|
+| upstream / v3 (quiet, 3 runs) | 485-679 (med ~650) | 100-209 |
+| v4, cushion 9 (quiet, 3 runs) | 368, 402, 568 | 18-27 |
+| v4, cushion 5 (quiet, 3 runs) | 336, 370, 402 | 102-134 |
+| v4, cushion 9 (YUI running, 2 runs) | 394, 641 | 137-158 |
+| v4, cushion 5 (YUI running, 2 runs) | 394, 658 | 252-322 |
+
+Cushion 5 starts the mouth earlier in animation time but its `max_lat` goes past 0.3 s when YUI's
+own producer competes for the CPU, so the patch keeps the upstream cushion of 9 frames. Rejected
+earlier: cushion 9 → 2 (first `sample` waits a whole window), wav decode in its own thread
+(neutral, races with the rewind), and moving the seat of the speech rewind without the cancel
+hook (the discarded window was the real cost).
+
+Apply on the machine that hosts the producer (a `.orig` backup first; the patch touches the two
+files in place, then restart YUI so its producer starts from the patched code):
 
     cd C:\hermes\openanimates
     copy models\openani-1\openani_producer.py models\openani-1\openani_producer.py.orig
-    git apply --check C:\hermes\perf05\perf05_v3.patch     # rc=0 checked on Honor
-    git apply C:\hermes\perf05\perf05_v3.patch
+    copy models\openani-1\openani\model.py models\openani-1\openani\model.py.orig
+    git apply --check C:\hermes\perf05\perf05_v4.patch     # rc=0 checked on Honor
+    git apply C:\hermes\perf05\perf05_v4.patch
 
 `scripts/openani/speech_latency_probe.py` measures speech → first mouth frame against a real
 producer at an app-like 30 fps: `time_ms` comes from wall time (`--tick-clock` restores the old

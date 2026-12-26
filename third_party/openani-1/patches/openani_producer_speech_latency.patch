@@ -1,41 +1,206 @@
 --- a/models/openani-1/openani_producer.py
 +++ b/models/openani-1/openani_producer.py
-@@ -619,14 +619,13 @@
+@@ -396,8 +396,14 @@
+             self.face_rest = np.repeat(mean[None, :], HISTORY, axis=0).astype(np.float32)
+ 
+     @torch.no_grad()
+-    def window(self, first_frame, audio_snap=None, worn_snap=None, gesture_snap=None, preset=None):
++    def window(self, first_frame, audio_snap=None, worn_snap=None, gesture_snap=None, preset=None,
++               cancel=None):
++        """One 12-frame body + face window. `cancel`, when given, is polled between the expensive
++        phases: a window whose lookahead was invalidated meanwhile (a `speech`/`gesture` rewind
++        bumps `generation`) returns (None, None) instead of burning the rest of the phase."""
+         mel, turn, remaining, speaking = self.audio.window_conditioning(first_frame, self.device, audio_snap=audio_snap)
++        if cancel is not None and cancel():
++            return None, None
+         gesture_id, cue, active_pinned = self.gestures_tl.window_conditioning(first_frame, self.device, snap=gesture_snap)
+         gesturing = bool(gesture_id.item() > 0)
+         garment = self.worn if worn_snap is None else worn_snap
+@@ -445,14 +451,19 @@
+             history, mel, turn, remaining, style, gesture_id, cue, anchor,
+             steps=STEPS, guidance=audio_guidance, noise=noise,
+             style_guidance=style_guidance, null_style=self.unnamed_style,
+-            garment=garment, command=command,
+-        ) * stats["latent_std"]
++            garment=garment, command=command, cancel=cancel,
++        )
++        if latent is None or (cancel is not None and cancel()):
++            return None, None
++        latent = latent * stats["latent_std"]
+         made = (self.ae.decode(history, latent)[0].float() * stats["std"] + stats["mean"]).cpu().numpy()
+         for pinned in active_pinned:
+             pinned.apply(made, first_frame)
+         frames = features.decode(np.concatenate((np.asarray(start, np.float32)[-1:], made)), self.offsets, root, yaw)
+         frames = tether(frames, (0.0, 0.0, 0.0), 1.0)
+         self.shown = frames[1:]
++        if cancel is not None and cancel():
++            return None, None
+ 
+         face_frames = None
+         if self.face_flow is not None:
+@@ -470,8 +481,10 @@
+                     fmel = (raw_mel - fstats["mel_mean"]) / fstats["mel_std"]
+                 face_norm = self.face_flow.sample(
+                     fhist, fmel, turn, remaining, fstyle, nothing, zero_cue, anchor,
+-                    steps=STEPS, noise=fnoise,
++                    steps=STEPS, noise=fnoise, cancel=cancel,
+                 )
++                if face_norm is None:
++                    return None, None
+                 face_frames = (face_norm[0] * fstats["face_std"] + fstats["face_mean"]).clamp(0.0, 1.0).float().cpu().numpy()
+                 self.face_shown = face_frames
+             else:
+@@ -556,37 +569,61 @@
+         torso_gain, arm_gain, hand_gain, smooth_amt = idle_cfg
+         # Continuous stateful EMA across window boundaries so smoothing never introduces window seams.
+         alpha_idle = 1.0 - 0.86 * smooth_amt
++        # Same per-joint math as the upstream loop, batched over the joints: one scipy call per step
++        # instead of ~7 per joint (43 joints x 13 frames), which took ~40 ms of every window.
+         for name in list(rotations):
+             if name == "hips" or name.endswith(("Leg", "Foot", "Toes")):
+                 del rotations[name]
+-                continue
+-            if name in HAND_JOINTS:
+-                idle_gain = hand_gain
+-            elif name in UPPER_ARM_JOINTS:
+-                idle_gain = arm_gain
+-            else:
+-                idle_gain = torso_gain
+-            idle_gain *= rhythm
+-            active_target = np.maximum(1.0, idle_gain)
+-            gains = idle_gain + (active_target - idle_gain) * env
+-            if np.any(np.abs(gains - 1.0) > 1e-3) or smooth_amt > 0.01:
+-                neutral = Rotation.from_quat(reference[name])
+-                rel = neutral.inv() * Rotation.from_quat(rotations[name])
+-                rv = rel.as_rotvec()
+-                if smooth_amt > 0.01:
+-                    prev = ema_rotvec.get(name, rv[0].copy())
+-                    filtered = np.empty_like(rv)
+-                    for i in range(len(rv)):
+-                        # Keep speech and commanded gestures crisp while damping idle jitter.
+-                        a = alpha_idle + (1.0 - alpha_idle) * float(env[i])
+-                        prev = a * rv[i] + (1.0 - a) * prev
+-                        filtered[i] = prev
+-                    ema_rotvec[name] = prev.copy()
+-                    rv = filtered
+-                else:
+-                    ema_rotvec[name] = rv[-1].copy()
+-                rotations[name] = (neutral * Rotation.from_rotvec(gains[:, None] * rv)).as_quat()
+-        return [{name: values[index] for name, values in rotations.items()} for index in range(len(frames))]
++        names = list(rotations)
++        if not names:
++            return [{name: values[index] for name, values in rotations.items()} for index in range(len(frames))]
++        quats = np.stack([np.asarray(rotations[name], dtype=np.float64) for name in names])  # (K, T, 4)
++        T = quats.shape[1]
++        idle_base = np.array(
++            [hand_gain if name in HAND_JOINTS else arm_gain if name in UPPER_ARM_JOINTS else torso_gain
++             for name in names],
++            dtype=np.float64,
++        )
++        env64 = env.astype(np.float64)
++        rhythm64 = np.asarray(rhythm, dtype=np.float64)
++        if rhythm64.ndim == 0:
++            idle = idle_base[:, None] * float(rhythm64) + np.zeros((1, T))
++        else:
++            idle = idle_base[:, None] * rhythm64[None, :T]
++        active_target = np.maximum(1.0, idle)
++        gains = idle + (active_target - idle) * env64[None, :]  # (K, T)
++        touched = (np.abs(gains - 1.0) > 1e-3).any(axis=1) | (smooth_amt > 0.01)
++        refs = np.stack([np.asarray(reference[name], dtype=np.float64).reshape(4) for name in names])
++        neutral_f = Rotation.from_quat(np.repeat(refs, T, axis=0))  # (K*T,) matching the flat frames
++        rel = neutral_f.inv() * Rotation.from_quat(quats.reshape(-1, 4))
++        rv = rel.as_rotvec().reshape(len(names), T, 3)
++        if smooth_amt > 0.01:
++            prev = np.stack(
++                [np.asarray(ema_rotvec.get(name, rv[i, 0]), dtype=np.float64).reshape(3)
++                 for i, name in enumerate(names)]
++            )
++            filtered = np.empty_like(rv)
++            # Keep speech and commanded gestures crisp while damping idle jitter.
++            a = alpha_idle + (1.0 - alpha_idle) * env64
++            for i in range(T):
++                prev = a[i] * rv[:, i] + (1.0 - a[i]) * prev
++                filtered[:, i] = prev
++            rv = filtered
++        else:
++            for i, name in enumerate(names):
++                if touched[i]:
++                    ema_rotvec[name] = rv[i, -1].copy()
++        out = (neutral_f * Rotation.from_rotvec((gains[:, :, None] * rv).reshape(-1, 3))).as_quat().reshape(
++            len(names), T, 4
++        )  # (K, T, 4)
++        if smooth_amt > 0.01:
++            for i, name in enumerate(names):
++                if touched[i]:
++                    ema_rotvec[name] = prev[i].copy()
++        for i, name in enumerate(names):
++            if touched[i]:
++                rotations[name] = out[i]
++        return [{name: values[index] for name, values in rotations.items()} for index in range(T)]
+ 
+     def rewind_future_locked(from_frame=None):
+         """Trim pre-generated future frames starting at `from_frame` (must hold `lock`).
+@@ -619,22 +656,35 @@
              body.shown = None
              body.face_shown = None
  
 -    def append_window_locked(frames, face_frames, first_frame, gen):
--        nonlocal base
--        if gen != generation:
--            return False
 +    def prepare_window(frames, first_frame, last):
 +        """Rig rotations and the seam blend. Runs outside `lock` (see prefetch_loop): this is
-+        ~80-110 ms of pure Python/scipy per window, and while it ran under the lock every
-+        `sample` request waited for it before it could even read the cached pose."""
-         window = rig_rotations(frames, first_frame)
-         start, window = window[0], window[1:]
--        if made:
--            last = made[-1]
-+        if last is not None:
-             gap = {name: Rotation.from_quat(last[name]) * Rotation.from_quat(start[name]).inv() for name in start}
-             blend = min(len(window), 8)
-             for index in range(blend):
-@@ -635,6 +634,12 @@
-                 for name, turn in gap.items():
-                     eased = Rotation.from_rotvec(turn.as_rotvec() * left)
-                     window[index][name] = (eased * Rotation.from_quat(window[index][name])).as_quat()
-+        return window
++        ~80-110 ms of pure Python/scipy per window in upstream, and while it ran under the lock
++        every `sample` request waited for it before it could even read the cached pose. The seam
++        blend is batched over the joints like rig_rotations (8 frames x 43 joints -> 8 scipy calls)."""
++        window = rig_rotations(frames, first_frame)
++        start, window = window[0], window[1:]
++        if last is None:
++            return window
++        names = list(start)
++        gap = (Rotation.from_quat(np.stack([np.asarray(last[name], dtype=np.float64).reshape(4) for name in names]))
++               * Rotation.from_quat(np.stack([np.asarray(start[name], dtype=np.float64).reshape(4) for name in names])).inv())
++        gap_rv = gap.as_rotvec()  # (K, 3)
++        wq = np.stack([
++            np.stack([np.asarray(window[i][name], dtype=np.float64).reshape(4) for name in names])
++            for i in range(len(window))
++        ])  # (B, K, 4)
++        blend = min(len(window), 8)
++        for index in range(blend):
++            left = 1 - (index + 1) / (blend + 1)
++            left = left * left * (3 - 2 * left)
++            eased = Rotation.from_rotvec(gap_rv * left)
++            wq[index] = (eased * Rotation.from_quat(wq[index])).as_quat()
++        return [{name: wq[i][k] for k, name in enumerate(names)} for i in range(len(window))]
 +
 +    def append_window_locked(frames, face_frames, first_frame, gen, window):
-+        nonlocal base
-+        if gen != generation:
-+            return False
+         nonlocal base
+         if gen != generation:
+             return False
+-        window = rig_rotations(frames, first_frame)
+-        start, window = window[0], window[1:]
+-        if made:
+-            last = made[-1]
+-            gap = {name: Rotation.from_quat(last[name]) * Rotation.from_quat(start[name]).inv() for name in start}
+-            blend = min(len(window), 8)
+-            for index in range(blend):
+-                left = 1 - (index + 1) / (blend + 1)
+-                left = left * left * (3 - 2 * left)
+-                for name, turn in gap.items():
+-                    eased = Rotation.from_rotvec(turn.as_rotvec() * left)
+-                    window[index][name] = (eased * Rotation.from_quat(window[index][name])).as_quat()
          made.extend(window)
          source.extend(frames[1:])
          if face_frames is not None:
-@@ -686,7 +691,15 @@
-                     preset=preset_snap,
+@@ -683,10 +733,23 @@
+                     resync_body_from_source(src_tail, fsrc_tail)
+                 frames, face_frames = body.window(
+                     first_frame, audio_snap=audio_snap, worn_snap=worn_snap, gesture_snap=gesture_snap,
+-                    preset=preset_snap,
++                    preset=preset_snap, cancel=lambda: gen != generation,
                  )
++                if frames is None:
++                    # A rewind (`speech`/`gesture`/preset change) invalidated this window mid-way:
++                    # stop paying for the rest of it and rebuild from the rewound point right away.
++                    needs_resync = True
++                    continue
                  with lock:
 -                    if not append_window_locked(frames, face_frames, first_frame, gen):
 +                    if gen != generation:
@@ -50,7 +215,7 @@
                          needs_resync = True
          except Exception as exc:
              with lock:
-@@ -703,7 +716,10 @@
+@@ -703,7 +766,10 @@
              first_frame = base + len(made)
          frames, face_frames = body.window(first_frame)
          with lock:
@@ -62,3 +227,44 @@
  
      worker = threading.Thread(target=prefetch_loop, name="openani-prefetch", daemon=True)
      worker.start()
+--- a/models/openani-1/openani/model.py
++++ b/models/openani-1/openani/model.py
+@@ -178,26 +178,36 @@
+     @torch.no_grad()
+     def sample(self, history, mel, turn, remaining, style, gesture, cue, anchor=None, steps=4, guidance=1.0,
+                target=None, target_mask=None, noise=None, style_guidance=1.0, null_style=None, garment=None, command=None,
+-               command_guidance=1.0):
++               command_guidance=1.0, cancel=None):
+         """Euler integration from noise (t=0) to the window (t=1).
+ 
+         `style_guidance` > 1 pushes away from the answer for an unnamed style (`null_style`), so the manner of
+         the requested style comes out stronger; it costs a second network call per step.
+-        `command_guidance` > 1 does the same for a root command against no command: she follows it more firmly."""
++        `command_guidance` > 1 does the same for a root command against no command: she follows it more firmly.
++        `cancel`, when given, is polled before every network call: a true return drops the rest of the
++        window and returns None (the caller's lookahead was invalidated mid-window)."""
+         x = torch.randn(len(history), self.tokens, self.dim, device=history.device) if noise is None else noise
+         for index in range(steps):
++            if cancel is not None and cancel():
++                return None
+             t = torch.full((len(x),), index / steps, device=x.device)
+             velocity = self(x, t, history, mel, turn, remaining, style, gesture, cue, anchor, target, target_mask, garment, command)
+             if guidance != 1.0:
++                if cancel is not None and cancel():
++                    return None
+                 # Guidance pushes away from the answer that ignores the speech and the gesture command.
+                 free = self(x, t, history, torch.zeros_like(mel), turn, remaining, style, torch.zeros_like(gesture),
+                             torch.zeros_like(cue), anchor, target, target_mask, garment, command)
+                 velocity = free + guidance * (velocity - free)
+             if style_guidance != 1.0 and null_style is not None:
++                if cancel is not None and cancel():
++                    return None
+                 plain = self(x, t, history, mel, turn, remaining, torch.full_like(style, null_style), gesture, cue, anchor,
+                              target, target_mask, garment, command)
+                 velocity = plain + style_guidance * (velocity - plain)
+             if command_guidance != 1.0 and command is not None and bool(command.abs().sum() > 0):
++                if cancel is not None and cancel():
++                    return None
+                 idle = self(x, t, history, mel, turn, remaining, style, gesture, cue, anchor, target, target_mask, garment,
+                             torch.zeros_like(command))
+                 velocity = idle + command_guidance * (velocity - idle)
