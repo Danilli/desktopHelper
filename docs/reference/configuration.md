@@ -280,12 +280,47 @@ The Поведение page and the Len build store their differences in `<app d
 | `version` | `1` |
 | `avatar_scale_pct` | Avatar scale from 60 to 120 in steps of 5; default `100` |
 | `reaction_rules` | Map of rule id to `{ "emotion"?, "motion"?, "replica"? }` |
+| `llm_triggers` | 19 booleans that let self-started triggers reach the model; all `false` by default ([`llm_triggers`](#llm-triggers)) |
 
 An entry in `reaction_rules` overrides only the fields it lists on top of `configs/reactions.json`. Its picks use the same shapes as the file: `{"id": ...}`, `{"random": [...]}`, or `null` for `replica` to keep the rule silent while the emotion and motion stay.
 
 Overrides merge before validation. A broken file or a version other than `1` leaves the shipped rules in force, writes `user_config_invalid`, and is not overwritten. A bad override field is skipped; a motion missing from the catalog is skipped and the shipped rule stays. On a save, a broken or newer file is copied to `user.json.bak` first.
 
 The file is written atomically through a temporary file and capped at 64 KiB. The pet window polls it every 1.5 seconds, and a development build hot-reloads the whole config.
+
+#### `llm_triggers`
+
+A flat object of 19 booleans. Each key lets one kind of self-started trigger reach the model. Your chat and voice turns have no key and always go through, and local reactions are not affected.
+
+| Key | Trigger |
+| --- | --- |
+| `touch_tap_bored` | Four clicks in 3 s (`tap_bored`; also the legacy `touch_*` cues) |
+| `touch_head_pat` | A head pat (`head_pat`) |
+| `drag_held` | A drag held for 5 s |
+| `window_sit` | She is seated on a window |
+| `peek` | She peeks from behind a window edge |
+| `dropped` | A fall, whether you dropped her or she slipped |
+| `idle_cue` | The idle cues (5, 10 and 30 min) |
+| `schedule_cue` | Scheduled greetings |
+| `first_activity` | The first activity of the day |
+| `focus_ended` | The focus timer ends |
+| `screen_app_switched` | An app switch seen by screen watch |
+| `screen_long_session` | A long session in one app |
+| `signals_batch` | Batched signals, their catch-up, and Thread reactions |
+| `signals_urgent` | Urgent signals and their catch-up |
+| `addressed` | Another character addresses her |
+| `relation_shift` | A relation changes past its threshold |
+| `ui_resisted` | She resists a menu action |
+| `ui_quit_cancelled` | The Quit pill comes back after she held it |
+| `ui_control_changed` | You change one of her controls or stop her speech |
+
+Every key defaults to `false`, and only a literal `true` turns one on:
+
+- A missing block, or one that is not an object (`null`, an array, a string), reads as all `false`.
+- A missing key, or a value that is not a boolean (`"true"`, `1`), reads as `false`.
+- Unknown sub-keys are ignored. Nothing inside the block makes the file invalid.
+
+A save from the Поведение page writes all 19 keys. A change applies without a restart. A trigger whose key is off is dropped with reason `trigger_disabled`, including one already waiting to be sent; a call already in flight finishes.
 
 ## Reactions
 

@@ -17,12 +17,12 @@ The settings window opens from **Settings…** in the tray menu or from **Settin
 | Plugins | MCP servers and skills for every character's backend; install from the catalog, then Allow each one before it runs ([Plugins](plugins.md)) |
 | Proactive | When she speaks first, and the workflows she fires on demand ([Features](features.md#proactive-and-context)) |
 | Motion and desktop | How she enters on launch, moves, climbs, falls, and spends power; a motion you turn off drops out of her vocabulary. Also holds the **Window push-back** switch (`yui.window-sugar`) for a window that covers her seat |
-| Поведение | Answers on touch and buttons, base phrases, and her size, for this character. Three segments: **Фразы**, **Реакции**, and **Аватар** ([Len UX](len-ux.md)) |
+| Поведение | Answers on touch and buttons, base phrases, what may call the model, and her size. Four segments: **Фразы**, **Реакции**, **Размышления**, and **Аватар** ([Len UX](len-ux.md)) |
 | General | Language, Appearance, Text size, Your name, Developer Tools with the context inspector and the motion preview, and Help with its guides and First conversation Replay, for this device |
 
 ## Behavior
 
-The **Поведение** page edits `user.json` overrides for this character's touch reactions and size; the shipped files never change ([Len user overrides](../reference/configuration.md#len-user-overrides)).
+The **Поведение** page edits `user.json` overrides for touch reactions, model triggers and size; the shipped files never change ([Len user overrides](../reference/configuration.md#len-user-overrides)).
 
 **Фразы** lists the short bubble lines per reaction, up to 10 phrases of 80 characters each. An empty list keeps the rule silent. The greeting is not here; it lives on **Persona**.
 
@@ -30,7 +30,15 @@ The **Поведение** page edits `user.json` overrides for this character's
 
 **Аватар** sets her scale from 60% to 120% in steps of 5%, default 100%, with a live preview. Interface text and the overlay panels keep their size.
 
-**Отмена** and **Сбросить всё к умолчанию…** each ask a second time. **Сохранить** is blocked while a phrase is empty or too long, a motion is unavailable, or the file has a newer version.
+**Отмена** asks a second time. **Сохранить** is blocked while a phrase is empty or too long, a motion is unavailable, or the file has a newer version.
+
+### Размышления
+
+This segment chooses what may send a request to the model besides your chat and voice, which are always on and have no switch. It has 19 switches, all off by default, in eight groups: Касания, Перемещения, Падения, Таймеры и расписание, Экран, Сигналы, Персонажи и отношения, Кнопки и настройки.
+
+Local reactions play either way. The status line reads «Сейчас: Только при общении», or «При общении и ещё N поводов» once some are on. **Сбросить все поводы** turns all of them off, and changes apply after **Сохранить**.
+
+A switch only lets the request through: the trigger's own settings, cooldowns and hourly caps still apply. While Тихие паузы or Приветствия по расписанию is off, **Proactive** shows a hint under that block with a link here. Keys: [`llm_triggers`](../reference/configuration.md#llm-triggers).
 
 ## Hidden in the Len build
 

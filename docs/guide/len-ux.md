@@ -77,7 +77,9 @@ The panel is hidden while a confirmation card or the STOP plank is up. While Len
 
 A click on her body lands in one of six zones: head, shoulders, chest, hands, hips, and legs. Each zone plays a local reaction from `configs/reactions.json`: an emotion, a motion, and a short bubble line.
 
-The mapping and the phrases are edited on [Settings › Поведение](settings.md#behavior). Four quick clicks in three seconds are boredom, not a reaction, and reach the backend as `tap_bored`. A held press on the head is a head pat (`head_pat`, once a minute).
+The mapping and the phrases are edited on [Settings › Поведение](settings.md#behavior). Four quick clicks in three seconds are boredom (`tap_bored`), not a reaction. A held press on the head is a head pat (`head_pat`, once a minute).
+
+By default the model is called only when you talk to her, in chat or by voice. Everything she could otherwise answer on her own, `tap_bored` and `head_pat` included, is split into 19 triggers that you turn on one by one on [Settings › Поведение](settings.md#behavior), segment **Размышления**. Local reactions always work, whatever the switches say.
 
 While she sits or peeks on a window, a reaction plays its emotion and replica without its motion. While she dances, only her face changes.
 
