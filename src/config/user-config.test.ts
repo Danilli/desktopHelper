@@ -15,6 +15,7 @@ import {
   type UserConfig,
 } from "./user-config";
 import { validateReactions } from "./validators/reactions/reactions";
+import { defaultLlmTriggers, LLM_TRIGGER_KEYS } from "./validators/llm-triggers";
 
 const shipped = (): any => JSON.parse(readFileSync(resolve(process.cwd(), "configs/reactions.json"), "utf-8"));
 const base = () => validateReactions("reactions.json", shipped());
@@ -76,6 +77,58 @@ describe("user-config: parse + scale", () => {
     if (r.kind !== "ok") return;
     expect(Object.keys(r.config.reaction_rules)).toEqual(["tap.head"]);
     expect(r.skipped.map((s) => s.rule_id).sort()).toEqual(["Bad Id", "tap.chest", "tap.hips"]);
+  });
+});
+
+describe("user-config: llm_triggers (AC-LT-01, AC-LT-07)", () => {
+  it("defaults to 19 keys all false; an old file without the block parses to the same", () => {
+    const d = defaultUserConfig().llm_triggers;
+    expect(Object.keys(d)).toEqual([...LLM_TRIGGER_KEYS]);
+    expect(Object.values(d).every((v) => v === false)).toBe(true);
+    const r = parseUserConfig({ version: 1, avatar_scale_pct: 80 });
+    expect(r.kind).toBe("ok");
+    if (r.kind !== "ok") return;
+    expect(r.config.llm_triggers).toEqual(defaultLlmTriggers());
+  });
+
+  it("is in the allowlist: a file carrying the block stays ok and keeps its true keys", () => {
+    const r = parseUserConfig({ version: 1, llm_triggers: { touch_head_pat: true } });
+    expect(r.kind).toBe("ok");
+    if (r.kind !== "ok") return;
+    expect(r.config.llm_triggers.touch_head_pat).toBe(true);
+    expect(r.config.llm_triggers.touch_tap_bored).toBe(false);
+  });
+
+  it("a broken block keeps the file ok and reads all false; unknown sub-keys are ignored", () => {
+    for (const bad of [null, ["touch_tap_bored"], "on"]) {
+      const r = parseUserConfig({ version: 1, llm_triggers: bad });
+      expect(r.kind).toBe("ok");
+      if (r.kind !== "ok") return;
+      expect(r.config.llm_triggers).toEqual(defaultLlmTriggers());
+    }
+    const strict = parseUserConfig({
+      version: 1,
+      llm_triggers: { touch_tap_bored: "yes", enabled: true, future_key: true },
+    });
+    expect(strict.kind).toBe("ok");
+    if (strict.kind !== "ok") return;
+    expect(strict.config.llm_triggers.touch_tap_bored).toBe(false);
+    expect(Object.keys(strict.config.llm_triggers)).toEqual([...LLM_TRIGGER_KEYS]);
+  });
+
+  it("serialize always writes the 19-key block in contract order and round-trips", () => {
+    const cfg = defaultUserConfig();
+    cfg.llm_triggers = { ...cfg.llm_triggers, window_sit: true, ui_resisted: true };
+    const text = serializeUserConfig(cfg);
+    const raw = JSON.parse(text);
+    expect(raw.llm_triggers).toEqual(cfg.llm_triggers);
+    expect(Object.keys(raw.llm_triggers)).toEqual([...LLM_TRIGGER_KEYS]);
+    expect(Object.keys(raw).indexOf("llm_triggers")).toBeGreaterThan(
+      Object.keys(raw).indexOf("reaction_rules"),
+    );
+    const parsed = parseUserConfigText(text);
+    expect(parsed.kind).toBe("ok");
+    if (parsed.kind === "ok") expect(parsed.config).toEqual(cfg);
   });
 });
 

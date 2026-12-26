@@ -17,6 +17,11 @@ import {
   type ReactionsConfig,
 } from "./validators/reactions/types";
 import { ConfigError, isObject } from "./validators/shared";
+import {
+  defaultLlmTriggers,
+  type LlmTriggerSettings,
+  normalizeLlmTriggers,
+} from "./validators/llm-triggers";
 
 const USER_CONFIG_VERSION = 1 as const;
 export const AVATAR_SCALE_MIN = 60;
@@ -90,6 +95,8 @@ export interface UserConfig {
   /** Optional in the file (83 §1.2, ред. 22.12): missing/bad → 1.0 per axis. */
   pose_rate?: PoseRate;
   reaction_rules: Record<string, UserRuleOverride>;
+  /** Which self-started triggers may call the model (19 flat keys; all false = only on a user turn). */
+  llm_triggers: LlmTriggerSettings;
   neuro_motion: NeuroMotionConfig;
   springbone: SpringboneConfig;
 }
@@ -217,6 +224,7 @@ export function defaultUserConfig(): UserConfig {
     avatar_scale_pct: DEFAULT_AVATAR_SCALE_PCT,
     pose_rate: { idle: DEFAULT_POSE_RATE, sit: DEFAULT_POSE_RATE },
     reaction_rules: {},
+    llm_triggers: defaultLlmTriggers(),
     neuro_motion: defaultNeuroMotionConfig(),
     springbone: defaultSpringboneConfig(),
   };
@@ -349,6 +357,7 @@ export function parseUserConfig(raw: unknown): ParsedUserConfig {
       k !== "avatar_scale_pct" &&
       k !== "pose_rate" &&
       k !== "reaction_rules" &&
+      k !== "llm_triggers" &&
       k !== "neuro_motion" &&
       k !== "springbone"
     ) {
@@ -379,6 +388,7 @@ export function parseUserConfig(raw: unknown): ParsedUserConfig {
       avatar_scale_pct: normalizeAvatarScalePct(raw.avatar_scale_pct),
       pose_rate: normalizePoseRate(raw.pose_rate),
       reaction_rules: rules,
+      llm_triggers: normalizeLlmTriggers(raw.llm_triggers),
       neuro_motion: normalizeNeuroMotionConfig(raw.neuro_motion),
       springbone: normalizeSpringboneConfig(raw.springbone),
     },
@@ -496,6 +506,7 @@ export function serializeUserConfig(config: UserConfig): string {
     avatar_scale_pct: normalizeAvatarScalePct(config.avatar_scale_pct),
     ...(config.pose_rate ? { pose_rate: normalizePoseRate(config.pose_rate) } : {}),
     reaction_rules: config.reaction_rules,
+    llm_triggers: normalizeLlmTriggers(config.llm_triggers),
     neuro_motion: normalizeNeuroMotionConfig(config.neuro_motion),
     springbone: normalizeSpringboneConfig(config.springbone),
   };
