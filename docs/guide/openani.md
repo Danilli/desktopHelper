@@ -126,26 +126,41 @@ To see the running build, open Settings → Motion: the neural motion panel ends
 
 ## Speech-to-mouth latency and the local producer patch (PERF-05)
 
-`speech` makes the producer regenerate its lookahead: the window covering the speech onset is
-discarded by `rewind_future_locked()` and rebuilt by the prefetch thread, and `sample` answers
-only once that window exists. Measured on Honor (CPU, webview + YUI running): a 12-frame (0.4 s)
-speech window costs 0.27-0.48 s gen + ~0.11 s `append_window_locked` (rig math + seam blend, run
-under the producer lock), so `sample` after `speech` waited 0.19-0.86 s and the mouth started
-~0.7-1.2 s after the message. `openani_sample` in `openani.rs` is not the blocker: it answers
-from the cached pose in ~3 ms and never waits for the producer.
+`speech` makes the producer regenerate its lookahead: `rewind_future_locked()` drops the
+pre-generated frames from `max(actual_start - 14, last_sample + 9)`, the prefetch thread rebuilds
+the window covering the speech onset and `sample` answers only once that window exists. On Honor
+(CPU) one 12-frame (0.4 s) speech window costs 0.20-0.30 s of model time + ~0.09 s of pure-Python
+rig math and seam blend, so `openani_sample` itself is not the blocker (`openani.rs` answers from
+the cached pose in ~3 ms and never waits). Two parts of the producer, not the client, set the
+floor:
 
-`third_party/openani-1/patches/openani_producer_speech_latency.patch` is a local patch for the
-upstream `models/openani-1/openani_producer.py` (MIT, sha256 9808869e…): it moves `read_wav` +
-`audio.add` off the protocol loop into a `speech` worker thread (one FIFO queue for `speech` and
-`speech_clear`), shrinks the speech rewind cushion from 9 to 2 frames, and runs `rig_rotations` +
-the seam blend outside the producer lock. Apply it on the machine that hosts the producer:
+- a window already being generated when `speech` arrives is discarded (`generation` bump) and
+  generated again — 0.1-0.2 s of wasted work that lands right on the onset. With an app-like
+  clock (`time_ms` = wall time, like `ctx.elapsed * 1000` in the webview) `sample` after `speech`
+  waits 0.24-0.29 s and the first mouth frame lands 0.5-0.8 s after the message; without that
+  discard it is 0.05-0.1 s and 0.36-0.5 s;
+- `rig_rotations` + the seam blend ran inside `append_window_locked` under the producer lock, so a
+  `sample` arriving while a window is finished queued behind ~60-80 ms of Python.
 
-    cd C:\hermes\openanimates\models\openani-1
-    git apply --check --ignore-whitespace openani_producer_speech_latency.patch   # or patch -p0
-    copy openani_producer.py openani_producer.py.orig
-    git apply openani_producer_speech_latency.patch
+`third_party/openani-1/patches/openani_producer_speech_latency.patch` (64 lines) is the local
+patch for upstream `models/openani-1/openani_producer.py` (MIT, sha256 9808869e…): it moves those
+two pure-Python steps out of the lock (`prepare_window`), leaving only a generation check and the
+list extend under it. Measured on Honor (quiet, 3 runs each, app-like clock): periodic sample
+stalls 56-79 → 27-52 ms, `max_lat` median 249 → 244 ms, `first_mouth` median 0.51 → 0.53 s — the
+window-generation floor and the discarded window are unchanged. Rejected variants: shrinking the
+rewind cushion 9 → 2 frames (mouth starts earlier in animation time but the first `sample` then
+waits a whole window: `max_lat` 281-292 ms) and moving the wav decode to its own thread (neutral;
+adds a race where a sample is served before the rewind). Apply on the machine that hosts the
+producer:
+
+    cd C:\hermes\openanimates
+    copy models\openani-1\openani_producer.py models\openani-1\openani_producer.py.orig
+    git apply --check C:\hermes\perf05\perf05_v3.patch     # rc=0 checked on Honor
+    git apply C:\hermes\perf05\perf05_v3.patch
 
 `scripts/openani/speech_latency_probe.py` measures speech → first mouth frame against a real
-producer at an app-like 30 fps (`--bones-file` white-space bone names, `--preset calm` sends the
-same `motion_preset` the app sends; without it the producer picks the `lively` style whose
-guidance runs three network passes per step).
+producer at an app-like 30 fps: `time_ms` comes from wall time (`--tick-clock` restores the old
+`tick * 33` clock, which drifts behind wall time and hides the discarded-window stall),
+`--bones-file` takes white-space bone names and `--preset calm` sends the `motion_preset` the app
+sends (without it the producer picks the `lively` style whose guidance runs three network passes
+per step).

@@ -104,6 +104,7 @@ def main():
     ap.add_argument("--pre-roll-ms", type=int, default=2000)
     ap.add_argument("--post-roll-ms", type=int, default=2500)
     ap.add_argument("--bones-file", default="")
+    ap.add_argument("--tick-clock", action="store_true", help="old clock: time_ms = tick * 33 (drifts behind wall time)")
     ap.add_argument("--preset", default="", help="motion_preset to send like the app (calm/lively/weight-shift)")
     a = ap.parse_args()
     if a.preset:
@@ -137,14 +138,24 @@ def main():
     wav = os.path.join(tmpdir, "speech.wav")
     dur = make_wav(wav)
 
-    # app-like: one in-flight sample per tick, requested time = tick index * 33
+    # app-like: one in-flight sample per tick, requested time = the app's playback clock, i.e.
+    # wall time since the session started (openani.rs samples with ctx.elapsed * 1000). The old
+    # `tick * 33` clock drifted behind wall time whenever a sample took longer than 0 ms, which
+    # moved the speech onset to a different lookahead phase on every variant.
     tick = 0
     sent_at = None
     rows = []
+    tick_t0 = time.monotonic()
+
+    def clock_ms():
+        if a.tick_clock:
+            return tick * 33
+        return int((time.monotonic() - tick_t0) * 1000)
+
     def do_tick():
         nonlocal tick
         ts = time.monotonic()
-        pose, lat = sample_once(pr, tick * 33)
+        pose, lat = sample_once(pr, clock_ms())
         tick += 1
         row = {"t_rel": None if sent_at is None else round((ts - sent_at) * 1000),
                "lat": None if lat is None else round(lat, 1),
@@ -159,7 +170,7 @@ def main():
         nxt = ts + a.gap_ms / 1000.0
         time.sleep(max(0.0, nxt - time.monotonic()))
     sent_at = time.monotonic()
-    pr.send({"type": "speech", "wav_path": wav, "start_ms": tick * 33})
+    pr.send({"type": "speech", "wav_path": wav, "start_ms": clock_ms()})
     start = time.monotonic()
     while (time.monotonic() - start) * 1000 < a.post_roll_ms:
         ts = do_tick()
