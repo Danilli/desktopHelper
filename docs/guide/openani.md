@@ -123,3 +123,29 @@ It speaks the host side of the protocol — `init`/`ready` 60 s, one in-flight `
 The build carries `__YUI_BUILD_ID__`: the short git sha and the UTC build date (`<sha>-<YYYY-MM-DD>`). Set `YUI_BUILD_ID=<id> pnpm build` to override it. A payload build runs from a source archive without `.git`, so `payload_build.ps1` sets `YUI_BUILD_ID=<first 7 hex of the dev_sync.tgz sha256>-<UTC date>`; with no override and no git the id reads `local-<UTC YYYYMMDD-HHmm>`.
 
 To see the running build, open Settings → Motion: the neural motion panel ends with a `YUI 0.8.1 · build …` line. The same id is on `window.__yuiBuildId` in the WebView console and in the `app_build` log line at startup (`version`, `build_id`).
+
+## Speech-to-mouth latency and the local producer patch (PERF-05)
+
+`speech` makes the producer regenerate its lookahead: the window covering the speech onset is
+discarded by `rewind_future_locked()` and rebuilt by the prefetch thread, and `sample` answers
+only once that window exists. Measured on Honor (CPU, webview + YUI running): a 12-frame (0.4 s)
+speech window costs 0.27-0.48 s gen + ~0.11 s `append_window_locked` (rig math + seam blend, run
+under the producer lock), so `sample` after `speech` waited 0.19-0.86 s and the mouth started
+~0.7-1.2 s after the message. `openani_sample` in `openani.rs` is not the blocker: it answers
+from the cached pose in ~3 ms and never waits for the producer.
+
+`third_party/openani-1/patches/openani_producer_speech_latency.patch` is a local patch for the
+upstream `models/openani-1/openani_producer.py` (MIT, sha256 9808869e…): it moves `read_wav` +
+`audio.add` off the protocol loop into a `speech` worker thread (one FIFO queue for `speech` and
+`speech_clear`), shrinks the speech rewind cushion from 9 to 2 frames, and runs `rig_rotations` +
+the seam blend outside the producer lock. Apply it on the machine that hosts the producer:
+
+    cd C:\hermes\openanimates\models\openani-1
+    git apply --check --ignore-whitespace openani_producer_speech_latency.patch   # or patch -p0
+    copy openani_producer.py openani_producer.py.orig
+    git apply openani_producer_speech_latency.patch
+
+`scripts/openani/speech_latency_probe.py` measures speech → first mouth frame against a real
+producer at an app-like 30 fps (`--bones-file` white-space bone names, `--preset calm` sends the
+same `motion_preset` the app sends; without it the producer picks the `lively` style whose
+guidance runs three network passes per step).

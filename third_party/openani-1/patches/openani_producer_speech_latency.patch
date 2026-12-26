@@ -1,0 +1,178 @@
+--- OpenANImates_clone/models/openani-1/openani_producer.py	2026-12-26 07:16:55.345903049 +0000
++++ producer_patched.py	2026-12-26 07:36:30.904842996 +0000
+@@ -14,6 +14,7 @@
+ import json
+ import math
+ import os
++import queue
+ import sys
+ import threading
+ import time
+@@ -619,22 +620,22 @@
+             body.shown = None
+             body.face_shown = None
+ 
+-    def append_window_locked(frames, face_frames, first_frame, gen):
++    def blend_seam(last, start, window):
++        """Blends the seam of a freshly generated window onto the last stored frame (pure Python)."""
++        gap = {name: Rotation.from_quat(last[name]) * Rotation.from_quat(start[name]).inv() for name in start}
++        blend = min(len(window), 8)
++        for index in range(blend):
++            left = 1 - (index + 1) / (blend + 1)
++            left = left * left * (3 - 2 * left)
++            for name, turn in gap.items():
++                eased = Rotation.from_rotvec(turn.as_rotvec() * left)
++                window[index][name] = (eased * Rotation.from_quat(window[index][name])).as_quat()
++        return window
++
++    def append_window_locked(frames, face_frames, first_frame, gen, window):
+         nonlocal base
+         if gen != generation:
+             return False
+-        window = rig_rotations(frames, first_frame)
+-        start, window = window[0], window[1:]
+-        if made:
+-            last = made[-1]
+-            gap = {name: Rotation.from_quat(last[name]) * Rotation.from_quat(start[name]).inv() for name in start}
+-            blend = min(len(window), 8)
+-            for index in range(blend):
+-                left = 1 - (index + 1) / (blend + 1)
+-                left = left * left * (3 - 2 * left)
+-                for name, turn in gap.items():
+-                    eased = Rotation.from_rotvec(turn.as_rotvec() * left)
+-                    window[index][name] = (eased * Rotation.from_quat(window[index][name])).as_quat()
+         made.extend(window)
+         source.extend(frames[1:])
+         if face_frames is not None:
+@@ -657,6 +658,15 @@
+         cond.notify_all()
+         return True
+ 
++    def prepare_window(frames, first_frame, last):
++        """Rig rotations + seam blend, run OUTSIDE the lock: ~100 ms of pure Python per window,
++        which every waiting `sample` otherwise pays because the lock is held across it."""
++        window = rig_rotations(frames, first_frame)
++        start, window = window[0], window[1:]
++        if last is not None:
++            window = blend_seam(last, start, window)
++        return window
++
+     def prefetch_loop():
+         nonlocal needs_resync, worker_error
+         try:
+@@ -686,7 +696,13 @@
+                     preset=preset_snap,
+                 )
+                 with lock:
+-                    if not append_window_locked(frames, face_frames, first_frame, gen):
++                    if gen != generation:
++                        needs_resync = True
++                        continue
++                    last = made[-1] if made else None
++                window = prepare_window(frames, first_frame, last)
++                with lock:
++                    if not append_window_locked(frames, face_frames, first_frame, gen, window):
+                         needs_resync = True
+         except Exception as exc:
+             with lock:
+@@ -703,10 +719,60 @@
+             first_frame = base + len(made)
+         frames, face_frames = body.window(first_frame)
+         with lock:
+-            append_window_locked(frames, face_frames, first_frame, init_gen)
++            last = made[-1] if made else None
++        window = prepare_window(frames, first_frame, last)
++        with lock:
++            append_window_locked(frames, face_frames, first_frame, init_gen, window)
++
++    # `speech` and `speech_clear` are decoded/queued by their own thread, one FIFO queue keeps their
++    # order: read_wav resamples the clip (up to ~100 ms on a laptop CPU) and doing that in the
++    # protocol loop held every `sample` for that time.
++    speech_queue = queue.Queue()
++
++    def speech_loop():
++        while True:
++            item = speech_queue.get()
++            if item is None:
++                return
++            kind, wav_path, start_ms = item
++            try:
++                if kind == "speech_clear":
++                    with lock:
++                        body.audio.clear_after((last_sample or 0) + 1)
++                        rewind_future_locked((last_sample or 0) + 4)
++                    continue
++                if not wav_path:
++                    continue
++                pcm = read_wav(Path(wav_path))
++                with lock:
++                    req_start = max(int(round(start_ms * FPS / 1000.0)), (last_sample or 0) + 1)
++                    actual_start = body.audio.add(req_start, pcm)
++                    # Rewind only what the new audio can change: its mel lookahead starts
++                    # MEL_BEFORE // 2 pose frames before the window start. The cushion past the last
++                    # sample stays at 2 frames (was 9), so the regenerated window begins at the
++                    # speech onset instead of 7 frames late.
++                    affected = max(actual_start - (MEL_BEFORE // 2), (last_sample or 0) + 2)
++                    if affected < base + len(made):
++                        rewind_future_locked(affected)
++                print(
++                    f"OpenANI-1 speech queued: start_frame={actual_start}, dur={len(pcm)/RATE:.2f}s",
++                    file=sys.stderr,
++                    flush=True,
++                )
++            except Exception as exc:
++                print(f"OpenANI-1 speech load error: {exc}", file=sys.stderr, flush=True)
++            finally:
++                if wav_path:
++                    try:
++                        if os.path.basename(wav_path).startswith("openani-speech-"):
++                            os.unlink(wav_path)
++                    except OSError:
++                        pass
+ 
+     worker = threading.Thread(target=prefetch_loop, name="openani-prefetch", daemon=True)
+     worker.start()
++    speech_worker = threading.Thread(target=speech_loop, name="openani-speech", daemon=True)
++    speech_worker.start()
+ 
+     send({
+         "type": "ready",
+@@ -729,36 +795,10 @@
+             if kind == "stop":
+                 break
+             if kind == "speech":
+-                wav_path = request.get("wav_path")
+-                start_ms = int(request.get("start_ms", 0))
+-                if wav_path:
+-                    try:
+-                        pcm = read_wav(Path(wav_path))
+-                        with lock:
+-                            req_start = max(int(round(start_ms * FPS / 1000.0)), (last_sample or 0) + 1)
+-                            actual_start = body.audio.add(req_start, pcm)
+-                            # Only rewind pre-generated windows whose mel lookahead overlaps the new audio.
+-                            affected = max(actual_start - (MEL_BEFORE // 2), (last_sample or 0) + 9)
+-                            if affected < base + len(made):
+-                                rewind_future_locked(affected)
+-                        print(
+-                            f"OpenANI-1 speech queued: start_frame={actual_start}, dur={len(pcm)/RATE:.2f}s",
+-                            file=sys.stderr,
+-                            flush=True,
+-                        )
+-                    except Exception as exc:
+-                        print(f"OpenANI-1 speech load error: {exc}", file=sys.stderr, flush=True)
+-                    finally:
+-                        try:
+-                            if os.path.basename(wav_path).startswith("openani-speech-"):
+-                                os.unlink(wav_path)
+-                        except OSError:
+-                            pass
++                speech_queue.put(("speech", request.get("wav_path"), int(request.get("start_ms", 0))))
+                 continue
+             if kind == "speech_clear":
+-                with lock:
+-                    body.audio.clear_after((last_sample or 0) + 1)
+-                    rewind_future_locked((last_sample or 0) + 4)
++                speech_queue.put(("speech_clear", None, 0))
+                 continue
+             if kind == "gesture":
+                 gname = request.get("name")
