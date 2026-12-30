@@ -159,7 +159,7 @@ const key = (init: KeyboardEventInit) =>
     document.dispatchEvent(new KeyboardEvent("keydown", { cancelable: true, ...init }));
   });
 const click = (el: Element) => fireEvent.click(el);
-/** The list's or the rail's Waiting / All radio whose name starts with `name`. */
+/** The list's or the rail's Needs you / All threads radio whose name starts with `name`. */
 const filter = (nav: "list" | "rail", name: RegExp) =>
   within(document.querySelector<HTMLElement>(`.yui-threads-${nav}`)!).getByRole("radio", { name });
 /** Opens the list's kind select and picks the item labelled `label`, as a pointer does. */
@@ -258,7 +258,7 @@ it("keeps only the https images", () => {
   ]);
 });
 
-it("leaves ↑ and ↓ on a focused Waiting / All radio to the filter, not to the rows", async () => {
+it("leaves ↑ and ↓ on a focused Needs you / All threads radio to the filter, not to the rows", async () => {
   const { update, $ } = build();
   update(
     snapshot(1, [
@@ -267,7 +267,7 @@ it("leaves ↑ and ↓ on a focused Waiting / All radio to the filter, not to th
       thread("t3", "codex", 1, false),
     ]),
   );
-  const waiting = filter("list", /^Waiting/);
+  const waiting = filter("list", /^Needs you/);
   act(() => waiting.focus());
 
   await act(async () => {
@@ -352,7 +352,7 @@ it("an automatic open selects the asked Thread on the filter that holds it and m
   expect($(".yui-threads-pane__head h2").textContent).toBe("t2");
 
   await open(null, "threads", { thread: "t3", focus: false });
-  expect(filter("list", /^Waiting/).getAttribute("aria-checked")).toBe("true");
+  expect(filter("list", /^Needs you/).getAttribute("aria-checked")).toBe("true");
   expect($(".yui-threads-pane__head h2").textContent).toBe("t3");
   expect(document.activeElement).toBe(document.body);
 });
@@ -416,7 +416,7 @@ it("Mark read asks the store, and the selection moves on once a snapshot shows t
   update(snapshot(2, [{ ...a, read: true }, b, c]));
   expect($(".yui-threads-pane__head h2").textContent).toBe("B");
   expect(ids(".yui-threads-list [data-id]")).toEqual(["B", "C"]);
-  expect($(".yui-threads__count").textContent).toBe("2 waiting");
+  expect($(".yui-threads__count").textContent).toBe("2");
 
   click(filter("list", /^All/));
   click($('.yui-threads-list [data-id="A"]'));
@@ -442,7 +442,7 @@ it("draws the rail from the list's rows, and a rail click selects like a row", (
   const counts = [...document.querySelectorAll(".yui-threads-rail__count")];
   expect(counts.map((el) => el.textContent)).toEqual(["1", "2"]);
 
-  click(filter("rail", /in all$/));
+  click(filter("rail", /^All threads/));
   expect(ids(".yui-threads-rail [data-id]")).toEqual(["t1", "t2"]);
   const dots = [...document.querySelectorAll(".yui-threads-rail [data-id]")].map(
     (el) => el.querySelector(".yui-threads-rail__dot") !== null,
@@ -574,7 +574,7 @@ it("switches the top-level tab by a click, by the arrow keys wrapping at either 
   };
 
   expect(selected()).toBe("yui-tab-threads");
-  expect($(".yui-threads__count").textContent).toBe("1 waiting");
+  expect($(".yui-threads__count").textContent).toBe("1");
 
   fireEvent.click(tab("terminal"));
   expect(selected()).toBe("yui-tab-terminal");

@@ -54,7 +54,10 @@ export function ThreadRail({ view, filter, selected, onSelect, onFilter }: Threa
   const list = useRef<HTMLDivElement>(null);
   const keepFocus = useKeepRowFocus(list);
   const tab = (value: "waiting" | "all", paths: string, n: number) => {
-    const name = t(value === "waiting" ? "threads.waiting_count" : "threads.all_count", { n });
+    // Counters share one number-only template; the rail's icon has no visible label, so the
+    // accessible name and tooltip carry the tab's term and the count together.
+    const label = t(value === "waiting" ? "threads.tab_waiting" : "threads.tab_all");
+    const name = `${label} · ${n}`;
     return {
       value,
       label: (
