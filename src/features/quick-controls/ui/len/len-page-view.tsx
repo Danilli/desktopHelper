@@ -2,7 +2,7 @@
  * The «Поведение» tab view (82 §2): four segments over one draft — Фразы (local replica lines),
  * Реакции (13 action cards), Размышления (the 19 llm_triggers switches) and Аватар (60–120 %
  * slider, pose-change speeds and a live preview note). All state and validation live in
- * len-page.ts / len-model.ts; this file only draws them.
+ * len-page.ts / len-model.ts; this file only draws them, and every visible string comes from t().
  */
 import { createElement, useMemo, useSyncExternalStore } from "react";
 import {
@@ -15,6 +15,7 @@ import {
 } from "../../../../config/user-config";
 import { LLM_TRIGGER_KEYS } from "../../../../config/validators/llm-triggers";
 import { REPLICA_MAX_COUNT, REPLICA_TEXT_MAX } from "../../../../config/validators/reactions/types";
+import { t } from "../../../../ui/i18n";
 import { Segment } from "../../../../ui/controls/segment";
 import { Select } from "../../../../ui/controls/select";
 import { Slider } from "../../../../ui/controls/slider";
@@ -22,25 +23,25 @@ import type { PageView } from "../page-view";
 import { SwitchRow } from "../switches/switch-row";
 import type { LenCardDef, LenDraft, LenIssue, PoseRateAxis } from "./len-model";
 import {
-  EMOTION_LABEL,
-  EMOTION_OPTIONS,
-  LLM_TRIGGER_FAMILIES,
-  LLM_TRIGGER_ROW_TEXT,
+  emotionLabel,
+  emotionOptions,
+  llmTriggerFamilies,
+  llmTriggerRowText,
   phraseGroups,
 } from "./len-model";
 import { createLenPageCore, type LenPage, type LenSegment } from "./len-page";
 import "./len-page.css";
 
-const SEGMENTS: ReadonlyArray<{ value: LenSegment; label: string }> = [
-  { value: "phrases", label: "Фразы" },
-  { value: "reactions", label: "Реакции" },
-  { value: "thoughts", label: "Размышления" },
-  { value: "avatar", label: "Аватар" },
+const SEGMENTS: ReadonlyArray<{ value: LenSegment; labelKey: string }> = [
+  { value: "phrases", labelKey: "len.seg.phrases" },
+  { value: "reactions", labelKey: "len.seg.reactions" },
+  { value: "thoughts", labelKey: "len.seg.thoughts" },
+  { value: "avatar", labelKey: "len.seg.avatar" },
 ];
 
-const POSE_RATE_ROWS: ReadonlyArray<{ axis: PoseRateAxis; label: string }> = [
-  { axis: "idle", label: "Стоя (idle)" },
-  { axis: "sit", label: "Сидя (на окне)" },
+const POSE_RATE_ROWS: ReadonlyArray<{ axis: PoseRateAxis; labelKey: string }> = [
+  { axis: "idle", labelKey: "len.pose.idle" },
+  { axis: "sit", labelKey: "len.pose.sit" },
 ];
 
 const plural = (n: number, one: string, few: string, many: string): string => {
@@ -50,6 +51,10 @@ const plural = (n: number, one: string, few: string, many: string): string => {
   if (m10 >= 2 && m10 <= 4 && (m100 < 12 || m100 > 14)) return `${n} ${few}`;
   return `${n} ${many}`;
 };
+
+/** `plural` over the localized one/few/many forms stored under `key`_1/_2/_3. */
+const pluralOf = (n: number, key: string): string =>
+  plural(n, t(`${key}_1`), t(`${key}_2`), t(`${key}_3`));
 
 /** Value equality of two phrase lists — cheaper than JSON.stringify on every keystroke. */
 const sameReplica = (
@@ -96,33 +101,33 @@ function PhrasesSegment({
     return (
       card.title.toLowerCase().includes(q) ||
       card.sub.toLowerCase().includes(q) ||
-      own.some((t) => t.toLowerCase().includes(q))
+      own.some((line) => line.toLowerCase().includes(q))
     );
   });
   const totalGroups = phraseGroups(state.cards, state.draft).length;
   return (
     <div className="len-settings__pane">
-      <p className="len-settings__note">
-        Приветствие — в карточке персоны. Здесь только короткие реплики в бабле рядом с Лен.
-      </p>
+      <p className="len-settings__note">{t("len.phrases.note")}</p>
       <div className="len-settings__search">
         <input
           className="len-settings__input"
           type="search"
-          placeholder="Поиск по фразам и действиям"
-          aria-label="Поиск по фразам"
+          placeholder={t("len.phrases.search_placeholder")}
+          aria-label={t("len.phrases.search_aria")}
           value={state.search}
           onChange={(e) => page.setSearch(e.target.value)}
         />
         <span className="len-settings__count">
-          {q ? `${groups.length} из ${totalGroups}` : `${totalGroups} групп`}
+          {q
+            ? t("len.phrases.count_of", { shown: groups.length, total: totalGroups })
+            : t("len.phrases.count_groups", { total: totalGroups })}
         </span>
       </div>
       {groups.length === 0 ? (
         <div className="len-settings__empty">
-          <span>Ничего не найдено по запросу «{state.search.trim()}»</span>
+          <span>{t("len.phrases.empty", { query: state.search.trim() })}</span>
           <button type="button" className="yui-link-btn" onClick={() => page.setSearch("")}>
-            Очистить поиск
+            {t("len.phrases.clear_search")}
           </button>
         </div>
       ) : null}
@@ -130,7 +135,7 @@ function PhrasesSegment({
         const draft = state.draft.cards[card.key];
         if (!draft) return null;
         const own = cardIssues(issues, card.key).filter((i) => i.field === "replica");
-        const long = draft.replica.map((t) => t.length > REPLICA_TEXT_MAX);
+        const long = draft.replica.map((text) => text.length > REPLICA_TEXT_MAX);
         return (
           <div className="len-settings__group" key={card.key} data-card={card.key}>
             <div className="len-settings__group-head">
@@ -141,11 +146,11 @@ function PhrasesSegment({
                 ) : null}
               </div>
               <span className="len-settings__muted">
-                {plural(draft.replica.length, "фраза", "фразы", "фраз")}
+                {pluralOf(draft.replica.length, "len.plural.phrase")}
               </span>
             </div>
             {draft.replica.length === 0 ? (
-              <p className="len-settings__muted">Без реплики. Правило просто молчит.</p>
+              <p className="len-settings__muted">{t("len.phrases.no_replica")}</p>
             ) : null}
             {draft.replica.map((text, index) => (
               // biome-ignore lint/suspicious/noArrayIndexKey: phrases may repeat and edit in place, so the row position is its identity.
@@ -155,7 +160,7 @@ function PhrasesSegment({
                     className={`len-settings__input${long[index] ? " is-invalid" : ""}`}
                     type="text"
                     value={text}
-                    aria-label={`Фраза ${index + 1} — ${card.title}`}
+                    aria-label={t("len.phrases.phrase_aria", { index: index + 1, title: card.title })}
                     onChange={(e) => page.editPhrase(card.key, index, e.target.value)}
                   />
                   <span className={`len-settings__counter${long[index] ? " is-invalid" : ""}`}>
@@ -164,7 +169,7 @@ function PhrasesSegment({
                   <button
                     type="button"
                     className="len-settings__x"
-                    aria-label="Удалить фразу"
+                    aria-label={t("len.phrases.delete_aria")}
                     onClick={() => page.removePhrase(card.key, index)}
                   >
                     ×
@@ -184,19 +189,17 @@ function PhrasesSegment({
               disabled={draft.replica.length >= REPLICA_MAX_COUNT}
               title={
                 draft.replica.length >= REPLICA_MAX_COUNT
-                  ? `Не больше ${REPLICA_MAX_COUNT} фраз на действие`
+                  ? t("len.validation.replica_count", { max: REPLICA_MAX_COUNT })
                   : undefined
               }
               onClick={() => page.addPhrase(card.key)}
             >
-              + Добавить фразу
+              + {t("len.phrases.add")}
             </button>
           </div>
         );
       })}
-      <p className="len-settings__muted">
-        Правки применяются только после «Сохранить». Приветствие редактируется на вкладке Persona.
-      </p>
+      <p className="len-settings__muted">{t("len.phrases.save_note")}</p>
     </div>
   );
 }
@@ -211,6 +214,8 @@ function ReactionsSegment({
   issues: LenIssue[];
 }) {
   const motionSet = new Set(state.motions);
+  const emotions = emotionOptions();
+  const labels = emotionLabel();
   const renderCard = (card: LenCardDef) => {
     const draft = state.draft.cards[card.key];
     if (!draft) return null;
@@ -220,7 +225,13 @@ function ReactionsSegment({
     const motionItems = [
       ...(motionSet.has(draft.motion)
         ? []
-        : [{ value: draft.motion, label: `${draft.motion} · недоступно`, disabled: false }]),
+        : [
+            {
+              value: draft.motion,
+              label: t("len.reactions.unavailable", { motion: draft.motion }),
+              disabled: false,
+            },
+          ]),
       ...state.motions.map((id) => ({ value: id, label: id })),
     ];
     const many = draft.replica.length > 1;
@@ -241,8 +252,8 @@ function ReactionsSegment({
             type="button"
             className="len-settings__x"
             disabled={!dirty}
-            aria-label={`Вернуть карточку «${card.title}» как было`}
-            title="Вернуть карточку как было (сохранённое)"
+            aria-label={t("len.reactions.revert_aria", { title: card.title })}
+            title={t("len.reactions.revert_title")}
             onClick={() => page.revertCard(card.key)}
           >
             ↺
@@ -250,42 +261,46 @@ function ReactionsSegment({
         </div>
         <div className="len-settings__grid2">
           <div className="len-settings__field">
-            <span>Эмоция</span>
+            <span>{t("len.reactions.emotion")}</span>
             <Select
               value={draft.emotion}
-              items={EMOTION_OPTIONS.map((o) => ({ value: o.id as string, label: o.label }))}
-              aria-label={`Эмоция — ${card.title}`}
-              valueLabel={(v) => EMOTION_LABEL[v] ?? v}
+              items={emotions.map((o) => ({ value: o.id as string, label: o.label }))}
+              aria-label={t("len.reactions.emotion_aria", { title: card.title })}
+              valueLabel={(v) => labels[v] ?? v}
               onValueChange={(v) => page.setCardEmotion(card.key, v)}
             />
           </div>
           <div className="len-settings__field">
-            <span>Движение</span>
+            <span>{t("len.reactions.motion")}</span>
             <Select
               value={draft.motion}
               items={motionItems}
-              aria-label={`Движение — ${card.title}`}
+              aria-label={t("len.reactions.motion_aria", { title: card.title })}
               onValueChange={(v) => page.setMotion(card.key, v)}
             />
           </div>
         </div>
         {motionIssue ? <IssueLine issue={motionIssue} /> : null}
         <label className="len-settings__field">
-          <span>{many ? `Реплика · ${draft.replica.length} фразы, случайно` : "Реплика"}</span>
+          <span>
+            {many
+              ? t("len.reactions.many_replica", { count: draft.replica.length })
+              : t("len.reactions.replica")}
+          </span>
           <div className="len-settings__phrase-row">
             <input
               className={`len-settings__input${own.some((i) => i.field === "replica" && i.blocking) ? " is-invalid" : ""}`}
               type="text"
-              placeholder="Без реплики"
+              placeholder={t("len.reactions.no_replica_placeholder")}
               value={firstText}
-              aria-label={`Реплика — ${card.title}`}
+              aria-label={t("len.reactions.replica_aria", { title: card.title })}
               onChange={(e) => page.setCardReplica(card.key, e.target.value)}
             />
             {firstText.length > 0 ? (
               <button
                 type="button"
                 className="len-settings__x"
-                aria-label="Убрать реплику"
+                aria-label={t("len.reactions.clear_replica_aria")}
                 onClick={() => page.clearCardReplica(card.key)}
               >
                 ×
@@ -295,7 +310,9 @@ function ReactionsSegment({
         </label>
         {many ? (
           <p className="len-settings__muted">
-            Набор: {draft.replica.map((t) => `«${t}»`).join(" · ")}.{" "}
+            {t("len.reactions.set", {
+              list: draft.replica.map((text) => `«${text}»`).join(" · "),
+            })}{" "}
             <button
               type="button"
               className="yui-link-btn"
@@ -304,11 +321,10 @@ function ReactionsSegment({
                 page.selectSegment("phrases");
               }}
             >
-              все фразы →
+              {t("len.reactions.all_phrases")}
             </button>
             <br />
-            Правка текста заменит {Math.max(1, draft.replica.length)} фразы на одну (после
-            сохранения).
+            {t("len.reactions.edit_replaces", { count: Math.max(1, draft.replica.length) })}
           </p>
         ) : null}
         {own
@@ -322,9 +338,9 @@ function ReactionsSegment({
   };
   return (
     <div className="len-settings__pane">
-      <h2 className="len-settings__h2">КЛИК ПО ТЕЛУ</h2>
+      <h2 className="len-settings__h2">{t("len.reactions.click_body")}</h2>
       {state.cards.filter((c) => c.section === "tap").map(renderCard)}
-      <h2 className="len-settings__h2">ДЕЙСТВИЯ</h2>
+      <h2 className="len-settings__h2">{t("len.reactions.actions")}</h2>
       {state.cards.filter((c) => c.section === "action").map(renderCard)}
     </div>
   );
@@ -341,45 +357,45 @@ function ThoughtsSegment({
   const enabledCount = LLM_TRIGGER_KEYS.filter((k) => triggers[k]).length;
   const status =
     enabledCount === 0
-      ? "Только при общении"
-      : `При общении и ещё ${plural(enabledCount, "повод", "повода", "поводов")}`;
+      ? t("len.thoughts.status_only_chat")
+      : t("len.thoughts.status_more", { count: pluralOf(enabledCount, "len.plural.reason") });
+  const rows = llmTriggerRowText();
   return (
     <div className="len-settings__pane">
-      <p className="len-settings__note">
-        Запрос к модели уходит только по включённым поводам. Общение в чате и голосом работает
-        всегда. Настройка не отключает локальные реакции: эмоцию, движение и реплику на клик.
-      </p>
+      <p className="len-settings__note">{t("len.thoughts.note")}</p>
       <div className="len-settings__card">
         <div className="len-settings__thoughts-head">
           <div className="len-settings__thoughts-label">
-            <b>Размышления (LLM)</b>
+            <b>{t("len.thoughts.title")}</b>
             <span className="len-settings__muted" aria-live="polite">
-              Сейчас: {status}
+              {t("len.thoughts.now", { status })}
             </span>
           </div>
-          <span className="len-settings__count">{enabledCount} из 19 вкл</span>
+          <span className="len-settings__count">
+            {t("len.thoughts.on_count", { count: enabledCount, total: LLM_TRIGGER_KEYS.length })}
+          </span>
         </div>
       </div>
       <div className="len-settings__card">
         <div className="len-settings__thoughts-head">
           <div className="len-settings__thoughts-label">
-            <b>Общение в чате и голосом</b>
+            <b>{t("len.thoughts.chat_title")}</b>
           </div>
-          <span className="len-settings__muted">всегда включено</span>
+          <span className="len-settings__muted">{t("len.thoughts.always_on")}</span>
         </div>
       </div>
-      {LLM_TRIGGER_FAMILIES.map((family) => (
-        <div className="len-settings__group" key={family.title} data-family={family.title}>
+      {llmTriggerFamilies().map((family) => (
+        <div className="len-settings__group" key={family.id} data-family={family.id}>
           <div className="len-settings__group-head">
             <div className="len-settings__group-title">
               <b>{family.title}</b>
             </div>
             <span className="len-settings__muted">
-              {plural(family.keys.length, "повод", "повода", "поводов")}
+              {pluralOf(family.keys.length, "len.plural.reason")}
             </span>
           </div>
           {family.keys.map((key) => {
-            const row = LLM_TRIGGER_ROW_TEXT[key];
+            const row = rows[key];
             return (
               <SwitchRow
                 key={key}
@@ -400,10 +416,10 @@ function ThoughtsSegment({
           disabled={enabledCount === 0}
           onClick={() => page.resetLlmTriggers()}
         >
-          Сбросить все поводы
+          {t("len.thoughts.reset")}
         </button>
       </div>
-      <p className="len-settings__muted">Изменения переключателей применяются после «Сохранить».</p>
+      <p className="len-settings__muted">{t("len.thoughts.save_note")}</p>
     </div>
   );
 }
@@ -425,8 +441,12 @@ function AvatarSegment({ page, state }: { page: LenPage; state: ReturnType<LenPa
             <div className="len-settings__scale-value">{pct}%</div>
             <div className="len-settings__muted">
               {pct === saved
-                ? `сейчас ${saved}%`
-                : `сейчас ${saved}% → станет ${pct}% (${delta > 0 ? "+" : ""}${delta}%)`}
+                ? t("len.avatar.now", { value: saved })
+                : t("len.avatar.now_to", {
+                    saved,
+                    pct,
+                    delta: (delta > 0 ? "+" : "") + delta + "%",
+                  })}
             </div>
           </div>
           <button
@@ -435,7 +455,7 @@ function AvatarSegment({ page, state }: { page: LenPage; state: ReturnType<LenPa
             disabled={pct === 100}
             onClick={() => page.setScale(100)}
           >
-            Сброс
+            {t("len.avatar.reset")}
           </button>
         </div>
         <Slider
@@ -443,7 +463,7 @@ function AvatarSegment({ page, state }: { page: LenPage; state: ReturnType<LenPa
           min={AVATAR_SCALE_MIN}
           max={AVATAR_SCALE_MAX}
           step={AVATAR_SCALE_STEP}
-          label="Размер аватара"
+          label={t("len.avatar.size_label")}
           valueText={`${pct}%`}
           onValueChange={(v) => page.setScale(v)}
         />
@@ -455,26 +475,27 @@ function AvatarSegment({ page, state }: { page: LenPage; state: ReturnType<LenPa
           ))}
         </div>
         <p className="len-settings__muted">
-          Шаг {AVATAR_SCALE_STEP}% · {AVATAR_SCALE_MIN}–{AVATAR_SCALE_MAX}% · по умолчанию 100%.
-          Текст интерфейса не уменьшается.
+          {t("len.avatar.step_note", {
+            step: AVATAR_SCALE_STEP,
+            min: AVATAR_SCALE_MIN,
+            max: AVATAR_SCALE_MAX,
+          })}
         </p>
         {state.draft.avatarScalePct !== saved ? (
-          <p className="len-settings__muted">Предпросмотр · {pct}% (не сохранено)</p>
+          <p className="len-settings__muted">{t("len.avatar.preview", { pct })}</p>
         ) : null}
       </div>
       <div className="len-settings__card len-settings__pose">
-        <b>Смена поз</b>
-        <p className="len-settings__muted">
-          Как часто Лен меняет позу: меньше 1.0 — реже, больше 1.0 — чаще.
-        </p>
-        {POSE_RATE_ROWS.map(({ axis, label }) => {
+        <b>{t("len.avatar.pose_title")}</b>
+        <p className="len-settings__muted">{t("len.avatar.pose_note")}</p>
+        {POSE_RATE_ROWS.map(({ axis, labelKey }) => {
           const value = state.draft.poseRate[axis];
           const savedValue = state.savedDraft.poseRate[axis];
           const shownValue = `×${value.toFixed(1)}`;
           return (
             <div className="len-settings__pose-row" key={axis}>
               <div className="len-settings__pose-head">
-                <span className="len-settings__pose-label">{label}</span>
+                <span className="len-settings__pose-label">{t(labelKey)}</span>
                 <span className="len-settings__pose-value">{shownValue}</span>
               </div>
               <Slider
@@ -482,38 +503,31 @@ function AvatarSegment({ page, state }: { page: LenPage; state: ReturnType<LenPa
                 min={POSE_RATE_MIN}
                 max={POSE_RATE_MAX}
                 step={POSE_RATE_STEP}
-                label={`Смена поз — ${label}`}
+                label={t("len.avatar.pose_slider_aria", { label: t(labelKey) })}
                 valueText={shownValue}
                 onValueChange={(next) => page.setPoseRate(axis, next)}
               />
               <span className="len-settings__muted">
                 {value === savedValue
-                  ? `сейчас ×${savedValue.toFixed(1)}`
-                  : `сейчас ×${savedValue.toFixed(1)} → ${shownValue} (не сохранено)`}
+                  ? t("len.avatar.now_speed", { value: savedValue.toFixed(1) })
+                  : t("len.avatar.now_speed_to", {
+                      saved: savedValue.toFixed(1),
+                      shown: shownValue,
+                    })}
               </span>
             </div>
           );
         })}
-        <p className="len-settings__muted">
-          Шаг 0.1 · 0.5–2.0 · по умолчанию 1.0. Клавиатура: ←/→ — на шаг, Home/End — края.
-        </p>
+        <p className="len-settings__muted">{t("len.avatar.speed_step_note")}</p>
       </div>
       <div className="len-settings__card">
-        <b>Что изменится</b>
+        <b>{t("len.avatar.what_title")}</b>
         <ul className="len-settings__what">
-          <li>
-            Аватар — рост 388 → {height} CSS px ({pct}%), та же линия пола.
-          </li>
-          <li>Зоны клика сжимаются с телом; ширина силуэта ≈ {width} px.</li>
-          <li>
-            Пузырь статуса и облачко — опустятся на {headDrop} px за головой; текст прежнего
-            размера.
-          </li>
-          <li>
-            Панель действий и рейка — грудь на {chestDrop} px ниже; панель 176×281 не
-            масштабируется.
-          </li>
-          <li>Карточка L2, СТОП и окно 476×712 CSS не масштабируются.</li>
+          <li>{t("len.avatar.what_1", { height, pct })}</li>
+          <li>{t("len.avatar.what_2", { width })}</li>
+          <li>{t("len.avatar.what_3", { headDrop })}</li>
+          <li>{t("len.avatar.what_4", { chestDrop })}</li>
+          <li>{t("len.avatar.what_5")}</li>
         </ul>
       </div>
     </div>
@@ -566,22 +580,20 @@ function LenPageView({ page }: { page: LenPage }) {
     );
   }
   if (!state.loaded) {
-    return <div className="len-settings len-settings__muted">Загрузка…</div>;
+    return <div className="len-settings len-settings__muted">{t("len.loading")}</div>;
   }
 
   return (
     <div className="len-settings">
-      <p className="len-settings__sub">
-        Ответы на прикосновения и кнопки, базовые фразы и размер Лена.
-      </p>
+      <p className="len-settings__sub">{t("len.sub")}</p>
       <Segment
         className="len-settings__seg"
-        label="Разделы настроек Лена"
+        label={t("len.segments_label")}
         options={SEGMENTS.map((s) => ({
           value: s.value,
           label: (
             <span className="len-settings__seg-label">
-              {s.label}
+              {t(s.labelKey)}
               {(s.value === "phrases" && phrasesChanged) ||
               (s.value === "reactions" && reactionsChanged) ||
               (s.value === "thoughts" && thoughtsChanged) ||
@@ -597,13 +609,12 @@ function LenPageView({ page }: { page: LenPage }) {
 
       {state.savedStatus === "unsupported_version" ? (
         <p className="len-settings__err" role="alert">
-          Файл настроек создан более новой версией YUI. Сохранение и сброс заблокированы.
+          {t("len.unsupported_version")}
         </p>
       ) : null}
       {state.savedStatus === "invalid" ? (
         <p className="len-settings__warn" role="status">
-          Файл настроек повреждён — работает заводское поведение. При сохранении старая копия уйдёт
-          в user.json.bak.
+          {t("len.invalid")}
         </p>
       ) : null}
 
@@ -619,7 +630,7 @@ function LenPageView({ page }: { page: LenPage }) {
 
       {state.toast ? (
         <div className="len-settings__toast" role="status">
-          ● Сохранено · применено
+          ● {t("len.toast")}
         </div>
       ) : null}
 
@@ -628,18 +639,18 @@ function LenPageView({ page }: { page: LenPage }) {
           {state.cancelArmed ? (
             <>
               <span>
-                Отменить {plural(changes, "изменение", "изменения", "изменений")} без сохранения?
+                {t("len.cancel_q", { count: pluralOf(changes, "len.plural.change") })}
               </span>
               <span className="len-settings__confirm-actions">
                 <button type="button" className="yui-link-btn" onClick={() => page.disarmCancel()}>
-                  Оставить
+                  {t("len.keep")}
                 </button>
                 <button
                   type="button"
                   className="yui-link-btn is-danger"
                   onClick={() => page.confirmCancel()}
                 >
-                  Отменить изменения
+                  {t("len.discard")}
                 </button>
               </span>
             </>
@@ -650,8 +661,8 @@ function LenPageView({ page }: { page: LenPage }) {
                 role="status"
               >
                 {blocking.length
-                  ? `● Исправьте ${plural(blocking.length, "ошибку", "ошибки", "ошибок")} перед сохранением`
-                  : `● Не сохранено: ${plural(changes, "изменение", "изменения", "изменений")}`}
+                  ? `● ${t("len.fix_before_save", { count: pluralOf(blocking.length, "len.plural.error") })}`
+                  : `● ${t("len.not_saved", { count: pluralOf(changes, "len.plural.change") })}`}
               </span>
               <span className="len-settings__confirm-actions">
                 <button
@@ -660,7 +671,7 @@ function LenPageView({ page }: { page: LenPage }) {
                   disabled={state.saving}
                   onClick={() => page.armCancel()}
                 >
-                  Отмена
+                  {t("len.cancel")}
                 </button>
                 <button
                   type="button"
@@ -668,7 +679,7 @@ function LenPageView({ page }: { page: LenPage }) {
                   disabled={blocking.length > 0 || state.saving || blocked}
                   onClick={() => void page.save()}
                 >
-                  {state.saving ? "Сохранение…" : "Сохранить"}
+                  {state.saving ? t("len.saving") : t("len.save")}
                 </button>
               </span>
             </>
@@ -677,7 +688,7 @@ function LenPageView({ page }: { page: LenPage }) {
       ) : null}
       {state.error ? (
         <p className="len-settings__err" role="alert">
-          Не удалось сохранить: {state.error}
+          {t("len.save_error", { error: state.error })}
         </p>
       ) : null}
     </div>

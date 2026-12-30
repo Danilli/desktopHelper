@@ -17,6 +17,7 @@ import {
   type ReactionsConfig,
 } from "../../../../config/validators/reactions/types";
 import type { PageView } from "../page-view";
+import { getLocale, t } from "../../../../ui/i18n";
 import {
   blockingIssues,
   buildCards,
@@ -37,6 +38,16 @@ import {
 
 export type LenSegment = "phrases" | "reactions" | "thoughts" | "avatar";
 type LenUserStatus = "ok" | "missing" | "invalid" | "unsupported_version";
+
+/**
+ * Whether the Behavior tab is offered in the current locale. The tab is hidden for ja/ko (86 §B):
+ * the page's localized strings exist in all four dictionaries, but the rail, deep-links and the
+ * Proactive page's hint links must not reference a page that isn't there.
+ */
+export function isLenTabAvailable(): boolean {
+  const locale = getLocale();
+  return locale !== "ja" && locale !== "ko";
+}
 
 /** What the settings window gives the page (all I/O lives in the app layer). */
 export interface LenSettingsPort {
@@ -214,7 +225,7 @@ export function createLenPageCore(port: LenSettingsPort): LenPageCore {
     if (!baseInfo) {
       set({
         loaded: true,
-        fatal: "Конфигурация ещё не загружена — откройте настройки чуть позже.",
+        fatal: t("len.fatal"),
       });
       return;
     }
@@ -376,7 +387,7 @@ export function createLenPageCore(port: LenSettingsPort): LenPageCore {
         if (fresh.status === "unsupported_version") {
           set({
             saving: false,
-            error: "Файл создан более новой версией YUI — сохранение отменено.",
+            error: t("len.save_unsupported"),
           });
           return;
         }

@@ -97,7 +97,7 @@ import { initialPageOf } from "./constants";
 import { createDelegationFeed } from "./delegations/delegation-feed";
 import { createGeneralPage } from "./general/general-page";
 import { createHistoryPage } from "./history/history-page";
-import type { LenSettingsPort } from "./len/len-page";
+import { isLenTabAvailable, type LenSettingsPort } from "./len/len-page";
 import { createLenPage } from "./len/len-page-view";
 import { createListeningPage } from "./listening/listening-page";
 import { createMotionPage } from "./motion/motion-page";
@@ -536,8 +536,10 @@ export function createQuickControls({
   const dropHost = createRef<HTMLDivElement>();
 
   // ── Len page (Фразы · Реакции · Размышления · Аватар): user.json overrides and avatar scale (83/82).
-  // Declared before the Proactive page so its hint link can select the «Размышления» segment on click. ──
-  const lenPage = lenSettings ? createLenPage(lenSettings) : undefined;
+  // Declared before the Proactive page so its hint link can select the «Размышления» segment on click.
+  // Hidden in ja/ko (86 §B): the page isn't built there, and the hint link below is not offered. ──
+  const lenAvailable = isLenTabAvailable();
+  const lenPage = lenAvailable && lenSettings ? createLenPage(lenSettings) : undefined;
 
   // ── Proactive page (how often she speaks up · her day · the sources · Advanced) ──
   const proactivePage = createProactivePage({
@@ -551,10 +553,12 @@ export function createQuickControls({
     openPersona: () => tabs.current?.select("persona"),
     getLlmTriggers: llmTriggers?.get,
     subscribeLlmTriggers: llmTriggers?.subscribe,
-    openLlmTriggers: () => {
-      lenPage?.selectSegment("thoughts");
-      tabs.current?.select("len");
-    },
+    openLlmTriggers: lenAvailable
+      ? () => {
+          lenPage?.selectSegment("thoughts");
+          tabs.current?.select("len");
+        }
+      : undefined,
     proactiveGapSettings,
     presenceSettings,
     rateLimitSettings,
