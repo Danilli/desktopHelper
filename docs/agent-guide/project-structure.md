@@ -473,3 +473,17 @@ A product feature lives in one slice, `src/features/<name>/`; [`AGENTS.md`](../.
 - Edit `scripts/ci/concept-rules.json` baseline paths and `scripts/ci/logger-namespace.mjs` `KNOWN` paths of moved files; the PR then needs the `rule-change` label.
 - Update `src/…` paths in `docs/`.
 - Update this file's tree.
+
+## Settings pages
+
+A settings page is one folder under `src/features/quick-controls/ui/<page>/`. The folder holds the page's controller (`<page>-page.ts`), its view, its stylesheet, its tests and sub-folders for the parts it grows. The shell (`quick-controls.ts`, `settings-panel.tsx`) composes pages. Another page imports only that page's public modules, and a piece two pages need lives in `sections/` or `switches/`.
+
+New pages follow this from the first file. An existing page is split when next touched, never in a bulk move. `ui/len/` is the reference shape: controller, model, view, CSS and tests sit in one folder.
+
+Pages awaiting that next touch (measured 30.12.2026):
+
+- `plugins/` — 14 files at the folder root and no sub-folders; catalog, installed, consent and rows sit side by side.
+- `history/` — 13 root files and one sub-folder; its types import `../connection/` and `../delegations/` internals.
+- `connection/` — 11 root files beside 6 sub-folders; extract the remaining agent and chat helpers.
+- `motion/` — 8 root files beside `gain/` and `playful/`; extract the neuro panel.
+- `preset/` and `settings-stage/` — the window shell and stage; `settings-stage` imports `../preset/character-meta`. Split only when either changes.

@@ -119,6 +119,14 @@ Internal modules, names and file layout change freely.
   copy, and copies that drift apart become bugs. Move the existing copy into
   the owner as the first commit of the change that would add the second one;
   the move is part of that change's purpose, not a second PR.
+- **A settings page is one folder.** A settings page lives in
+  `src/features/quick-controls/ui/<page>/`: its controller (`<page>-page.ts`),
+  view, stylesheet, tests and a sub-folder per part it grows. The shell
+  composes pages; another page imports only its public modules, and a piece
+  two pages share lives in `sections/` or `switches/`. New pages start this
+  way; an existing folder is split when next touched, never in a bulk move.
+  Candidates are listed in `docs/agent-guide/project-structure.md`
+  § Settings pages.
 
 ## Reporting issues
 
