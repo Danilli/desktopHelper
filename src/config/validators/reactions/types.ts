@@ -17,16 +17,6 @@ export const REACTION_EMOTION_IDS: readonly EmotionId[] = [
 /** The original 8 motions of the agent vocabulary (docs/guide/motions.md). Kept as the documented
  *  baseline; reactions now accept any motion id from the active catalog (83 §3.5), checked by the
  *  validator against `motionIds`. */
-export const REACTION_MOTION_IDS = [
-  "happy",
-  "laugh",
-  "embarrassed",
-  "sheepish",
-  "calm",
-  "idle_lively",
-  "dance",
-  "sulk",
-] as const;
 export type ReactionMotionId = string;
 
 export const ZONE_BONES = [
@@ -84,6 +74,12 @@ export type PickReplica =
   | null
   | { text: string }
   | { random: Array<{ text: string; weight?: number }> };
+
+/** Replica text limits: one line holds 1..80 characters; one rule carries at most 10 variants. */
+export const REPLICA_TEXT_MIN = 1;
+export const REPLICA_TEXT_MAX = 80;
+/** Cap of a `random` pick pool (emotion, motion or replica) — the same 10 as a replica list. */
+export const REPLICA_MAX_COUNT = 10;
 
 export interface ReactionEffect {
   emotion?: PickEmotion;

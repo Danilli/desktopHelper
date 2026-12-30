@@ -367,11 +367,6 @@ export function currentTurnTrace(): { traceId: string; turnId: string } | null {
   return ambientTurn;
 }
 
-/** Test seam: drops the singleton so a test can configure its own. */
-export function resetTraceLogForTests(): void {
-  singleton = null;
-}
-
 /** Test seam: installs a recording log so a test can assert the spans an emitter produced. */
 export function setTraceLogForTests(log: TraceLog | null): void {
   singleton = log;

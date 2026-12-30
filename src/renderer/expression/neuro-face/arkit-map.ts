@@ -1,21 +1,11 @@
 /**
- * ARKit face channels → VRM expression presets (spec §4).
+ * ARKit face channels → VRM 1.0 expression preset weights (spec §4).
  *
- * The targets are three-vrm's VRM 1.0 preset names: YUI promotes VRM 0.x presets to these on load
- * (`prepareVrm`), so `blink_l` is `blinkLeft`, `a` is `aa`, `u` is `ou`, `joy` is `happy`,
- * `sorrow` is `sad`. A preset the loaded model lacks is skipped by the writer.
+ * The targets are three-vrm's VRM 1.0 preset names: `blinkLeft`, `blinkRight`, `aa`, `ou`, `happy`,
+ * `sad`, `angry`. YUI promotes VRM 0.x presets to these on load (`prepareVrm`), so `blink_l` is
+ * `blinkLeft`, `a` is `aa`, `u` is `ou`, `joy` is `happy`, `sorrow` is `sad`. A preset the loaded
+ * model lacks is skipped by the writer.
  */
-
-export const ARKIT_PRESET_ALIASES: Readonly<Record<string, string>> = {
-  blink: "blink",
-  blink_l: "blinkLeft",
-  blink_r: "blinkRight",
-  a: "aa",
-  u: "ou",
-  joy: "happy",
-  sorrow: "sad",
-  angry: "angry",
-};
 
 /** Expression keys the neuro-face layer writes while active. */
 export const NEURO_FACE_WRITE_KEYS = [

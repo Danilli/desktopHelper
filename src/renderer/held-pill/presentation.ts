@@ -28,8 +28,6 @@ export const QUIT_TAKE_CLIP_ID = "quit_take";
 export const QUIT_RETURN_CLIP_ID = "quit_return";
 /** Registered clip ids that a caller must preload through preloadMotion before starting a take. */
 export const HELD_PILL_CLIP_IDS = [QUIT_TAKE_CLIP_ID, QUIT_RETURN_CLIP_ID] as const;
-/** Registered clip ids owned by the held pill participant. */
-export type QuitClipId = (typeof HELD_PILL_CLIP_IDS)[number];
 
 /** Frame of quit_take (at 30 fps) where her hands meet the pill. */
 export const QUIT_TAKE_CONTACT_FRAME = 33;

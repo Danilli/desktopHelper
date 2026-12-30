@@ -5,6 +5,9 @@
  */
 
 import {
+  AVATAR_SCALE_MAX,
+  AVATAR_SCALE_MIN,
+  AVATAR_SCALE_STEP,
   dominantEmotion,
   dominantMotion,
   normalizePoseRate,
@@ -30,18 +33,14 @@ import {
   type PickMotion,
   type PickReplica,
   REACTION_EMOTION_IDS,
+  REPLICA_MAX_COUNT,
+  REPLICA_TEXT_MAX,
   type ReactionEffect,
   type ReactionRule,
   type ReactionsConfig,
   type ReactionWhen,
 } from "../../../../config/validators/reactions/types";
 import type { EmotionId } from "../../../../contract";
-
-export const AVATAR_SCALE_MIN = 60;
-export const AVATAR_SCALE_MAX = 120;
-export const AVATAR_SCALE_STEP = 5;
-const REPLICA_MAX_LEN = 80;
-const REPLICA_MAX_COUNT = 10;
 
 /** Russian title + explanation per trigger (82 §3.2), in `LLM_TRIGGER_KEYS` order. */
 export const LLM_TRIGGER_ROW_TEXT: Readonly<Record<LlmTriggerKey, { title: string; sub: string }>> =
@@ -57,7 +56,7 @@ export const LLM_TRIGGER_ROW_TEXT: Readonly<Record<LlmTriggerKey, { title: strin
     dropped: { title: "Падение", sub: "Уронили её или сорвалась сама." },
     idle_cue: { title: "Тихие паузы", sub: "5, 10 и 30 минут без активности." },
     schedule_cue: { title: "Приветствия по расписанию", sub: "09:00, 12:00, 18:00, 23:00." },
-    first_activity: { title: "Первый вход за день", sub: "Первый вход за день." },
+    first_activity: { title: "Первый вход за день", sub: "Первое появление рядом за сегодня." },
     focus_ended: { title: "Конец фокуса", sub: "Таймер фокуса завершился." },
     screen_app_switched: { title: "Смена приложения", sub: "После 10 минут в прежнем приложении." },
     screen_long_session: {
@@ -315,10 +314,6 @@ export function createDraft(cards: readonly LenCardDef[], user: UserConfig): Len
   };
 }
 
-export function craftDraft(buildCardsResult: readonly LenCardDef[], user: UserConfig): LenDraft {
-  return createDraft(buildCardsResult, user);
-}
-
 /** Saved effective values per card (what the draft is compared against for the change counter). */
 export function savedDraft(cards: readonly LenCardDef[], user: UserConfig): LenDraft {
   return createDraft(cards, user);
@@ -461,13 +456,13 @@ export function validateDraft(
         });
         return;
       }
-      if (raw.length > REPLICA_MAX_LEN) {
+      if (raw.length > REPLICA_TEXT_MAX) {
         issues.push({
           cardKey: card.key,
           field: "replica",
           index,
           kind: "long",
-          message: `Слишком длинная фраза: ${raw.length} из ${REPLICA_MAX_LEN} знаков`,
+          message: `Слишком длинная фраза: ${raw.length} из ${REPLICA_TEXT_MAX} знаков`,
           blocking: true,
         });
       }

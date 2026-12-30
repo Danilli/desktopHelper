@@ -104,7 +104,6 @@ export interface LenPanicFrame {
   on: boolean;
 }
 
-export type LenClientFrame = LenConfirmFrame | LenPanicFrame;
 export type LenServerFrame = LenStatusFrame | LenPendingFrame | LenThoughtFrame | LenResultFrame;
 
 /** Gateway-side state computed from LenHub (agent state) + LenExec /status (pending, panic). */

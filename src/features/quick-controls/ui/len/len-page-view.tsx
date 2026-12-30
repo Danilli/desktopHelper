@@ -1,17 +1,26 @@
 /**
- * The «Поведение» tab view (82 §2): three segments over one draft — Фразы (local replica lines),
- * Реакции (13 action cards) and Аватар (60–120 % slider, pose-change speeds and a live preview
- * note). All state and validation live in len-page.ts / len-model.ts; this file only draws them.
+ * The «Поведение» tab view (82 §2): four segments over one draft — Фразы (local replica lines),
+ * Реакции (13 action cards), Размышления (the 19 llm_triggers switches) and Аватар (60–120 %
+ * slider, pose-change speeds and a live preview note). All state and validation live in
+ * len-page.ts / len-model.ts; this file only draws them.
  */
-import { createElement, useSyncExternalStore } from "react";
-import { POSE_RATE_MAX, POSE_RATE_MIN, POSE_RATE_STEP } from "../../../../config/user-config";
+import { createElement, useMemo, useSyncExternalStore } from "react";
+import {
+  AVATAR_SCALE_MAX,
+  AVATAR_SCALE_MIN,
+  AVATAR_SCALE_STEP,
+  POSE_RATE_MAX,
+  POSE_RATE_MIN,
+  POSE_RATE_STEP,
+} from "../../../../config/user-config";
 import { LLM_TRIGGER_KEYS } from "../../../../config/validators/llm-triggers";
+import { REPLICA_MAX_COUNT, REPLICA_TEXT_MAX } from "../../../../config/validators/reactions/types";
 import { Segment } from "../../../../ui/controls/segment";
 import { Select } from "../../../../ui/controls/select";
 import { Slider } from "../../../../ui/controls/slider";
-import { Switch } from "../../../../ui/controls/switch";
 import type { PageView } from "../page-view";
-import type { LenCardDef, LenIssue, PoseRateAxis } from "./len-model";
+import { SwitchRow } from "../switches/switch-row";
+import type { LenCardDef, LenDraft, LenIssue, PoseRateAxis } from "./len-model";
 import {
   EMOTION_LABEL,
   EMOTION_OPTIONS,
@@ -42,15 +51,21 @@ const plural = (n: number, one: string, few: string, many: string): string => {
   return `${n} ${many}`;
 };
 
-const hasDraftChanges = (card: LenCardDef, state: ReturnType<LenPage["getState"]>): boolean => {
-  const a = state.draft.cards[card.key];
-  const b = state.savedDraft.cards[card.key];
+/** Value equality of two phrase lists — cheaper than JSON.stringify on every keystroke. */
+const sameReplica = (
+  a: readonly string[] | undefined,
+  b: readonly string[] | undefined,
+): boolean => {
+  if (a === b) return true;
+  if (!a || !b || a.length !== b.length) return false;
+  return a.every((text, i) => text === b[i]);
+};
+
+const hasDraftChanges = (card: LenCardDef, draft: LenDraft, saved: LenDraft): boolean => {
+  const a = draft.cards[card.key];
+  const b = saved.cards[card.key];
   if (!a || !b) return false;
-  return (
-    a.emotion !== b.emotion ||
-    a.motion !== b.motion ||
-    JSON.stringify(a.replica) !== JSON.stringify(b.replica)
-  );
+  return a.emotion !== b.emotion || a.motion !== b.motion || !sameReplica(a.replica, b.replica);
 };
 
 const cardIssues = (issues: LenIssue[], cardKey: string): LenIssue[] =>
@@ -115,7 +130,7 @@ function PhrasesSegment({
         const draft = state.draft.cards[card.key];
         if (!draft) return null;
         const own = cardIssues(issues, card.key).filter((i) => i.field === "replica");
-        const long = draft.replica.map((t) => t.length > 80);
+        const long = draft.replica.map((t) => t.length > REPLICA_TEXT_MAX);
         return (
           <div className="len-settings__group" key={card.key} data-card={card.key}>
             <div className="len-settings__group-head">
@@ -144,7 +159,7 @@ function PhrasesSegment({
                     onChange={(e) => page.editPhrase(card.key, index, e.target.value)}
                   />
                   <span className={`len-settings__counter${long[index] ? " is-invalid" : ""}`}>
-                    {text.length}/80
+                    {text.length}/{REPLICA_TEXT_MAX}
                   </span>
                   <button
                     type="button"
@@ -166,8 +181,12 @@ function PhrasesSegment({
             <button
               type="button"
               className="yui-link-btn len-settings__add"
-              disabled={draft.replica.length >= 10}
-              title={draft.replica.length >= 10 ? "Не больше 10 фраз на действие" : undefined}
+              disabled={draft.replica.length >= REPLICA_MAX_COUNT}
+              title={
+                draft.replica.length >= REPLICA_MAX_COUNT
+                  ? `Не больше ${REPLICA_MAX_COUNT} фраз на действие`
+                  : undefined
+              }
               onClick={() => page.addPhrase(card.key)}
             >
               + Добавить фразу
@@ -197,7 +216,7 @@ function ReactionsSegment({
     if (!draft) return null;
     const own = cardIssues(issues, card.key);
     const motionIssue = own.find((i) => i.field === "motion");
-    const dirty = hasDraftChanges(card, state);
+    const dirty = hasDraftChanges(card, state.draft, state.savedDraft);
     const motionItems = [
       ...(motionSet.has(draft.motion)
         ? []
@@ -362,17 +381,14 @@ function ThoughtsSegment({
           {family.keys.map((key) => {
             const row = LLM_TRIGGER_ROW_TEXT[key];
             return (
-              <div className="len-settings__trigger" key={key} data-trigger={key}>
-                <div className="len-settings__trigger-text">
-                  <span className="len-settings__trigger-title">{row.title}</span>
-                  <span className="len-settings__muted">{row.sub}</span>
-                </div>
-                <Switch
-                  checked={triggers[key]}
-                  label={row.title}
-                  onCheckedChange={(v) => page.setLlmTrigger(key, v)}
-                />
-              </div>
+              <SwitchRow
+                key={key}
+                label={row.title}
+                sub={row.sub}
+                ariaLabel={row.title}
+                checked={triggers[key]}
+                onCheckedChange={(v) => page.setLlmTrigger(key, v)}
+              />
             );
           })}
         </div>
@@ -424,22 +440,23 @@ function AvatarSegment({ page, state }: { page: LenPage; state: ReturnType<LenPa
         </div>
         <Slider
           value={pct}
-          min={60}
-          max={120}
-          step={5}
+          min={AVATAR_SCALE_MIN}
+          max={AVATAR_SCALE_MAX}
+          step={AVATAR_SCALE_STEP}
           label="Размер аватара"
           valueText={`${pct}%`}
           onValueChange={(v) => page.setScale(v)}
         />
         <div className="len-settings__marks" aria-hidden="true">
-          {[60, 80, 100, 120].map((m) => (
+          {[AVATAR_SCALE_MIN, 80, 100, AVATAR_SCALE_MAX].map((m) => (
             <span key={m} className={m === pct ? "is-current" : undefined}>
               {m}%
             </span>
           ))}
         </div>
         <p className="len-settings__muted">
-          Шаг 5% · 60–120% · по умолчанию 100%. Текст интерфейса не уменьшается.
+          Шаг {AVATAR_SCALE_STEP}% · {AVATAR_SCALE_MIN}–{AVATAR_SCALE_MAX}% · по умолчанию 100%.
+          Текст интерфейса не уменьшается.
         </p>
         {state.draft.avatarScalePct !== saved ? (
           <p className="len-settings__muted">Предпросмотр · {pct}% (не сохранено)</p>
@@ -505,23 +522,39 @@ function AvatarSegment({ page, state }: { page: LenPage; state: ReturnType<LenPa
 
 function LenPageView({ page }: { page: LenPage }) {
   const state = useSyncExternalStore(page.subscribe, page.getState);
+  // Cached in the controller by draft identity; calling them on render is cheap.
   const issues = page.issues();
   const blocking = page.blocking();
   const changes = page.changes();
   const blocked = state.savedStatus === "unsupported_version";
-  const phrasesChanged = state.cards.some((c) => {
-    const a = state.draft.cards[c.key];
-    const b = state.savedDraft.cards[c.key];
-    return JSON.stringify(a?.replica ?? []) !== JSON.stringify(b?.replica ?? []);
-  });
-  const reactionsChanged = state.cards.some((c) => hasDraftChanges(c, state));
-  const avatarChanged =
-    state.draft.avatarScalePct !== state.savedDraft.avatarScalePct ||
-    state.draft.poseRate.idle !== state.savedDraft.poseRate.idle ||
-    state.draft.poseRate.sit !== state.savedDraft.poseRate.sit;
-  const thoughtsChanged = LLM_TRIGGER_KEYS.some(
-    (k) => state.draft.llmTriggers[k] !== state.savedDraft.llmTriggers[k],
-  );
+  // The segment dots depend only on the two drafts, so they are recomputed on a draft change,
+  // not on every render (search typing or a segment switch renders without touching them).
+  const flags = useMemo(() => {
+    const phrases = state.cards.some(
+      (c) =>
+        !sameReplica(
+          state.draft.cards[c.key]?.replica ?? [],
+          state.savedDraft.cards[c.key]?.replica ?? [],
+        ),
+    );
+    return {
+      phrases,
+      reactions: state.cards.some((c) => hasDraftChanges(c, state.draft, state.savedDraft)),
+      avatar:
+        state.draft.avatarScalePct !== state.savedDraft.avatarScalePct ||
+        state.draft.poseRate.idle !== state.savedDraft.poseRate.idle ||
+        state.draft.poseRate.sit !== state.savedDraft.poseRate.sit,
+      thoughts: LLM_TRIGGER_KEYS.some(
+        (k) => state.draft.llmTriggers[k] !== state.savedDraft.llmTriggers[k],
+      ),
+    };
+  }, [state.cards, state.draft, state.savedDraft]);
+  const {
+    phrases: phrasesChanged,
+    reactions: reactionsChanged,
+    avatar: avatarChanged,
+    thoughts: thoughtsChanged,
+  } = flags;
 
   if (state.fatal) {
     return (

@@ -11,6 +11,9 @@ import {
   REACTION_ACTIONS,
   REACTION_EMOTION_IDS,
   REACTION_TRIGGERS,
+  REPLICA_MAX_COUNT,
+  REPLICA_TEXT_MAX,
+  REPLICA_TEXT_MIN,
   type ReactionCharge,
   type ReactionEffect,
   type ReactionLimits,
@@ -160,8 +163,8 @@ function validatePick(
   if ("random" in raw) {
     noExtra(raw, ["random"], at, issues);
     const list = raw.random;
-    if (!Array.isArray(list) || list.length < 1 || list.length > 10) {
-      issues.push(`${at}.random: needs 1..10 entries`);
+    if (!Array.isArray(list) || list.length < 1 || list.length > REPLICA_MAX_COUNT) {
+      issues.push(`${at}.random: needs 1..${REPLICA_MAX_COUNT} entries`);
       return;
     }
     let total = 0;
@@ -195,13 +198,15 @@ function validateReplica(raw: unknown, at: string, issues: Issues): void {
     return;
   }
   const text = (v: unknown, tat: string): void => {
-    if (typeof v !== "string" || v.length < 1 || v.length > 80) issues.push(`${tat}: text must be 1..80 chars`);
+    if (typeof v !== "string" || v.length < REPLICA_TEXT_MIN || v.length > REPLICA_TEXT_MAX) {
+      issues.push(`${tat}: text must be ${REPLICA_TEXT_MIN}..${REPLICA_TEXT_MAX} chars`);
+    }
   };
   if ("random" in raw) {
     noExtra(raw, ["random"], at, issues);
     const list = raw.random;
-    if (!Array.isArray(list) || list.length < 1 || list.length > 10) {
-      issues.push(`${at}.random: needs 1..10 entries`);
+    if (!Array.isArray(list) || list.length < 1 || list.length > REPLICA_MAX_COUNT) {
+      issues.push(`${at}.random: needs 1..${REPLICA_MAX_COUNT} entries`);
       return;
     }
     let total = 0;

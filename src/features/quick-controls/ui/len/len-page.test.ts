@@ -43,7 +43,15 @@ function harness(initial: {
     log: () => {},
   };
   const page = createLenPageCore(port);
-  return { page, port, previews, stored: () => stored };
+  return {
+    page,
+    port,
+    previews,
+    stored: () => stored,
+    setRaw: (raw: string) => {
+      stored = raw;
+    },
+  };
 }
 
 describe("len-page controller", () => {
@@ -179,6 +187,30 @@ describe("len-page controller", () => {
     const saved = JSON.parse(stored()!);
     expect(Object.keys(saved.llm_triggers)).toHaveLength(19);
     expect(Object.values(saved.llm_triggers).every((v) => v === false)).toBe(true);
+    expect(page.changes()).toBe(0);
+  });
+
+  it("save re-reads user.json, so a Motion-panel write since load survives (neuro_motion, springbone)", async () => {
+    const { page, stored, setRaw } = harness({ raw: null });
+    await page.refresh();
+    page.setCardReplica("action.praise", "Спасибо, родной!");
+    // The Motion panel switches write user.json directly, without «Сохранить».
+    const defaults = defaultUserConfig();
+    setRaw(
+      serializeUserConfig({
+        ...defaults,
+        neuro_motion: { ...defaults.neuro_motion, enabled: true },
+        springbone: { ...defaults.springbone, use_authored: true },
+      }),
+    );
+
+    await page.save();
+    const saved = JSON.parse(stored()!);
+    expect(saved.reaction_rules).toEqual({
+      "action.praise": { replica: { text: "Спасибо, родной!" } },
+    });
+    expect(saved.neuro_motion).toEqual({ ...defaults.neuro_motion, enabled: true });
+    expect(saved.springbone).toEqual({ ...defaults.springbone, use_authored: true });
     expect(page.changes()).toBe(0);
   });
 

@@ -279,8 +279,11 @@ The Поведение page and the Len build store their differences in `<app d
 | --- | --- |
 | `version` | `1` |
 | `avatar_scale_pct` | Avatar scale from 60 to 120 in steps of 5; default `100` |
+| `pose_rate` | Pose-change speed `{ "idle", "sit" }` from 0.5 to 2.0 in steps of 0.1; default `1.0` |
 | `reaction_rules` | Map of rule id to `{ "emotion"?, "motion"?, "replica"? }` |
 | `llm_triggers` | 19 booleans that let self-started triggers reach the model; all `false` by default ([`llm_triggers`](#llm-triggers)) |
+| `neuro_motion` | OpenANI-1 producer settings: `enabled`, `program`, `args`, `motion_preset`, `fidelity`, `timing` ([Settings](../guide/openani.md#settings)) |
+| `springbone` | SpringBone physics: `preset`, `use_authored`, `hair_tune` ([Settings](../guide/openani.md#settings)) |
 
 An entry in `reaction_rules` overrides only the fields it lists on top of `configs/reactions.json`. Its picks use the same shapes as the file: `{"id": ...}`, `{"random": [...]}`, or `null` for `replica` to keep the rule silent while the emotion and motion stay.
 

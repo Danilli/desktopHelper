@@ -126,40 +126,33 @@ To see the running build, open Settings → Motion: the neural motion panel ends
 
 ## Speech-to-mouth latency and the local producer patch (PERF-05)
 
-`speech` makes the producer regenerate its lookahead: `rewind_future_locked()` drops the
-pre-generated frames from `max(actual_start - 14, last_sample + 9)`, the prefetch thread rebuilds
-the window covering the speech onset and `sample` answers only once that window exists. On Honor
-(CPU) one 12-frame (0.4 s) speech window costs 0.20-0.30 s of model time + ~0.09 s of pure-Python
-rig math and seam blend, so `openani_sample` itself is not the blocker (`openani.rs` answers from
-the cached pose in ~3 ms and never waits). Two parts of the producer, not the client, set the
-floor:
+### The producer floor
 
-- a window already being generated when `speech` arrives is discarded (`generation` bump) and
-  generated again — 0.1-0.2 s of wasted work that lands right on the onset. With an app-like
-  clock (`time_ms` = wall time, like `ctx.elapsed * 1000` in the webview) `sample` after `speech`
-  waits 0.24-0.29 s and the first mouth frame lands 0.5-0.8 s after the message; without that
-  discard it is 0.05-0.1 s and 0.36-0.5 s;
-- `rig_rotations` + the seam blend ran inside `append_window_locked` under the producer lock, so a
-  `sample` arriving while a window is finished queued behind ~60-80 ms of Python.
+`speech` makes the producer regenerate its lookahead: `rewind_future_locked()` drops pre-generated frames from `max(actual_start - 14, last_sample + 9)`. The prefetch thread rebuilds the window covering the speech onset. `sample` answers only once that window exists.
 
-`third_party/openani-1/patches/openani_producer_speech_latency.patch` (v4, 270 lines, two files:
-`models/openani-1/openani_producer.py` and `models/openani-1/openani/model.py`) is the local patch
-for upstream OpenANImates (MIT, producer sha256 9808869e…). What it changes:
+On Honor (CPU) one 12-frame (0.4 s) speech window costs 0.20-0.30 s of model time + ~0.09 s of pure-Python rig math and seam blend. So `openani_sample` itself is not the blocker: `openani.rs` answers from the cached pose in ~3 ms and never waits.
 
-- **cancels an invalidated window instead of finishing it.** `FlowModel.sample` takes an optional
-  `cancel` callback polled before every network call and returns `None` when it fires;
-  `Body.window` polls it after the audio conditioning, after the body flow, after the features
-  decode and around the face flow, returning `(None, None)`. `prefetch_loop` passes
-  `cancel=lambda: gen != generation`, so a window caught mid-way by a `speech`/`gesture`/preset
-  rewind stops within one flow step instead of burning the remaining 0.1-0.2 s, and the rebuild
-  starts at once;
-- **batches `rig_rotations` and the seam blend over the joints** (upstream loops 43 joints x 13
-  frames with ~7 scipy calls each; now one scipy batch per step). Bit-exact against the upstream
-  loops (max abs diff 0.0 on random 43x13 quaternions, `C:\hermes\perf05\test_vec.py`), ~50 + 57 ms
-  → a few ms per window;
-- moves the two pure-Python steps out of the producer lock (`prepare_window`), leaving only a
-  generation check and the list extend under it — a `sample` that arrives while a window is
-  finished no longer queues behind them.
+Two parts of the producer, not the client, set the floor.
+
+**A discarded window.** A window already being generated when `speech` arrives is discarded (`generation` bump) and generated again — 0.1-0.2 s of wasted work that lands right on the onset.
+
+With an app-like clock (`time_ms` = wall time, like `ctx.elapsed * 1000` in the webview), `sample` after `speech` waits 0.24-0.29 s and the first mouth frame lands 0.5-0.8 s after the message. Without that discard it is 0.05-0.1 s and 0.36-0.5 s.
+
+**Lock contention.** `rig_rotations` + the seam blend ran inside `append_window_locked` under the producer lock. A `sample` arriving while a window is finished queued behind ~60-80 ms of Python.
+
+### The production patch
+
+`third_party/openani-1/patches/openani_producer_speech_latency.patch` (v4, 270 lines, two files: `models/openani-1/openani_producer.py` and `models/openani-1/openani/model.py`) is the local patch for upstream OpenANImates (MIT, producer sha256 9808869e…). What it changes:
+
+- **cancels an invalidated window instead of finishing it.** `FlowModel.sample` takes an optional `cancel` callback polled before every network call and returns `None` when it fires. `Body.window` polls it after the audio conditioning, after the body flow, after the features decode and around the face flow, returning `(None, None)`.
+
+- `prefetch_loop` passes `cancel=lambda: gen != generation`. A window caught mid-way by a `speech`/`gesture`/preset rewind stops within one flow step instead of burning the remaining 0.1-0.2 s, and the rebuild starts at once.
+
+- **batches `rig_rotations` and the seam blend over the joints** (upstream loops 43 joints x 13 frames with ~7 scipy calls each; now one scipy batch per step). Bit-exact against the upstream loops (max abs diff 0.0 on random 43x13 quaternions, `C:\hermes\perf05\test_vec.py`), ~50 + 57 ms → a few ms per window.
+
+- moves the two pure-Python steps out of the producer lock (`prepare_window`), leaving only a generation check and the list extend under it — a `sample` that arrives while a window is finished no longer queues behind them.
+
+### Measurements
 
 Measured on Honor (app-like clock; `run_series2.py`/`run_series3.py`, quiet = YUI stopped):
 
@@ -171,14 +164,15 @@ Measured on Honor (app-like clock; `run_series2.py`/`run_series3.py`, quiet = YU
 | v4, cushion 9 (YUI running, 2 runs) | 394, 641 | 137-158 |
 | v4, cushion 5 (YUI running, 2 runs) | 394, 658 | 252-322 |
 
-Cushion 5 starts the mouth earlier in animation time but its `max_lat` goes past 0.3 s when YUI's
-own producer competes for the CPU, so the patch keeps the upstream cushion of 9 frames. Rejected
-earlier: cushion 9 → 2 (first `sample` waits a whole window), wav decode in its own thread
-(neutral, races with the rewind), and moving the seat of the speech rewind without the cancel
-hook (the discarded window was the real cost).
+### Choosing the cushion
 
-Apply on the machine that hosts the producer (a `.orig` backup first; the patch touches the two
-files in place, then restart YUI so its producer starts from the patched code):
+Cushion 5 starts the mouth earlier in animation time but its `max_lat` goes past 0.3 s when YUI's own producer competes for the CPU. So the patch keeps the upstream cushion of 9 frames.
+
+Rejected earlier: cushion 9 → 2 (first `sample` waits a whole window), wav decode in its own thread (neutral, races with the rewind), and moving the seat of the speech rewind without the cancel hook (the discarded window was the real cost).
+
+### Applying the patch
+
+Apply on the machine that hosts the producer (a `.orig` backup first; the patch touches the two files in place, then restart YUI so its producer starts from the patched code):
 
     cd C:\hermes\openanimates
     copy models\openani-1\openani_producer.py models\openani-1\openani_producer.py.orig
@@ -186,9 +180,10 @@ files in place, then restart YUI so its producer starts from the patched code):
     git apply --check C:\hermes\perf05\perf05_v4.patch     # rc=0 checked on Honor
     git apply C:\hermes\perf05\perf05_v4.patch
 
-`scripts/openani/speech_latency_probe.py` measures speech → first mouth frame against a real
-producer at an app-like 30 fps: `time_ms` comes from wall time (`--tick-clock` restores the old
-`tick * 33` clock, which drifts behind wall time and hides the discarded-window stall),
-`--bones-file` takes white-space bone names and `--preset calm` sends the `motion_preset` the app
-sends (without it the producer picks the `lively` style whose guidance runs three network passes
-per step).
+### The probe script
+
+`scripts/openani/speech_latency_probe.py` measures speech → first mouth frame against a real producer at an app-like 30 fps.
+
+`time_ms` comes from wall time. `--tick-clock` restores the old `tick * 33` clock, which drifts behind wall time and hides the discarded-window stall.
+
+`--bones-file` takes white-space bone names. `--preset calm` sends the `motion_preset` the app sends. Without it the producer picks the `lively` style whose guidance runs three network passes per step.

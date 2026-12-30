@@ -12,6 +12,9 @@ import {
   type PickMotion,
   type PickReplica,
   REACTION_EMOTION_IDS,
+  REPLICA_MAX_COUNT,
+  REPLICA_TEXT_MAX,
+  REPLICA_TEXT_MIN,
   type ReactionEffect,
   type ReactionRule,
   type ReactionsConfig,
@@ -208,7 +211,7 @@ const MOTION_ID_MAX = 40;
 
 const isNum = (v: unknown): v is number => typeof v === "number" && Number.isFinite(v);
 const isNegatableText = (v: unknown): v is string =>
-  typeof v === "string" && v.length >= 1 && v.length <= 80;
+  typeof v === "string" && v.length >= REPLICA_TEXT_MIN && v.length <= REPLICA_TEXT_MAX;
 
 /** Clamp the avatar scale to 60..120 and snap it to the nearest step of 5; a non-number is 100. */
 export function normalizeAvatarScalePct(v: unknown): number {
@@ -255,7 +258,7 @@ function validEmotionPick(v: unknown): v is PickEmotion {
   if ("random" in v) {
     if (Object.keys(v).some((k) => k !== "random")) return false;
     const list = v.random;
-    if (!Array.isArray(list) || list.length < 1 || list.length > 10) return false;
+    if (!Array.isArray(list) || list.length < 1 || list.length > REPLICA_MAX_COUNT) return false;
     let total = 0;
     for (const e of list) {
       if (!isObject(e) || Object.keys(e).some((k) => k !== "id" && k !== "weight")) return false;
@@ -278,7 +281,7 @@ function validMotionPick(v: unknown): v is PickMotion {
   if ("random" in v) {
     if (Object.keys(v).some((k) => k !== "random")) return false;
     const list = v.random;
-    if (!Array.isArray(list) || list.length < 1 || list.length > 10) return false;
+    if (!Array.isArray(list) || list.length < 1 || list.length > REPLICA_MAX_COUNT) return false;
     let total = 0;
     for (const e of list) {
       if (!isObject(e) || Object.keys(e).some((k) => k !== "id" && k !== "weight")) return false;
@@ -297,7 +300,7 @@ function validReplica(v: unknown): v is PickReplica {
   if ("random" in v) {
     if (Object.keys(v).some((k) => k !== "random")) return false;
     const list = v.random;
-    if (!Array.isArray(list) || list.length < 1 || list.length > 10) return false;
+    if (!Array.isArray(list) || list.length < 1 || list.length > REPLICA_MAX_COUNT) return false;
     let total = 0;
     for (const e of list) {
       if (!isObject(e) || Object.keys(e).some((k) => k !== "text" && k !== "weight")) return false;
@@ -446,22 +449,6 @@ export function mergeReactions(
     return { ...rule, do: doNext };
   });
   return { config: { ...base, rules }, skipped };
-}
-
-/** Validate a merged config with the same rules as reactions.json; throws ConfigError(file). */
-export function mergedReactionsOrThrow(
-  base: ReactionsConfig,
-  user: UserConfig,
-  opts: {
-    knownMotionIds?: ReadonlySet<string>;
-    validate: (raw: unknown, o: { motionIds?: ReadonlySet<string> }) => ReactionsConfig;
-  },
-): { config: ReactionsConfig; skipped: SkippedOverride[] } {
-  const merged = mergeReactions(base, user, { knownMotionIds: opts.knownMotionIds });
-  const validated = opts.validate(merged.config, {
-    ...(opts.knownMotionIds ? { motionIds: opts.knownMotionIds } : {}),
-  });
-  return { config: validated, skipped: merged.skipped };
 }
 
 /** The dominant member of a pick (the heaviest; first on a tie) — the value a select shows. */

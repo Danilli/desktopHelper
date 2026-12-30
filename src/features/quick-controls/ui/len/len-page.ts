@@ -1,16 +1,21 @@
 /**
  * The «Поведение» settings page controller (83 §1–§5, 82 §2): loads the shipped reactions base and the
- * user's user.json, keeps one draft across the three segments (Фразы / Реакции / Аватар), and
- * saves the diff back to user.json only on «Сохранить». The React view is a thin renderer.
+ * user's user.json, keeps one draft across the four segments (Фразы / Реакции / Размышления /
+ * Аватар), and saves the diff back to user.json only on «Сохранить». The React view is a thin
+ * renderer.
  */
 
 import {
   DEFAULT_POSE_RATE,
   defaultUserConfig,
+  normalizeAvatarScalePct,
   type UserConfig,
 } from "../../../../config/user-config";
 import { defaultLlmTriggers, type LlmTriggerKey } from "../../../../config/validators/llm-triggers";
-import type { ReactionsConfig } from "../../../../config/validators/reactions/types";
+import {
+  REPLICA_MAX_COUNT,
+  type ReactionsConfig,
+} from "../../../../config/validators/reactions/types";
 import type { PageView } from "../page-view";
 import {
   blockingIssues,
@@ -131,11 +136,76 @@ export function createLenPageCore(port: LenSettingsPort): LenPageCore {
     emit();
   };
 
-  const availableMotions = (): ReadonlySet<string> => new Set(state.motions);
-  const issues = (): LenIssue[] =>
-    validateDraft(state.cards, state.draft, availableMotions(), state.savedUser);
-  const blocking = (): LenIssue[] => blockingIssues(issues());
-  const changes = (): number => countChanges(state.cards, state.draft, state.savedDraft);
+  const availableMotions = (motions: readonly string[]): ReadonlySet<string> => new Set(motions);
+  // The view asks for these three on every render (each keystroke re-renders the tab), so each
+  // result is cached by the identity of the state slices it reads: validation and the diff run
+  // once per draft change, not once per render. `blocking` is derived from the cached issues.
+  let issuesCache: {
+    cards: readonly LenCardDef[];
+    draft: LenDraft;
+    motions: readonly string[];
+    savedUser: UserConfig;
+    issues: LenIssue[];
+  } | null = null;
+  const issues = (): LenIssue[] => {
+    const c = issuesCache;
+    if (
+      c &&
+      c.cards === state.cards &&
+      c.draft === state.draft &&
+      c.motions === state.motions &&
+      c.savedUser === state.savedUser
+    ) {
+      return c.issues;
+    }
+    const next = validateDraft(
+      state.cards,
+      state.draft,
+      availableMotions(state.motions),
+      state.savedUser,
+    );
+    issuesCache = {
+      cards: state.cards,
+      draft: state.draft,
+      motions: state.motions,
+      savedUser: state.savedUser,
+      issues: next,
+    };
+    return next;
+  };
+  let blockingCache: { issues: LenIssue[]; blocking: LenIssue[] } | null = null;
+  const blocking = (): LenIssue[] => {
+    const list = issues();
+    if (blockingCache && blockingCache.issues === list) return blockingCache.blocking;
+    const next = blockingIssues(list);
+    blockingCache = { issues: list, blocking: next };
+    return next;
+  };
+  let changesCache: {
+    cards: readonly LenCardDef[];
+    draft: LenDraft;
+    savedDraft: LenDraft;
+    changes: number;
+  } | null = null;
+  const changes = (): number => {
+    const c = changesCache;
+    if (
+      c &&
+      c.cards === state.cards &&
+      c.draft === state.draft &&
+      c.savedDraft === state.savedDraft
+    ) {
+      return c.changes;
+    }
+    const next = countChanges(state.cards, state.draft, state.savedDraft);
+    changesCache = {
+      cards: state.cards,
+      draft: state.draft,
+      savedDraft: state.savedDraft,
+      changes: next,
+    };
+    return next;
+  };
 
   let reloadSeq = 0;
   async function reload(): Promise<void> {
@@ -230,7 +300,7 @@ export function createLenPageCore(port: LenSettingsPort): LenPageCore {
     },
     addPhrase(cardKey) {
       const card = state.draft.cards[cardKey];
-      if (!card || card.replica.length >= 10) return;
+      if (!card || card.replica.length >= REPLICA_MAX_COUNT) return;
       withDraft(updateCard(state.draft, state.cards, cardKey, { replica: [...card.replica, ""] }));
     },
     removePhrase(cardKey, index) {
@@ -256,7 +326,7 @@ export function createLenPageCore(port: LenSettingsPort): LenPageCore {
     },
     setScale(pct) {
       if (!Number.isFinite(pct)) return;
-      const next = Math.min(120, Math.max(60, Math.round(pct / 5) * 5));
+      const next = normalizeAvatarScalePct(pct);
       withDraft(setAvatarScale(state.draft, next));
       port.previewScale(next === state.savedDraft.avatarScalePct ? null : next);
     },
@@ -298,7 +368,19 @@ export function createLenPageCore(port: LenSettingsPort): LenPageCore {
       if (blocking().length > 0) return;
       set({ saving: true, error: null });
       try {
-        const config = buildUserConfig(state.cards, state.draft, state.savedUser);
+        // Re-read user.json right before writing: the Motion panel switches write neuro_motion
+        // and springbone straight into the file (no «Сохранить»), so the snapshot this tab took on
+        // load can be stale. Only the «Поведение» fields come from the draft; every other section
+        // (and any orphan rule override) comes from the fresh file.
+        const fresh = await port.loadUser();
+        if (fresh.status === "unsupported_version") {
+          set({
+            saving: false,
+            error: "Файл создан более новой версией YUI — сохранение отменено.",
+          });
+          return;
+        }
+        const config = buildUserConfig(state.cards, state.draft, fresh.config);
         await port.saveUser(config);
         const cards = buildCards(state.base!, config);
         const savedDraft = createDraft(cards, config);
