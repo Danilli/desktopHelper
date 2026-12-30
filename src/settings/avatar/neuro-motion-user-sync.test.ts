@@ -1,9 +1,16 @@
-/** user.json `neuro_motion` ↔ localStorage store: field mapping and the serialized writer. */
+/** user.json `neuro_motion` ↔ localStorage store: field mapping and the section writer. */
 
 import { describe, expect, it, vi } from "vitest";
-import { defaultNeuroMotionConfig, type NeuroMotionConfig } from "../../config/user-config";
+import {
+  defaultNeuroMotionConfig,
+  defaultUserConfig,
+  type NeuroMotionConfig,
+  serializeUserConfig,
+  type UserConfig,
+} from "../../config/user-config";
 import { createNeuroMotionSettings } from "./neuro-motion-settings";
 import { createNeuroUserWriter, neuroStoreFieldsFromConfig } from "./neuro-motion-user-sync";
+import { createUserConfigOwner } from "./user-config-writer";
 
 function config(over: Partial<NeuroMotionConfig> = {}): NeuroMotionConfig {
   return {
@@ -12,6 +19,18 @@ function config(over: Partial<NeuroMotionConfig> = {}): NeuroMotionConfig {
     fidelity: { ...defaultNeuroMotionConfig().fidelity, ...(over.fidelity ?? {}) },
   };
 }
+
+/** An owner over an in-memory user.json whose write is a spy. */
+function ownerWith(initial: UserConfig) {
+  let disk = serializeUserConfig(initial);
+  const save = vi.fn(async (json: string) => {
+    disk = json;
+  });
+  const io = { read: vi.fn(async () => disk), write: save };
+  return { owner: createUserConfigOwner({ io }), save, getDisk: () => disk };
+}
+
+const parse = (json: string): UserConfig => JSON.parse(json) as UserConfig;
 
 describe("neuroStoreFieldsFromConfig", () => {
   it("maps enabled, preset and the three fidelity switches into the store shape", () => {
@@ -43,33 +62,33 @@ describe("neuroStoreFieldsFromConfig", () => {
 
 describe("createNeuroUserWriter", () => {
   it("merges a patch over the fresh file, field by field for fidelity", async () => {
-    let disk = config({ fidelity: { face: true, gestures: true, speech: true } });
-    const save = vi.fn(async (next: NeuroMotionConfig) => {
-      disk = next;
+    const { owner, save, getDisk } = ownerWith({
+      ...defaultUserConfig(),
+      neuro_motion: config({ fidelity: { face: true, gestures: true, speech: true } }),
     });
-    const writer = createNeuroUserWriter({
-      load: async () => disk,
-      save,
-    });
+    const writer = createNeuroUserWriter({ owner });
 
     await writer.write({ enabled: true });
     await writer.write({ fidelity: { speech: false } });
     await writer.write({ motion_preset: "weight-shift" });
 
     expect(save).toHaveBeenCalledTimes(3);
-    expect(disk.enabled).toBe(true);
-    expect(disk.fidelity).toEqual({ face: true, gestures: true, speech: false });
-    expect(disk.motion_preset).toBe("weight-shift");
+    const disk = parse(getDisk());
+    expect(disk.neuro_motion.enabled).toBe(true);
+    expect(disk.neuro_motion.fidelity).toEqual({ face: true, gestures: true, speech: false });
+    expect(disk.neuro_motion.motion_preset).toBe("weight-shift");
     // Untouched fields stay as the file had them.
-    expect(disk.program).toBe(defaultNeuroMotionConfig().program);
-    expect(disk.timing).toEqual(defaultNeuroMotionConfig().timing);
+    expect(disk.neuro_motion.program).toBe(defaultNeuroMotionConfig().program);
+    expect(disk.neuro_motion.timing).toEqual(defaultNeuroMotionConfig().timing);
     expect(writer.busy()).toBe(false);
   });
 
   it("skips a write that leaves user.json unchanged (mirroring costs no I/O)", async () => {
-    const disk = config({ enabled: true });
-    const save = vi.fn(async (_next: NeuroMotionConfig) => {});
-    const writer = createNeuroUserWriter({ load: async () => disk, save });
+    const { owner, save } = ownerWith({
+      ...defaultUserConfig(),
+      neuro_motion: config({ enabled: true }),
+    });
+    const writer = createNeuroUserWriter({ owner });
 
     await writer.write({ enabled: true });
     await writer.write({ enabled: true, fidelity: { face: true } });
@@ -78,14 +97,16 @@ describe("createNeuroUserWriter", () => {
   });
 
   it("serializes overlapping edits: the later patch sees the earlier one's file", async () => {
-    let disk = config();
+    let disk = serializeUserConfig(defaultUserConfig());
     const order: string[] = [];
-    const save = vi.fn(async (next: NeuroMotionConfig) => {
-      order.push(next.enabled ? "on" : "off");
+    const save = vi.fn(async (json: string) => {
+      order.push(parse(json).neuro_motion.enabled ? "on" : "off");
       await new Promise<void>((r) => setTimeout(r, 5));
-      disk = next;
+      disk = json;
     });
-    const writer = createNeuroUserWriter({ load: async () => disk, save });
+    const io = { read: vi.fn(async () => disk), write: save };
+    const owner = createUserConfigOwner({ io });
+    const writer = createNeuroUserWriter({ owner });
 
     // Toggle on and then a preset change before the first write lands.
     const first = writer.write({ enabled: true });
@@ -94,26 +115,30 @@ describe("createNeuroUserWriter", () => {
     await Promise.all([first, second]);
 
     expect(order).toEqual(["on", "on"]);
-    expect(disk.enabled).toBe(true);
-    expect(disk.motion_preset).toBe("lively");
+    const result = parse(disk);
+    expect(result.neuro_motion.enabled).toBe(true);
+    expect(result.neuro_motion.motion_preset).toBe("lively");
     expect(writer.busy()).toBe(false);
   });
 
   it("reports a failed write to onError and keeps the queue alive for the next edit", async () => {
-    let disk = config();
+    let disk = serializeUserConfig(defaultUserConfig());
     const onError = vi.fn();
-    const save = vi.fn(async (next: NeuroMotionConfig) => {
-      if (next.enabled) throw new Error("disk full");
-      disk = next;
+    let calls = 0;
+    const save = vi.fn(async (json: string) => {
+      calls += 1;
+      if (calls === 1) throw new Error("disk full");
+      disk = json;
     });
-    const writer = createNeuroUserWriter({ load: async () => disk, save, onError });
+    const io = { read: vi.fn(async () => disk), write: save };
+    const owner = createUserConfigOwner({ io });
+    const writer = createNeuroUserWriter({ owner, onError });
 
     await writer.write({ enabled: true });
     expect(onError).toHaveBeenCalledTimes(1);
-    expect(disk.enabled).toBe(false);
 
     await writer.write({ motion_preset: "lively" });
-    expect(disk.motion_preset).toBe("lively");
+    expect(parse(disk).neuro_motion.motion_preset).toBe("lively");
     expect(writer.busy()).toBe(false);
   });
 });

@@ -7,7 +7,6 @@ import {
   type NeuroMotionConfig,
   parseUserConfigText,
   type SpringboneConfig,
-  serializeUserConfig,
 } from "../../config/user-config";
 import {
   createLocalAccessSection,
@@ -56,6 +55,7 @@ import {
   createSpringboneUserWriter,
   springboneStoreFieldsFromConfig,
 } from "../../settings/avatar/springbone-user-sync";
+import { createUserConfigOwner } from "../../settings/avatar/user-config-writer";
 import { createStageMood } from "../../settings/mood/stage-mood";
 import type { PageRequest } from "../../settings/panels/settings-pages";
 import { presetIdForWindow } from "../../settings/preset/active-preset";
@@ -256,6 +256,9 @@ export async function wireSettingsWindow(deps: {
   // against the shipped (unmerged) reactions base, lists the oneshot motions + user clips, and
   // previews the avatar scale on the docked pet window through a Tauri event.
   const userConfigIo = createUserConfigIo();
+  // One owner serializes every user.json write (the «Поведение» save, neuro_motion and springbone)
+  // through a single read-merge-write queue, so concurrent edits never lose each other.
+  const userConfigOwner = createUserConfigOwner({ io: userConfigIo });
   const lenSettings: LenSettingsPort = {
     base: () => {
       try {
@@ -288,7 +291,17 @@ export async function wireSettingsWindow(deps: {
       return { status: "invalid", config: defaultUserConfig(), reason: parsed.reason };
     },
     saveUser: async (cfg) => {
-      await userConfigIo.write(serializeUserConfig(cfg));
+      // Only the «Поведение» fields come from the page's draft; every other section is patched onto
+      // a fresh read inside the owner's queue, so a concurrent neuro/springbone toggle is never lost
+      // and a newer-version file blocks the write atomically (the rejection reaches the page's error
+      // line via its try/catch around port.saveUser).
+      await userConfigOwner.update((current) => ({
+        ...current,
+        avatar_scale_pct: cfg.avatar_scale_pct,
+        pose_rate: cfg.pose_rate,
+        reaction_rules: cfg.reaction_rules,
+        llm_triggers: cfg.llm_triggers,
+      }));
     },
     previewScale: (pct) => {
       if (!isTauri()) return;
@@ -314,11 +327,7 @@ export async function wireSettingsWindow(deps: {
   const readUserNeuro = async (): Promise<NeuroMotionConfig> =>
     (await lenSettings.loadUser()).config.neuro_motion;
   const neuroWriter = createNeuroUserWriter({
-    load: readUserNeuro,
-    save: async (next) => {
-      const loaded = await lenSettings.loadUser();
-      await lenSettings.saveUser({ ...loaded.config, neuro_motion: next });
-    },
+    owner: userConfigOwner,
     onError: (err) => log.warn("neuro_config_save_failed", { error: String(err) }),
   });
   const syncNeuroStoreFromUser = (cfg: NeuroMotionConfig): void => {
@@ -363,11 +372,7 @@ export async function wireSettingsWindow(deps: {
   const readUserSpringbone = async (): Promise<SpringboneConfig> =>
     (await lenSettings.loadUser()).config.springbone;
   const springboneWriter = createSpringboneUserWriter({
-    load: readUserSpringbone,
-    save: async (next) => {
-      const loaded = await lenSettings.loadUser();
-      await lenSettings.saveUser({ ...loaded.config, springbone: next });
-    },
+    owner: userConfigOwner,
     onError: (err) => log.warn("springbone_config_save_failed", { error: String(err) }),
   });
   const syncSpringboneStoreFromUser = (cfg: SpringboneConfig): void => {
