@@ -31,6 +31,18 @@
   opacity: 0.45;
 }
 
+/* The zero-match line above the page body. */
+.yui-search__status {
+  margin: 0 0 0.75rem;
+  color: var(--yui-text-mute);
+  font-size: var(--yui-fs-sub);
+  line-height: 1.45;
+}
+
+.yui-search__status[hidden] {
+  display: none;
+}
+
 .is-match {
   border-radius: var(--yui-radius-control);
   background: var(--yui-selected);

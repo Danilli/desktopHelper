@@ -18,6 +18,14 @@ function cssFilesUnder(dir: string): string[] {
   });
 }
 
+// The len-ux layer palette is its own fixed colour set, not theme tokens.
+const COLOUR_ALLOWLIST = new Set([join("src", "features", "len-ux", "ui", "len-layers.css")]);
+
+// Comments and url(...) may hold a # that is not a colour (issue numbers, fragment links).
+function stripCommentsAndUrls(css: string): string {
+  return css.replace(/\/\*[\s\S]*?\*\//g, "").replace(/url\([^)]*\)/g, "");
+}
+
 describe("redesign foundation tokens", () => {
   it("declares the font, type-scale, shape, panel-surface, and control tokens", () => {
     for (const name of [
@@ -53,13 +61,14 @@ describe("redesign foundation tokens", () => {
 
   it("leaves no literal colour outside the theme tokens", () => {
     const offenders = cssFilesUnder("src")
-      .filter((path) => path !== join("src", "ui", "tokens.css"))
+      .filter((path) => path !== join("src", "ui", "tokens.css") && !COLOUR_ALLOWLIST.has(path))
       .flatMap((path) =>
-        readFileSync(path, "utf8")
+        stripCommentsAndUrls(readFileSync(path, "utf8"))
           .split("\n")
           .filter(
             (line) =>
               line.includes("%23") ||
+              /#[0-9a-fA-F]{3,8}\b/.test(line) ||
               (line.includes("oklch(") && !/^\s*(?:-webkit-)?mask-image:/.test(line)),
           )
           .map((line) => `${path}: ${line.trim()}`),

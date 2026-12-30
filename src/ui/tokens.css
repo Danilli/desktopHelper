@@ -101,8 +101,14 @@
   --yui-font-symbol: -apple-system, "Apple Symbols", system-ui, sans-serif;
   /* Code spans and the Threads window's terminal, where text aligns by column */
   --yui-font-mono: ui-monospace, "SF Mono", Menlo, monospace;
-  --yui-fs-caption: calc(0.6875rem * var(--yui-text-scale, 1)); /* 11px: units, footnotes */
-  --yui-fs-sub: calc(0.75rem * var(--yui-text-scale, 1)); /* 12px: row descriptions, chip labels */
+  --yui-fs-caption: max(
+    11px,
+    calc(0.6875rem * var(--yui-text-scale, 1))
+  ); /* 11px floor: units, footnotes */
+  --yui-fs-sub: max(
+    12px,
+    calc(0.75rem * var(--yui-text-scale, 1))
+  ); /* 12px floor: row descriptions, chip labels */
   --yui-fs-body: calc(0.8125rem * var(--yui-text-scale, 1)); /* 13px: row labels, field text */
   --yui-fs-head: calc(0.875rem * var(--yui-text-scale, 1)); /* 14px: section titles */
   --yui-fs-title: calc(1.25rem * var(--yui-text-scale, 1)); /* 20px: tab title */

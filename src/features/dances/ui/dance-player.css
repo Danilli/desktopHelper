@@ -2,8 +2,8 @@
   height: 100vh;
   display: flex;
   flex-direction: column;
-  background: #1a1a2e;
-  color: var(--yui-text, #f3eee6);
+  background: var(--yui-panel-bg);
+  color: var(--yui-text);
   font: 13px var(--yui-font, sans-serif);
   overflow: hidden;
 }
@@ -14,7 +14,7 @@
   justify-content: space-between;
   gap: 8px;
   padding: 0 12px 0 16px;
-  border-bottom: 1px solid var(--yui-edge, rgba(255, 255, 255, 0.1));
+  border-bottom: 1px solid var(--yui-edge);
 }
 .yui-dances__hd strong {
   flex: 1;
@@ -43,7 +43,7 @@
 .yui-dances button {
   min-width: 32px;
   min-height: 32px;
-  border: 1px solid var(--yui-edge, rgba(255, 255, 255, 0.1));
+  border: 1px solid var(--yui-edge);
   border-radius: 8px;
   background: transparent;
   color: inherit;
@@ -51,19 +51,23 @@
 }
 .yui-dances button:hover:not(:disabled),
 .yui-dances button.is-active {
-  background: var(--yui-accent-faint, rgba(238, 177, 84, 0.16));
-  color: var(--yui-accent, #eeb154);
+  background: var(--yui-accent-faint);
+  color: var(--yui-accent);
 }
 .yui-dances button:disabled {
   opacity: 0.35;
   cursor: default;
+}
+.yui-dances button:focus-visible {
+  outline: none;
+  box-shadow: 0 0 0 2px var(--yui-accent-soft);
 }
 .yui-dances__tabs {
   display: flex;
   gap: 3px;
   margin: 8px 12px 0;
   padding: 2px;
-  background: var(--yui-stage-bg, #0a0704);
+  background: var(--yui-stage-bg);
   border: 1px solid var(--yui-edge);
   border-radius: 8px;
 }
@@ -97,7 +101,7 @@
   justify-content: space-between;
   align-items: center;
   padding: 2px 16px 4px;
-  color: var(--yui-text-mute, #989189);
+  color: var(--yui-text-mute);
   font-size: 11px;
 }
 .yui-dances__listbar button {
@@ -130,7 +134,7 @@
 }
 .yui-dances__row.is-selected,
 .yui-dances__qrow.is-selected {
-  background: var(--yui-selected, rgba(255, 255, 255, 0.11));
+  background: var(--yui-selected);
 }
 .yui-dances__row-main {
   display: flex;
@@ -221,13 +225,13 @@
 }
 .yui-dances__progress {
   height: 4px;
-  background: var(--yui-track, #67625d);
+  background: var(--yui-track);
   border-radius: 2px;
   overflow: hidden;
 }
 .yui-dances__progress div {
   height: 100%;
-  background: var(--yui-accent, #eeb154);
+  background: var(--yui-accent);
 }
 .yui-dances__time {
   display: flex;
@@ -250,8 +254,8 @@
   grid-column: 2;
   justify-self: center;
   min-width: 112px !important;
-  background: var(--yui-accent, #eeb154) !important;
-  color: var(--yui-ink, #1e1a16) !important;
+  background: var(--yui-accent) !important;
+  color: var(--yui-ink) !important;
   font-weight: 600;
 }
 .yui-dances__transport-end {
@@ -277,7 +281,7 @@
 }
 .yui-dances__player input[type="range"] {
   flex: 1;
-  accent-color: var(--yui-accent, #eeb154);
+  accent-color: var(--yui-accent);
 }
 .yui-dances output {
   width: 40px;
@@ -308,13 +312,13 @@
   gap: 6px;
   margin: 4px 12px;
   padding: 10px;
-  border: 1px solid var(--yui-edge, rgba(255, 255, 255, 0.12));
+  border: 1px solid var(--yui-edge);
   border-radius: 8px;
-  color: var(--yui-text-mute, #989189);
+  color: var(--yui-text-mute);
   font-size: 11px;
 }
 .yui-dances__foldernote code {
-  color: var(--yui-text, #f3eee6);
+  color: var(--yui-text);
   word-break: break-all;
   font-size: 11px;
 }

@@ -4,6 +4,7 @@
   align-items: center;
   gap: 0.6rem;
   flex: none;
+  min-width: 0;
   height: 2.125rem;
   padding: 0 0.625rem;
   border: 0;

@@ -131,6 +131,12 @@
   color: var(--yui-text-mute);
 }
 
+.yui-hist__empty-sub {
+  margin: 0.25rem 0 0;
+  font-size: var(--yui-fs-sub);
+  color: var(--yui-text-mute);
+}
+
 /* ── Footnote — retention + local-only storage ── */
 .yui-hist__foot {
   margin: 0.5rem 0.25rem 0;

@@ -1,7 +1,8 @@
 // @vitest-environment jsdom
 import { act, cleanup, fireEvent, render } from "@testing-library/react";
-import { afterEach, describe, expect, it, vi } from "vitest";
+import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import { hoverTip, shownTip } from "../../../ui/controls/tooltip/tip-test-helpers";
+import { setLocale } from "../../../ui/i18n";
 import { createDanceStore, type DanceEntry, type DanceStore } from "../dispatcher/dance-store";
 import { DancePlayer } from "./dance-player";
 
@@ -32,9 +33,14 @@ const waitClip = async (ms = 250) => {
   });
 };
 
+beforeEach(() => {
+  setLocale("ru");
+});
+
 afterEach(() => {
   act(() => cleanup());
   document.body.innerHTML = "";
+  setLocale("en");
 });
 
 describe("DancePlayer layout (AC-130)", () => {
@@ -48,7 +54,8 @@ describe("DancePlayer layout (AC-130)", () => {
     const repeat = nowrow.querySelector(".yui-dances__repeat")!;
     expect(now.textContent).toContain("Не выбран");
     expect(now.nextElementSibling).toBe(repeat);
-    expect(repeat.textContent).toContain("↻");
+    expect(repeat.textContent).toBe("Повтор: выкл");
+    expect(repeat.getAttribute("aria-label")).toBe("Повтор: выкл");
     expect(container.querySelector(".yui-dances__transport .yui-dances__repeat")).toBeNull();
 
     // repeat cycles off → all → one and back.

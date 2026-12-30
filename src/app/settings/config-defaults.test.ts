@@ -58,4 +58,9 @@ describe("quickControlsConfigDefaults", () => {
     expect(quickControlsConfigDefaults(loaded).getPushToTalkDefault()).toBe("Ctrl+Alt+K");
     expect(quickControlsConfigDefaults(unloaded).getPushToTalkDefault()).toBe("");
   });
+
+  it("reads hotkeys.summon_global and falls back to empty before load", () => {
+    expect(quickControlsConfigDefaults(loaded).getSummonHotkey()).toBe("");
+    expect(quickControlsConfigDefaults(unloaded).getSummonHotkey()).toBe("");
+  });
 });

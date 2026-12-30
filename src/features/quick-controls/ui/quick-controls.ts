@@ -224,6 +224,8 @@ interface QuickControlsOptions {
   onCloseWindow?: () => void;
   /** The bundled default cards and `{{user}}` fallback words (undefined if not loaded). */
   getPersona?: () => PersonaConfig | undefined;
+  /** Global summon accelerator from hotkeys.json, shown read-only on General. */
+  getSummonHotkey?: () => string;
   /** Device-wide "Your name" store for the General page. */
   userNameSettings: UserNameSettingsStore;
   /** Device-wide theme store for the General tab's Appearance row. */
@@ -433,6 +435,7 @@ export function createQuickControls({
   onGuide,
   onCloseWindow,
   getPersona,
+  getSummonHotkey,
   userNameSettings,
   themeSettings,
   textSizeSettings,
@@ -732,6 +735,7 @@ export function createQuickControls({
     textSizeSettings,
     userNameSettings,
     getPersona,
+    getSummonHotkey,
     onGuide,
     onReplay: onReplayFirstConversation,
     // Len build hides Developer Tools (86 §B); the window opener stays wired in the app.

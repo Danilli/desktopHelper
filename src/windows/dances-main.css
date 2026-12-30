@@ -6,8 +6,8 @@
   padding: 0;
 }
 body {
-  background: #1a1a2e;
-  color: var(--yui-text, #f3eee6);
+  background: var(--yui-panel-bg);
+  color: var(--yui-text);
   font-family: var(--yui-font, sans-serif);
   font-size: 13px;
   overflow: hidden;

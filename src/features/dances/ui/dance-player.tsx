@@ -537,7 +537,7 @@ export const DancePlayer: FC<Props> = ({ store, pet, onScan, onOpenFolder, onHid
             <button
               type="button"
               className="yui-dances__repeat"
-              aria-label={t("dances.repeat_aria", { mode: state.repeat })}
+              aria-label={t(`dances.repeat_${state.repeat}`)}
               aria-pressed={state.repeat !== "off"}
               onClick={() =>
                 store.setRepeat(
@@ -545,7 +545,7 @@ export const DancePlayer: FC<Props> = ({ store, pet, onScan, onOpenFolder, onHid
                 )
               }
             >
-              ↻ {state.repeat}
+              {t(`dances.repeat_${state.repeat}`)}
             </button>
           </div>
           <div className="yui-dances__progress">

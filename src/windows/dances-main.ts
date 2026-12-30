@@ -18,7 +18,7 @@ import {
   localStorageThemeStorage,
 } from "../settings/appearance/theme-settings";
 import { isTauri } from "../tauri-env";
-import { reloadFromStorage as reloadLocale } from "../ui/i18n";
+import { reloadFromStorage as reloadLocale, t } from "../ui/i18n";
 import { mountReactRoot } from "../ui/react-root/mount-react-root";
 import { applyTheme } from "../ui/theme/apply-theme";
 
@@ -27,6 +27,7 @@ const log = createLogger("dances-main");
 async function bootstrap(): Promise<void> {
   await initLogger();
   reloadLocale();
+  document.title = `${t("dances.menu_label")} — YUI`;
   const app = document.querySelector<HTMLDivElement>("#app");
   if (!app) throw new Error("#app mount point not found");
 

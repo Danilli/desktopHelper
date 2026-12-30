@@ -20,6 +20,7 @@ import {
   t,
 } from "../../../../ui/i18n";
 import { LANG_PICKER_ORDER } from "../constants";
+import { SectionHead } from "../sections/section-head/section-head";
 import { HelpSection } from "./help/help-section";
 import "./text-size-section.css";
 import { UserNameRow } from "./user-name/user-name-row";
@@ -37,6 +38,8 @@ export interface GeneralPageViewProps {
   /** The pet window replays the first conversation; absent keeps the Replay row out. */
   onReplay?: () => void;
   onOpenDevtools?: () => void;
+  /** Global summon accelerator from hotkeys.json; read-only here, edited in user.json. */
+  getSummonHotkey?: () => string;
   log: Logger;
 }
 
@@ -127,6 +130,7 @@ function DevtoolsRow({ onOpen }: { onOpen: () => void }) {
 }
 
 export function GeneralPageView(props: GeneralPageViewProps) {
+  const summonHotkey = props.getSummonHotkey?.() ?? "";
   return (
     <>
       {props.onGuide ? (
@@ -152,6 +156,14 @@ export function GeneralPageView(props: GeneralPageViewProps) {
           <TextSizeRow textSizeSettings={props.textSizeSettings} log={props.log} />
           <UserNameRow store={props.userNameSettings} getPersona={props.getPersona} />
           {props.onOpenDevtools ? <DevtoolsRow onOpen={props.onOpenDevtools} /> : null}
+        </div>
+      </div>
+      <div className="yui-sec">
+        <SectionHead title={t("hotkey.section")} />
+        <div className="yui-group">
+          <Row label={t("hotkey.summon_label")} sub={t("hotkey.summon_sub")}>
+            <kbd className="yui-hotkey">{summonHotkey || t("hotkey.summon_off")}</kbd>
+          </Row>
         </div>
       </div>
     </>

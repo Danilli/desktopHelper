@@ -165,6 +165,7 @@ export function ThreadPane({
           />
         </>
       )}
+      {!thread && <p className="yui-threads-pane__empty">{t("threads.empty_pane")}</p>}
     </article>
   );
 }

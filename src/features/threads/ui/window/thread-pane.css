@@ -18,6 +18,18 @@
   border-bottom: 1px solid var(--yui-edge);
 }
 
+/* The empty pane explains itself instead of leaving the right half blank. */
+.yui-threads-pane__empty {
+  grid-row: 1 / -1;
+  align-self: center;
+  justify-self: center;
+  margin: 0;
+  padding: 0 24px;
+  color: var(--yui-text-mute);
+  font-size: var(--yui-fs-sub);
+  text-align: center;
+}
+
 /* Shown only in the narrow layout (threads-view.css). */
 .yui-threads-pane__back {
   position: relative;

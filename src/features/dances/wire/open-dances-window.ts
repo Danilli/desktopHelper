@@ -8,6 +8,7 @@ import { createAppWindow } from "../../../io/window/openers/create-app-window";
 import { petMonitorWorkArea } from "../../../io/window/openers/len-overlay-window";
 import { createLogger } from "../../../logger";
 import { isTauri } from "../../../tauri-env";
+import { t } from "../../../ui/i18n";
 
 const log = createLogger("open-dances-window");
 
@@ -44,7 +45,7 @@ export async function openDancesWindow(pet?: string): Promise<void> {
     }
     await createAppWindow(DANCES_WINDOW_LABEL, {
       url: `dances.html${pet ? `?pet=${encodeURIComponent(pet)}` : ""}`,
-      title: "Танцы — YUI",
+      title: `${t("dances.menu_label")} — YUI`,
       width: 440,
       height: 620,
       ...(position ?? {}),
@@ -58,8 +59,8 @@ export async function openDancesWindow(pet?: string): Promise<void> {
       focus: true,
       minWidth: 380,
       minHeight: 520,
-      backgroundColor: "#1a1a2e",
-      theme: "dark",
+      // Same panel colour the window's page paints, so Dawn does not flash dark before load.
+      backgroundColor: document.documentElement.dataset.theme === "hearth" ? "#110c07" : "#f9f6f2",
     });
   } catch (err) {
     log.error("dances_window_create_error", { error: String(err) });

@@ -50,7 +50,7 @@ export function UserNameRow({
           autoComplete="off"
           ref={inputRef}
           defaultValue={name}
-          placeholder={getPersona?.()?.user_fallback[locale] ?? ""}
+          placeholder={getPersona?.()?.user_fallback[locale] || t("card.user_name_ph")}
           onInput={handleInput}
           onBlur={handleBlur}
         />

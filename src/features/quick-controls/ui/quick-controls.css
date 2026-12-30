@@ -59,6 +59,8 @@
   box-sizing: border-box;
   flex: 0 0 10rem;
   flex-direction: column;
+  min-width: 0;
+  max-width: 11rem;
   min-height: 0;
   padding: 0.5rem 0.5rem 1rem;
   border-right: 1px solid var(--yui-edge);
@@ -144,12 +146,35 @@
 }
 
 .yui-tabpanel__title {
-  /* The column gap is 1.75rem; the title sits 1.25rem above the first section. */
-  margin: 0 0 -0.5rem;
+  margin: 0;
   font-size: var(--yui-fs-title);
   font-weight: 600;
   letter-spacing: -0.015em;
   line-height: 1.2;
+}
+
+/* The head carries the title and an optional one-line explanation; the column gap still sets
+   the distance to the first section (1.75rem minus 0.5rem = 1.25rem). */
+.yui-tabpanel__head {
+  margin: 0 0 -0.5rem;
+}
+
+.yui-tabpanel__sub {
+  margin: 0.25rem 0 0;
+  color: var(--yui-text-mute);
+  font-size: var(--yui-fs-sub);
+  line-height: 1.45;
+}
+
+/* Read-only accelerator shown in the General page's Keys group. */
+.yui-hotkey {
+  padding: 0.125rem 0.45rem;
+  border: 1px solid var(--yui-edge-strong);
+  border-radius: var(--yui-radius-compact);
+  color: var(--yui-text-dim);
+  font-family: var(--yui-font-mono);
+  font-size: var(--yui-fs-sub);
+  white-space: nowrap;
 }
 
 /* ── Section — title row, optional note, then groups ── */
@@ -323,7 +348,7 @@
 }
 
 .yui-neuro-panel__state--error {
-  color: var(--yui-danger, #d9534f);
+  color: var(--yui-danger);
 }
 
 .yui-neuro-panel__retry {
@@ -397,7 +422,7 @@
 }
 
 .yui-neuro-panel__notice--error {
-  color: var(--yui-danger, #d9534f);
+  color: var(--yui-danger);
 }
 
 .yui-neuro-panel__license {

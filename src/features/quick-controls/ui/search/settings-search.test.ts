@@ -1,4 +1,5 @@
 // @vitest-environment jsdom
+import { act } from "react";
 import { afterEach, beforeEach, expect, it, vi } from "vitest";
 import { createGuardrailsSettings } from "../../../../settings/backend/guardrails-settings";
 import { createFlagSettings } from "../../../../settings/persisted-store";
@@ -44,7 +45,8 @@ function build() {
     return badge.hidden ? null : badge.textContent;
   };
   const gazeRow = () => qc.el.querySelector(".yui-gaze-switch")!.closest(".yui-row")!;
-  return { qc, input, search, tab, count, gazeRow };
+  const status = () => qc.el.querySelector<HTMLElement>(".yui-search__status")!;
+  return { qc, input, search, tab, count, gazeRow, status };
 }
 
 it.each([
@@ -160,6 +162,38 @@ it.each(["Check-ins", "When she steps in", "Advanced"])("finds the fold titled %
   search(query);
 
   expect(count("react")).toBe("1");
+  qc.dispose();
+});
+
+it("says nothing was found, announces it politely, and clears the query on Escape", () => {
+  const { qc, input, search, status } = build();
+  expect(status().hidden).toBe(true);
+
+  search("zzzz-no-such-setting");
+
+  expect(status().hidden).toBe(false);
+  expect(status().getAttribute("aria-live")).toBe("polite");
+  expect(status().textContent).toContain("zzzz-no-such-setting");
+  expect(status().textContent).toContain("Esc");
+
+  input.dispatchEvent(new KeyboardEvent("keydown", { key: "Escape", bubbles: true }));
+
+  expect(status().hidden).toBe(true);
+  expect(input.value).toBe("");
+  qc.dispose();
+});
+
+it("Enter jumps to the first tab with a match", async () => {
+  (globalThis as { IS_REACT_ACT_ENVIRONMENT?: boolean }).IS_REACT_ACT_ENVIRONMENT = true;
+  const { qc, input, search, tab } = build();
+  search("mouse CURSOR");
+
+  await act(async () => {
+    input.dispatchEvent(new KeyboardEvent("keydown", { key: "Enter", bubbles: true }));
+  });
+
+  expect(tab("motion").getAttribute("aria-selected")).toBe("true");
+  expect(qc.selectedTab()).toBe("motion");
   qc.dispose();
 });
 

@@ -11,6 +11,8 @@
 
 import "./settings-search.css";
 
+import { t } from "../../../../ui/i18n";
+
 const ROWS = ".yui-row, .yui-stack, .yui-gain, .yui-sec__head, summary";
 const TEXTS =
   ".yui-row__label, .yui-input-row__label, .yui-gain__label, .yui-row__sub, .yui-gain__sub, .yui-sec__title, .yui-sec__head .yui-link-btn";
@@ -24,6 +26,8 @@ export function bindSettingsSearch(root: HTMLElement): () => void {
   for (const tab of tabs) {
     tab.insertAdjacentHTML("beforeend", `<span class="yui-tab__count" hidden></span>`);
   }
+  const status = root.querySelector<HTMLElement>(".yui-search__status");
+  const counts = new Map<HTMLButtonElement, number>();
 
   // Inside the page: its own panel is hidden while another page shows, so that does not count.
   const shown = (el: Element, panel: Element): boolean => {
@@ -56,6 +60,7 @@ export function bindSettingsSearch(root: HTMLElement): () => void {
     for (const row of root.querySelectorAll(".is-match")) row.classList.remove("is-match");
     for (const fold of opened) if (!fold.contains(document.activeElement)) fold.open = false;
     opened.clear();
+    counts.clear();
     const terms = input.value.toLocaleLowerCase().split(/\s+/).filter(Boolean);
     for (const tab of tabs) {
       const badge = tab.querySelector<HTMLElement>(".yui-tab__count")!;
@@ -63,6 +68,7 @@ export function bindSettingsSearch(root: HTMLElement): () => void {
       if (terms.length === 0 || !panel) {
         badge.hidden = true;
         tab.classList.remove("is-dim");
+        counts.set(tab, 0);
         continue;
       }
       const matches = [...panel.querySelectorAll(ROWS)].filter((row) => {
@@ -81,18 +87,36 @@ export function bindSettingsSearch(root: HTMLElement): () => void {
           opened.add(fold);
         }
       }
+      counts.set(tab, matches.length);
       badge.textContent = String(matches.length);
       badge.hidden = false;
       tab.classList.toggle("is-dim", matches.length === 0);
     }
+    if (!status) return;
+    const total = [...counts.values()].reduce((sum, n) => sum + n, 0);
+    if (terms.length > 0 && total === 0) {
+      status.textContent = `${t("search.no_results", { query: input.value.trim() })} · ${t("search.esc_clear")}`;
+      status.hidden = false;
+    } else {
+      status.textContent = "";
+      status.hidden = true;
+    }
   }
 
   function handleKeydown(e: KeyboardEvent): void {
-    if (e.key !== "Escape" || input.value === "") return;
-    // The query clears first; the next Escape reaches the panel.
-    e.stopPropagation();
-    input.value = "";
-    apply();
+    if (e.key === "Escape" && input.value !== "") {
+      // The query clears first; the next Escape reaches the panel.
+      e.stopPropagation();
+      input.value = "";
+      apply();
+      return;
+    }
+    if (e.key === "Enter" && input.value !== "") {
+      const target = tabs.find((tab) => (counts.get(tab) ?? 0) > 0);
+      if (!target) return;
+      e.preventDefault();
+      target.click();
+    }
   }
 
   input.addEventListener("input", apply);

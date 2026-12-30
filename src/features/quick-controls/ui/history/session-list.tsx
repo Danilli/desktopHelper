@@ -87,7 +87,10 @@ function SessionGroup({
         // biome-ignore lint/a11y/useSemanticElements: a test pins the explicit role attribute on this div
         <div className="yui-hist__log" id={logId} role="region" aria-labelledby={headId}>
           {rows.length === 0 ? (
-            <p className="yui-hist__empty">{t("history.empty")}</p>
+            <>
+              <p className="yui-hist__empty">{t("history.empty")}</p>
+              <p className="yui-hist__empty-sub">{t("history.empty_sub")}</p>
+            </>
           ) : (
             turnKeys(rows).map((turnKey, i) => <TurnRow key={turnKey} row={rows[i]} name={name} />)
           )}

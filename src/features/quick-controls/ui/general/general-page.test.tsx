@@ -101,6 +101,21 @@ describe("createGeneralPage", () => {
     expect(input.value).toBe("Aki");
   });
 
+  it("falls back to the localized example name when no persona word is loaded", () => {
+    const { page } = build();
+    const input = page.el.querySelector<HTMLInputElement>("#yui-user-name")!;
+    expect(input.placeholder).toBe(t("card.user_name_ph"));
+  });
+
+  it("shows the input hotkey read-only in the Keys group", () => {
+    const { page } = build({ getSummonHotkey: () => "Alt+Space" });
+    const key = page.el.querySelector<HTMLElement>(".yui-hotkey")!;
+    expect(key.textContent).toBe("Alt+Space");
+    expect(key.closest(".yui-sec")!.querySelector(".yui-sec__title")!.textContent).toBe(
+      t("hotkey.section"),
+    );
+  });
+
   it("holds the First conversation row last in the Help group, and its press replays", () => {
     const onReplay = vi.fn();
     const { page } = build({ onGuide: vi.fn(), onReplay });

@@ -17,6 +17,9 @@ import type { PageView } from "./page-view";
 import { PresetHeader, type PresetHeaderProps } from "./preset/preset-header";
 import { CharacterHeadingText, ScopeLine } from "./preset/preset-scope";
 
+/** Pages whose title carries a one-line plain-language explanation under the h1. */
+const SUBTITLE_PAGES = new Set(["together", "listening", "react", "len"]);
+
 interface SettingsPanelProps {
   /** The rail's pages keyed by id; absent pages are omitted from the rail. */
   pages: PageRecord;
@@ -94,6 +97,7 @@ export function SettingsPanel({
           </Tabs.List>
         </div>
         <div className="yui-quick__body">
+          <p className="yui-search__status" role="status" aria-live="polite" hidden />
           {ids.map((id) => (
             <TabPanel key={id} value={id} className="yui-tabpanel">
               {preset && (
@@ -104,7 +108,12 @@ export function SettingsPanel({
                   persona={persona}
                 />
               )}
-              <h1 className="yui-tabpanel__title">{t(`tabs.${id}`)}</h1>
+              <div className="yui-tabpanel__head">
+                <h1 className="yui-tabpanel__title">{t(`tabs.${id}`)}</h1>
+                {SUBTITLE_PAGES.has(id) && (
+                  <p className="yui-tabpanel__sub">{t(`tabs.${id}_sub`)}</p>
+                )}
+              </div>
               <RenderBoundary
                 name={`settings-page:${id}`}
                 title="root_fallback.page_title"
