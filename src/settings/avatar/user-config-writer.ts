@@ -1,49 +1,83 @@
 /**
- * Serialized read-merge-write for one user.json section (e.g. `neuro_motion`, `springbone`).
+ * Single owner of `<app_data>/configs/user.json` — one serialized queue for ALL writes.
  *
- * user.json is the source of truth for these sections; a localStorage settings store only mirrors
- * it across windows. One read-merge-write runs at a time so two quick edits (toggle + panel Save)
- * cannot lose each other, and a patch that leaves the section unchanged is skipped — mirroring a
- * value the file already holds costs no extra I/O.
+ * Three writers used to touch user.json through three independent queues (the «Поведение» tab's
+ * full-file save, the neuro_motion writer and the springbone writer), so interleaved read→write
+ * pairs could drop each other's edits and a newer-version file was not blocked consistently. This
+ * module is the one place that reads, parses, merges and writes the file; the three writers are
+ * thin section patches on top of it.
+ *
+ * Every update runs inside one promise chain: read the raw text, parse it, merge the patch into the
+ * fresh config, serialize and write — so a patch always sees the result of the patch before it. A
+ * patch that leaves the file unchanged is not rewritten; a failed write (or a blocked
+ * unsupported_version) does not break the queue.
  */
 
-export interface UserSectionWriter<Patch> {
-  /** Queues a read-merge-write of the section; resolves when that write settled. */
-  write(patch: Patch): Promise<void>;
-  /** True while any queued write is still running (readers must not adopt the file then). */
+import {
+  defaultUserConfig,
+  parseUserConfigText,
+  serializeUserConfig,
+  type UserConfig,
+  type UserConfigIo,
+} from "../../config/user-config";
+
+/** Raised when user.json was written by a newer YUI: every write is blocked, the file is untouched. */
+export class UnsupportedUserConfigVersionError extends Error {
+  readonly version: number;
+  constructor(version: number) {
+    super(`user.json was written by a newer YUI (version ${version}); write blocked`);
+    this.name = "UnsupportedUserConfigVersionError";
+    this.version = version;
+  }
+}
+
+/** A patch applied to the freshly-read config inside the queue. */
+export type UserConfigMerge = (current: UserConfig) => UserConfig;
+
+export interface UserConfigOwner {
+  /**
+   * Queues a read-merge-write of user.json. Resolves when the write settled (or was skipped as
+   * unchanged); rejects on unsupported_version or an I/O failure, without breaking the queue for
+   * the edits queued after it.
+   */
+  update(merge: UserConfigMerge): Promise<void>;
+  /** True while any queued update is still running (readers must not adopt the file then). */
   busy(): boolean;
 }
 
-export function createUserSectionWriter<T, Patch>(deps: {
-  load: () => Promise<T>;
-  save: (next: T) => Promise<void>;
-  /** Applies a partial edit over the freshly loaded section (nested objects merge field by field). */
-  merge: (current: T, patch: Patch) => T;
-  onError?: (err: unknown) => void;
-}): UserSectionWriter<Patch> {
+export function createUserConfigOwner(deps: { io: UserConfigIo }): UserConfigOwner {
+  const { io } = deps;
   let chain: Promise<void> = Promise.resolve();
   let running = 0;
 
-  const writeOnce = async (patch: Patch): Promise<void> => {
-    const current = await deps.load();
-    const next = deps.merge(current, patch);
-    if (JSON.stringify(next) === JSON.stringify(current)) return;
-    await deps.save(next);
+  const updateOnce = async (merge: UserConfigMerge): Promise<void> => {
+    const raw = await io.read();
+    const parsed = parseUserConfigText(raw);
+    if (parsed.kind === "unsupported_version") {
+      // The «Поведение» UI promises to block saving a file from a newer YUI; enforce it atomically
+      // here for every writer, not just for the save that happens to check the status first.
+      throw new UnsupportedUserConfigVersionError(parsed.version);
+    }
+    // invalid / missing file: saving is allowed on top of defaults (Rust moves the old file to .bak).
+    const base = parsed.kind === "ok" ? parsed.config : defaultUserConfig();
+    const next = merge(base);
+    // An unchanged file is not rewritten (mirroring a value the file already holds costs no I/O).
+    if (serializeUserConfig(next) === serializeUserConfig(base)) return;
+    await io.write(serializeUserConfig(next));
   };
 
   return {
-    write(patch) {
+    update(merge) {
       running += 1;
-      const settled = chain
-        .then(() => writeOnce(patch))
-        .catch((err) => {
-          deps.onError?.(err);
-        })
+      const attempt = chain.then(() => updateOnce(merge));
+      // The queue keeps running past any failure; the caller still sees the rejection (a section
+      // writer routes it to onError, the «Поведение» save lets it reach the page's error line).
+      chain = attempt
+        .catch(() => {})
         .finally(() => {
           running -= 1;
         });
-      chain = settled;
-      return settled;
+      return attempt;
     },
     busy: () => running > 0,
   };
