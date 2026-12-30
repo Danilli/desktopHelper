@@ -8,6 +8,7 @@ import {
 } from "../../../../config/user-config";
 import { defaultLlmTriggers } from "../../../../config/validators/llm-triggers";
 import { validateReactions } from "../../../../config/validators/reactions/reactions";
+import { setLocale } from "../../../../ui/i18n";
 import {
   buildCards,
   buildUserConfig,
@@ -20,6 +21,9 @@ import {
   updateCard,
   validateDraft,
 } from "./len-model";
+
+// Cards and validation messages are localized at call time; pin Russian for the text assertions.
+setLocale("ru");
 
 const shipped = (): any =>
   JSON.parse(readFileSync(resolve(process.cwd(), "configs/reactions.json"), "utf-8"));

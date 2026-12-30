@@ -41,123 +41,122 @@ import {
   type ReactionWhen,
 } from "../../../../config/validators/reactions/types";
 import type { EmotionId } from "../../../../contract";
+import { t } from "../../../../ui/i18n";
 
-/** Russian title + explanation per trigger (82 §3.2), in `LLM_TRIGGER_KEYS` order. */
-export const LLM_TRIGGER_ROW_TEXT: Readonly<Record<LlmTriggerKey, { title: string; sub: string }>> =
-  {
-    touch_tap_bored: { title: "Серия кликов", sub: "4 клика по аватару за 3 секунды." },
-    touch_head_pat: {
-      title: "Поглаживание по голове",
-      sub: "Удержание от 0,3 с, не чаще раза в минуту.",
-    },
-    drag_held: { title: "Удержание на весу", sub: "Драг дольше 5 секунд." },
-    window_sit: { title: "Посадка на окно", sub: "Когда её посадили на окно." },
-    peek: { title: "Подглядывание из-за края", sub: "Когда выглядывает из-за края окна." },
-    dropped: { title: "Падение", sub: "Уронили её или сорвалась сама." },
-    idle_cue: { title: "Тихие паузы", sub: "5, 10 и 30 минут без активности." },
-    schedule_cue: { title: "Приветствия по расписанию", sub: "09:00, 12:00, 18:00, 23:00." },
-    first_activity: { title: "Первый вход за день", sub: "Первое появление рядом за сегодня." },
-    focus_ended: { title: "Конец фокуса", sub: "Таймер фокуса завершился." },
-    screen_app_switched: { title: "Смена приложения", sub: "После 10 минут в прежнем приложении." },
-    screen_long_session: {
-      title: "Долгая работа в приложении",
-      sub: "Больше 45 минут в одном приложении.",
-    },
-    signals_batch: {
-      title: "Сигналы и треды",
-      sub: "Накопленные сигналы по таймеру и реакции в тредах.",
-    },
-    signals_urgent: { title: "Срочные сигналы", sub: "Сигналы, помеченные срочными." },
-    addressed: { title: "Обращение другого персонажа", sub: "Другой персонаж обратился к Лен." },
-    relation_shift: { title: "Смена отношения", sub: "Отношение изменилось сильнее порога." },
-    ui_resisted: {
-      title: "Отказ от действия из меню",
-      sub: "Действие из меню, от которого она «отбилась»: отойти, выключиться, отдых, сброс чата.",
-    },
-    ui_quit_cancelled: {
-      title: "Возврат кнопки Quit",
-      sub: "Кнопка «Quit» вернулась из её удержания.",
-    },
-    ui_control_changed: {
-      title: "Смена настроек и «Стоп речи»",
-      sub: "Звук, темп, click-through, аватар, «Стоп речи».",
-    },
+/** Title + explanation per trigger (82 §3.2), in `LLM_TRIGGER_KEYS` order, resolved at call time. */
+export function llmTriggerRowText(): Readonly<Record<LlmTriggerKey, { title: string; sub: string }>> {
+  const row = (key: LlmTriggerKey): { title: string; sub: string } => ({
+    title: t(`len.trigger.${key}.title`),
+    sub: t(`len.trigger.${key}.sub`),
+  });
+  return {
+    touch_tap_bored: row("touch_tap_bored"),
+    touch_head_pat: row("touch_head_pat"),
+    drag_held: row("drag_held"),
+    window_sit: row("window_sit"),
+    peek: row("peek"),
+    dropped: row("dropped"),
+    idle_cue: row("idle_cue"),
+    schedule_cue: row("schedule_cue"),
+    first_activity: row("first_activity"),
+    focus_ended: row("focus_ended"),
+    screen_app_switched: row("screen_app_switched"),
+    screen_long_session: row("screen_long_session"),
+    signals_batch: row("signals_batch"),
+    signals_urgent: row("signals_urgent"),
+    addressed: row("addressed"),
+    relation_shift: row("relation_shift"),
+    ui_resisted: row("ui_resisted"),
+    ui_quit_cancelled: row("ui_quit_cancelled"),
+    ui_control_changed: row("ui_control_changed"),
   };
+}
 
 export interface LlmTriggerFamily {
+  /** Stable, locale-independent id (i18n key suffix and React key). */
+  id: string;
   title: string;
   keys: readonly LlmTriggerKey[];
 }
 
 /** The 8 family headers in UI order (82 §2.1), each carrying its keys in row order. */
-export const LLM_TRIGGER_FAMILIES: readonly LlmTriggerFamily[] = [
-  { title: "Касания", keys: ["touch_tap_bored", "touch_head_pat"] },
-  { title: "Перемещения", keys: ["drag_held", "window_sit", "peek"] },
-  { title: "Падения", keys: ["dropped"] },
-  {
-    title: "Таймеры и расписание",
-    keys: ["idle_cue", "schedule_cue", "first_activity", "focus_ended"],
-  },
-  { title: "Экран", keys: ["screen_app_switched", "screen_long_session"] },
-  { title: "Сигналы", keys: ["signals_batch", "signals_urgent"] },
-  { title: "Персонажи и отношения", keys: ["addressed", "relation_shift"] },
-  { title: "Кнопки и настройки", keys: ["ui_resisted", "ui_quit_cancelled", "ui_control_changed"] },
-];
+export function llmTriggerFamilies(): readonly LlmTriggerFamily[] {
+  const family = (id: string, keys: readonly LlmTriggerKey[]): LlmTriggerFamily => ({
+    id,
+    title: t(`len.family.${id}`),
+    keys,
+  });
+  return [
+    family("touches", ["touch_tap_bored", "touch_head_pat"]),
+    family("moves", ["drag_held", "window_sit", "peek"]),
+    family("falls", ["dropped"]),
+    family("timers", ["idle_cue", "schedule_cue", "first_activity", "focus_ended"]),
+    family("screen", ["screen_app_switched", "screen_long_session"]),
+    family("signals", ["signals_batch", "signals_urgent"]),
+    family("characters", ["addressed", "relation_shift"]),
+    family("buttons", ["ui_resisted", "ui_quit_cancelled", "ui_control_changed"]),
+  ];
+}
 
 /** The two pose-change speed sliders (83 D30 / AC-128): standing idle and sitting on the window. */
 const POSE_RATE_AXES = ["idle", "sit"] as const;
 export type PoseRateAxis = (typeof POSE_RATE_AXES)[number];
 
-/** Russian labels of the 10 emotions in slider/select order (82 §2.2). */
-export const EMOTION_OPTIONS: ReadonlyArray<{ id: EmotionId; label: string }> = [
-  { id: "neutral", label: "Нейтральное" },
-  { id: "happy", label: "Радость" },
-  { id: "angry", label: "Злость" },
-  { id: "sad", label: "Грусть" },
-  { id: "relaxed", label: "Спокойствие" },
-  { id: "surprised", label: "Удивление" },
-  { id: "thinking", label: "Задумчивость" },
-  { id: "curious", label: "Любопытство" },
-  { id: "sleepy", label: "Сонливость" },
-  { id: "embarrassed", label: "Смущение" },
-];
+/** The 10 emotions in slider/select order (82 §2.2), labels resolved at call time. */
+export function emotionOptions(): ReadonlyArray<{ id: EmotionId; label: string }> {
+  return EMOTION_IDS_ORDERED.map((id) => ({ id, label: t(`len.emotion.${id}`) }));
+}
 
-export const EMOTION_LABEL: Record<string, string> = Object.fromEntries(
-  EMOTION_OPTIONS.map((o) => [o.id, o.label]),
-);
+/** Emotion id → localized label, for the Select's valueLabel (called at render time). */
+export function emotionLabel(): Record<string, string> {
+  return Object.fromEntries(emotionOptions().map((o) => [o.id, o.label]));
+}
+
+const EMOTION_IDS_ORDERED: readonly EmotionId[] = [
+  "neutral",
+  "happy",
+  "angry",
+  "sad",
+  "relaxed",
+  "surprised",
+  "thinking",
+  "curious",
+  "sleepy",
+  "embarrassed",
+];
 
 const EMOTION_IDS = new Set<string>(REACTION_EMOTION_IDS);
 
-/** Human card titles / taps (82 §2.2). Unknown rule ids from a newer shipped config show as-is. */
-const CARD_TEXT: Record<string, { title: string; sub: string }> = {
-  "tap.head": { title: "Голова", sub: "ЛКМ по голове" },
-  "tap.shoulders": { title: "Плечи", sub: "ЛКМ по плечам" },
-  "tap.chest": { title: "Грудь", sub: "ЛКМ по груди" },
-  "tap.hips": { title: "Бёдра", sub: "ЛКМ по бёдрам" },
-  "tap.hands.shy": { title: "Руки", sub: "ЛКМ по рукам" },
-  "tap.legs": { title: "Ноги", sub: "ЛКМ по ногам" },
-  "tap.legs.ticklish": { title: "Ноги · повторный клик", sub: "ЛКМ по ногам ещё раз" },
-  "tap.late": { title: "Ночью", sub: "ЛКМ после 23:00" },
-  "action.encourage": { title: "Подбодрить", sub: "кнопка «Подбодрить»" },
-  "pat.default": { title: "Погладить", sub: "кнопка «Погладить» или удержание головы" },
-  "pat.dance": { title: "Погладить · 3-й раз", sub: "кнопка «Погладить» на заряде" },
-  "action.praise": { title: "Похвалить", sub: "кнопка «Похвалить»" },
-  "action.praise.shy": { title: "Похвалить · перебор", sub: "кнопка «Похвалить» слишком часто" },
-  "action.rest": { title: "Отдохнуть", sub: "кнопка «Отдохнуть»" },
-};
+/** Rule ids that have a shipped human title/sub (82 §2.2). Unknown ids show as-is. */
+const CARD_TEXT_KEYS = new Set<string>([
+  "tap.head",
+  "tap.shoulders",
+  "tap.chest",
+  "tap.hips",
+  "tap.hands.shy",
+  "tap.legs",
+  "tap.legs.ticklish",
+  "tap.late",
+  "action.encourage",
+  "pat.default",
+  "pat.dance",
+  "action.praise",
+  "action.praise.shy",
+  "action.rest",
+]);
 
 const CONDITION_TEXT: Record<string, string> = {
-  "charge >= 3": "заряд ≥ 3",
-  'recent("tap.legs", 4000) >= 1': "ещё 1 клик за 4 с",
-  'status == "idle"': "когда Лен в покое",
-  'hour >= 23 and status == "idle"': "после 23:00 · Лен в покое",
-  'count("action.praise") >= 4 and recent("action.praise", 60000) >= 3':
-    "≥ 4 всего и ≥ 3 за минуту",
+  "charge >= 3": "charge3",
+  'recent("tap.legs", 4000) >= 1': "tap_legs_recent",
+  'status == "idle"': "idle",
+  'hour >= 23 and status == "idle"': "late_idle",
+  'count("action.praise") >= 4 and recent("action.praise", 60000) >= 3': "praise_spam",
 };
 
 function conditionChipText(condition: string | undefined): string | null {
   if (!condition) return null;
-  return CONDITION_TEXT[condition] ?? condition;
+  const key = CONDITION_TEXT[condition];
+  return key ? t(`len.cond.${key}`) : condition;
 }
 
 function triggersOf(w: ReactionWhen): string[] {
@@ -229,10 +228,9 @@ export function buildCards(base: ReactionsConfig, user?: UserConfig): LenCardDef
     const pair = paired.get(rule.id);
     const ruleIds = pair ?? [rule.id];
     const isTap = triggersOf(rule.when).includes("tap");
-    const text = CARD_TEXT[rule.id] ?? {
-      title: rule.id,
-      sub: isTap ? "ЛКМ" : "действие",
-    };
+    const text = CARD_TEXT_KEYS.has(rule.id)
+      ? { title: t(`len.card.${rule.id}.title`), sub: t(`len.card.${rule.id}.sub`) }
+      : { title: rule.id, sub: t(isTap ? "len.card.lmb" : "len.card.action") };
     const replicaFor = (): PickReplica | undefined => {
       for (const id of ruleIds) {
         const o = user?.reaction_rules[id];
@@ -390,7 +388,11 @@ export function validateDraft(
     issues.push({
       field: "scale",
       kind: "count",
-      message: `Размер аватара: ${AVATAR_SCALE_MIN}–${AVATAR_SCALE_MAX} %, шаг ${AVATAR_SCALE_STEP} %`,
+      message: t("len.validation.scale", {
+        min: AVATAR_SCALE_MIN,
+        max: AVATAR_SCALE_MAX,
+        step: AVATAR_SCALE_STEP,
+      }),
       blocking: true,
     });
   }
@@ -405,7 +407,11 @@ export function validateDraft(
       issues.push({
         field: "pose",
         kind: "count",
-        message: `Скорость смены поз: ${POSE_RATE_MIN}–${POSE_RATE_MAX}, шаг ${POSE_RATE_STEP}`,
+        message: t("len.validation.pose", {
+          min: POSE_RATE_MIN,
+          max: POSE_RATE_MAX,
+          step: POSE_RATE_STEP,
+        }),
         blocking: true,
       });
     }
@@ -418,7 +424,7 @@ export function validateDraft(
         cardKey: card.key,
         field: "emotion",
         kind: "emotion",
-        message: `Эмоция «${c.emotion}» недоступна — выберите из списка`,
+        message: t("len.validation.emotion", { emotion: c.emotion }),
         blocking: true,
       });
     }
@@ -429,7 +435,7 @@ export function validateDraft(
         cardKey: card.key,
         field: "motion",
         kind: "motion",
-        message: `Движения «${c.motion}» нет в списке доступных — выберите из списка (файл не найден / нет в motions.json)`,
+        message: t("len.validation.motion", { motion: c.motion }),
         blocking: fromUser,
       });
     }
@@ -438,7 +444,7 @@ export function validateDraft(
         cardKey: card.key,
         field: "replica",
         kind: "count",
-        message: `Не больше ${REPLICA_MAX_COUNT} фраз на действие`,
+        message: t("len.validation.replica_count", { max: REPLICA_MAX_COUNT }),
         blocking: true,
       });
     }
@@ -451,7 +457,7 @@ export function validateDraft(
           field: "replica",
           index,
           kind: "empty",
-          message: "Пустая фраза — впишите текст или удалите строку",
+          message: t("len.validation.replica_empty"),
           blocking: true,
         });
         return;
@@ -462,7 +468,7 @@ export function validateDraft(
           field: "replica",
           index,
           kind: "long",
-          message: `Слишком длинная фраза: ${raw.length} из ${REPLICA_TEXT_MAX} знаков`,
+          message: t("len.validation.replica_long", { length: raw.length, max: REPLICA_TEXT_MAX }),
           blocking: true,
         });
       }
@@ -472,7 +478,7 @@ export function validateDraft(
           field: "replica",
           index,
           kind: "duplicate",
-          message: "Такая фраза уже есть — сработает один раз",
+          message: t("len.validation.replica_duplicate"),
           blocking: false,
         });
       }

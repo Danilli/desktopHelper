@@ -8,12 +8,16 @@ import { act } from "react";
 import { afterEach, describe, expect, it, vi } from "vitest";
 import { defaultUserConfig } from "../../../../config/user-config";
 import { validateReactions } from "../../../../config/validators/reactions/reactions";
+import { setLocale } from "../../../../ui/i18n";
 import { renderPage } from "../test-helpers";
 import type { LenSettingsPort } from "./len-page";
 import { createLenPage } from "./len-page-view";
 
 // React's act() only flushes in a test environment that says so.
 (globalThis as { IS_REACT_ACT_ENVIRONMENT?: boolean }).IS_REACT_ACT_ENVIRONMENT = true;
+
+// The view resolves every string through t() at render time; pin Russian for the assertions.
+setLocale("ru");
 
 const shipped = (): any =>
   JSON.parse(readFileSync(resolve(process.cwd(), "configs/reactions.json"), "utf-8"));
@@ -76,8 +80,8 @@ describe("LenPageView — pose-change speed sliders (83 AC-128)", () => {
     const page = await buildPage();
     openAvatarSegment(page);
 
-    const idle = slider(page, "Смена поз — Стоя (idle)");
-    const sit = slider(page, "Смена поз — Сидя (на окне)");
+    const idle = slider(page, "Смена поз: Стоя (idle)");
+    const sit = slider(page, "Смена поз: Сидя (на окне)");
     expect(idle).not.toBeNull();
     expect(sit).not.toBeNull();
     expect([idle.getAttribute("aria-valuetext"), sit.getAttribute("aria-valuetext")]).toEqual([
@@ -107,7 +111,7 @@ describe("LenPageView — pose-change speed sliders (83 AC-128)", () => {
     expect(page.el.textContent).not.toContain("Сбросить всё к умолчанию");
     expect(page.el.querySelector(".len-settings__footer-links")).toBeNull();
 
-    const idle = slider(page, "Смена поз — Стоя (idle)");
+    const idle = slider(page, "Смена поз: Стоя (idle)");
     act(() => idle.focus());
     act(() => fireEvent.keyDown(idle, { key: "ArrowRight" }));
 

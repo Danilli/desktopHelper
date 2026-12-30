@@ -103,7 +103,7 @@ export function ProactivePageView({
           trigger={MINUTES}
           addLabel={t("cue.proactive_add")}
         />
-        {llmTriggers?.idle_cue === false ? (
+        {openLlmTriggers && llmTriggers?.idle_cue === false ? (
           <LlmTriggerHint hint={t("cue.proactive_llm_hint")} onOpen={openLlmTriggers} />
         ) : null}
         <CueListGroup
@@ -116,7 +116,7 @@ export function ProactivePageView({
           trigger={TIME}
           addLabel={t("cue.schedule_add")}
         />
-        {llmTriggers?.schedule_cue === false ? (
+        {openLlmTriggers && llmTriggers?.schedule_cue === false ? (
           <LlmTriggerHint hint={t("cue.schedule_llm_hint")} onOpen={openLlmTriggers} />
         ) : null}
         {screenSettings && screenKnobSettings ? (
