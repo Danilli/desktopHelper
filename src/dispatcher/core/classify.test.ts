@@ -68,6 +68,25 @@ describe("isInstantReplyTurn — a dropped fall", () => {
   });
 });
 
+describe("isInstantReplyTurn — the touch and moved sub-split", () => {
+  it.each([
+    ["proactive.head_pat", true],
+    ["proactive.touch_face", true],
+    ["proactive.tap_bored", false],
+    ["proactive.drag_held", true],
+    ["proactive.window_sit", true],
+    ["proactive.peek", true],
+  ] as const)("reads %s as an instant reply: %s", (eventName, instant) => {
+    expect(
+      isInstantReplyTurn({
+        source: "os_event_watcher",
+        event_name: eventName,
+        payload: {},
+      }),
+    ).toBe(instant);
+  });
+});
+
 describe("isInstantReplyTurn — playful UI", () => {
   it.each([
     ["proactive.ui_quit_cancelled", true],

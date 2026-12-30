@@ -39,6 +39,8 @@ interface FamilyRules {
   readonly waitsForPresence: boolean;
   readonly waitClass: WaitClass;
   readonly expiry: WaitExpiryKind;
+  /** User activity or a gesture on her removes it from the waiting list. */
+  readonly clearsOnActivity: boolean;
 }
 
 /** An envelope no family claims waits in the room, without pacing, a do-not-disturb hold, or expiry. */
@@ -48,6 +50,7 @@ const DEFAULT_FAMILY_RULES: FamilyRules = {
   waitsForPresence: true,
   waitClass: "room",
   expiry: "none",
+  clearsOnActivity: true,
 };
 
 export function familyRulesOf(family: Tier2TriggerFamily | null): FamilyRules {
@@ -61,6 +64,7 @@ export const FAMILY_RULES = {
     waitsForPresence: false,
     waitClass: "room",
     expiry: "none",
+    clearsOnActivity: true,
   },
   idle_cue: {
     paced: true,
@@ -68,6 +72,7 @@ export const FAMILY_RULES = {
     waitsForPresence: true,
     waitClass: "room",
     expiry: "none",
+    clearsOnActivity: true,
   },
   schedule_cue: {
     paced: true,
@@ -75,6 +80,7 @@ export const FAMILY_RULES = {
     waitsForPresence: true,
     waitClass: "scheduled",
     expiry: "payload_expires_at",
+    clearsOnActivity: false,
   },
   screen_app_switched: {
     paced: true,
@@ -82,6 +88,7 @@ export const FAMILY_RULES = {
     waitsForPresence: true,
     waitClass: "room",
     expiry: "none",
+    clearsOnActivity: true,
   },
   screen_long_session: {
     paced: true,
@@ -89,6 +96,7 @@ export const FAMILY_RULES = {
     waitsForPresence: true,
     waitClass: "room",
     expiry: "none",
+    clearsOnActivity: true,
   },
   touch: {
     paced: false,
@@ -96,6 +104,7 @@ export const FAMILY_RULES = {
     waitsForPresence: false,
     waitClass: "now",
     expiry: "none",
+    clearsOnActivity: true,
   },
   moved: {
     paced: false,
@@ -103,6 +112,7 @@ export const FAMILY_RULES = {
     waitsForPresence: false,
     waitClass: "now",
     expiry: "none",
+    clearsOnActivity: true,
   },
   fell: {
     paced: false,
@@ -110,6 +120,7 @@ export const FAMILY_RULES = {
     waitsForPresence: false,
     waitClass: "now",
     expiry: "none",
+    clearsOnActivity: true,
   },
   self_fall_dropped: {
     paced: false,
@@ -117,6 +128,7 @@ export const FAMILY_RULES = {
     waitsForPresence: false,
     waitClass: "now",
     expiry: "none",
+    clearsOnActivity: true,
   },
   first_activity: {
     paced: false,
@@ -124,6 +136,7 @@ export const FAMILY_RULES = {
     waitsForPresence: true,
     waitClass: "now",
     expiry: "end_of_day",
+    clearsOnActivity: false,
   },
   signals_timer_batch: {
     paced: true,
@@ -131,6 +144,7 @@ export const FAMILY_RULES = {
     waitsForPresence: true,
     waitClass: "room",
     expiry: "none",
+    clearsOnActivity: true,
   },
   signals_thread_reaction: {
     paced: false,
@@ -138,6 +152,7 @@ export const FAMILY_RULES = {
     waitsForPresence: true,
     waitClass: "room",
     expiry: "none",
+    clearsOnActivity: true,
   },
   signals_urgent: {
     paced: false,
@@ -145,6 +160,7 @@ export const FAMILY_RULES = {
     waitsForPresence: true,
     waitClass: "room",
     expiry: "none",
+    clearsOnActivity: true,
   },
   addressed: {
     paced: false,
@@ -152,6 +168,7 @@ export const FAMILY_RULES = {
     waitsForPresence: false,
     waitClass: "now",
     expiry: "end_of_day",
+    clearsOnActivity: false,
   },
   relation_shift: {
     paced: false,
@@ -159,6 +176,7 @@ export const FAMILY_RULES = {
     waitsForPresence: true,
     waitClass: "now",
     expiry: "relation_shift",
+    clearsOnActivity: false,
   },
   focus_ended: {
     paced: false,
@@ -166,6 +184,7 @@ export const FAMILY_RULES = {
     waitsForPresence: false,
     waitClass: "room",
     expiry: "none",
+    clearsOnActivity: true,
   },
   ui_resisted: {
     paced: false,
@@ -173,6 +192,7 @@ export const FAMILY_RULES = {
     waitsForPresence: false,
     waitClass: "now",
     expiry: "none",
+    clearsOnActivity: false,
   },
   ui_quit_cancelled: {
     paced: false,
@@ -180,6 +200,7 @@ export const FAMILY_RULES = {
     waitsForPresence: false,
     waitClass: "now",
     expiry: "none",
+    clearsOnActivity: false,
   },
   ui_control_changed: {
     paced: false,
@@ -187,6 +208,7 @@ export const FAMILY_RULES = {
     waitsForPresence: false,
     waitClass: "now",
     expiry: "none",
+    clearsOnActivity: false,
   },
 } satisfies Record<Tier2TriggerFamily, FamilyRules>;
 

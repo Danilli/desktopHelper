@@ -69,19 +69,20 @@ describe("resolveTriggerFamily — playful UI triggers", () => {
   });
 
   it.each([
-    "ui_resisted",
-    "ui_quit_cancelled",
-    "ui_control_changed",
-    "touch",
-    "moved",
-    "fell",
-  ] as const)("%s delivers immediately without pacing, do-not-disturb hold, or presence wait", (family) => {
+    ["ui_resisted", false],
+    ["ui_quit_cancelled", false],
+    ["ui_control_changed", false],
+    ["touch", true],
+    ["moved", true],
+    ["fell", true],
+  ] as const)("%s delivers immediately without pacing, do-not-disturb hold, or presence wait", (family, clearsOnActivity) => {
     expect(familyRulesOf(family)).toEqual({
       paced: false,
       dnd: "pass",
       waitsForPresence: false,
       waitClass: "now",
       expiry: "none",
+      clearsOnActivity,
     });
   });
 });
