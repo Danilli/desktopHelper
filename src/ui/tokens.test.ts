@@ -116,6 +116,52 @@ describe("redesign foundation tokens", () => {
   });
 });
 
+// WCAG contrast over a theme surface: oklch → linear sRGB, alpha-composite the scrim over a
+// white or black desktop window in sRGB space (how the compositor blends it), then compare.
+function oklchLinear(block: string, name: string): [number, number, number] {
+  const value = block.match(new RegExp(`${name}:\\s*oklch\\(([^)]*)\\)`))?.[1];
+  if (!value) throw new Error(`missing token ${name}`);
+  const [L, C, h] = value.split(/[\s/]+/).map(Number) as [number, number, number];
+  const a = C * Math.cos((h * Math.PI) / 180);
+  const b = C * Math.sin((h * Math.PI) / 180);
+  const l = (L + 0.3963377774 * a + 0.2158037573 * b) ** 3;
+  const m = (L - 0.1055613458 * a - 0.0638541728 * b) ** 3;
+  const s = (L - 0.0894841775 * a - 1.291485548 * b) ** 3;
+  const clip = (v: number): number => Math.min(1, Math.max(0, v));
+  return [
+    clip(4.0767416621 * l - 3.3077115913 * m + 0.2309699292 * s),
+    clip(-1.2684380046 * l + 2.6097574011 * m - 0.3413193965 * s),
+    clip(-0.0041960863 * l - 0.7034186147 * m + 1.707614701 * s),
+  ];
+}
+const encodeSrgb = (v: number): number =>
+  v <= 0.0031308 ? 12.92 * v : 1.055 * v ** (1 / 2.4) - 0.055;
+const decodeSrgb = (v: number): number => (v <= 0.04045 ? v / 12.92 : ((v + 0.055) / 1.055) ** 2.4);
+const luminance = ([r, g, b]: [number, number, number]): number =>
+  0.2126 * r + 0.7152 * g + 0.0722 * b;
+
+describe("contrast on the Surface", () => {
+  it("holds Hearth Text, Text dim and Text mute at 4.5:1 over the Scrim on white and black", () => {
+    const [, hearth = ""] = tokensCss.split(':root[data-theme="hearth"]');
+    const scrim = hearth.match(/--yui-scrim:\s*oklch\(([^)]*)\)/)?.[1];
+    const alpha = Number(scrim?.split("/")[1] ?? 1);
+    const scrimLinear = oklchLinear(hearth, "--yui-scrim").map(encodeSrgb);
+    for (const ink of ["--yui-text", "--yui-text-dim", "--yui-text-mute"]) {
+      const fg = luminance(oklchLinear(hearth, ink));
+      for (const desktop of [1, 0]) {
+        const groundLinear = scrimLinear.map((v) =>
+          decodeSrgb(v * alpha + desktop * (1 - alpha)),
+        ) as [number, number, number];
+        const bg = luminance(groundLinear);
+        const ratio = (Math.max(fg, bg) + 0.05) / (Math.min(fg, bg) + 0.05);
+        expect(ratio, `${ink} over Scrim on ${desktop ? "white" : "black"}`).toBeGreaterThanOrEqual(
+          4.5,
+        );
+      }
+    }
+  });
+});
+
 describe("DESIGN.md component cards", () => {
   function readCards(): { heading: string; paragraph: string; spec: string; surface: string }[] {
     const lines = readFileSync("DESIGN.md", "utf8").split("\n");

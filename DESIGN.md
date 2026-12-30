@@ -51,7 +51,7 @@ colors_hearth:
   accent-ink: "oklch(0.85 0.11 75)"
   text: "oklch(0.95 0.012 80)"
   text-dim: "oklch(0.78 0.016 75)"
-  text-mute: "oklch(0.66 0.014 72)"
+  text-mute: "oklch(0.76 0.014 72)"
   ink: "oklch(0.22 0.01 70)"
   scrim: "oklch(0.2 0.014 70 / 0.8)"
   scrim-strong: "oklch(0.18 0.014 70 / 0.9)"
@@ -179,7 +179,7 @@ Components name a colour by its role, never by a value. Each role below has one 
 | Plate | `--yui-scrim-strong` | `oklch(0.99 0.006 85 / 0.92)` | `oklch(0.18 0.014 70 / 0.9)` |
 | Text | `--yui-text` | `oklch(0.27 0.02 60)` | `oklch(0.95 0.012 80)` |
 | Text dim | `--yui-text-dim` | `oklch(0.4 0.02 60)` | `oklch(0.78 0.016 75)` |
-| Text mute | `--yui-text-mute` | `oklch(0.46 0.02 60)` | `oklch(0.66 0.014 72)` |
+| Text mute | `--yui-text-mute` | `oklch(0.46 0.02 60)` | `oklch(0.76 0.014 72)` |
 | Hairline | `--yui-edge` | `oklch(0.35 0.03 60 / 0.14)` | `oklch(0.97 0.01 80 / 0.1)` |
 | Hairline strong | `--yui-edge-strong` | `oklch(0.35 0.03 60 / 0.24)` | `oklch(0.97 0.01 80 / 0.16)` |
 | Amber | `--yui-accent` | `oklch(0.68 0.15 62)` (Dawn Amber) | `oklch(0.8 0.13 75)` (Hearth Amber) |
@@ -236,7 +236,7 @@ The settings window's panel and stage, the Threads window's surfaces and the swi
 ### Named Rules
 **The 10% Warmth Rule.** Amber occupies ≤10% of any surface. Scarcity is the warmth; once common it reads as branding and breaks invisible-by-default.
 
-**The Legible-on-Anything Rule.** Every text-bearing surface owns its contrast through its surface material. In Dawn that is light glass under dark ink: the character window's speech bubble on Surface (Scrim), the message and unified windows' speech bubble and the text input on Cloud plate at 0.93 in both themes, and the name plate and the status label on Plate. In Hearth it is a dark scrim (0.8, Plate 0.9) under light text. The Dawn values of Text, Text dim, Text mute, Amber ink, Danger and Ok hold at least 4.5:1 over the Surface composited on a white and on a black desktop window and are chosen for that; Hearth keeps its settled values, whose Text mute reads 3.1:1 over a white window. Legibility never depends on the desktop background.
+**The Legible-on-Anything Rule.** Every text-bearing surface owns its contrast through its surface material. In Dawn that is light glass under dark ink: the character window's speech bubble on Surface (Scrim), the message and unified windows' speech bubble and the text input on Cloud plate at 0.93 in both themes, and the name plate and the status label on Plate. In Hearth it is a dark scrim (0.8, Plate 0.9) under light text. The Dawn values of Text, Text dim, Text mute, Amber ink, Danger and Ok hold at least 4.5:1 over the Surface composited on a white and on a black desktop window and are chosen for that; in Hearth Text, Text dim and Text mute hold the same, with Text mute chosen for 4.5:1 over a white window. Legibility never depends on the desktop background.
 
 ## 3. Typography
 
