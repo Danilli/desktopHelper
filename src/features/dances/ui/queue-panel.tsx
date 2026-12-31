@@ -1,7 +1,9 @@
 import { type FC, useState } from "react";
+import { t } from "../../../ui/i18n";
 import type { DanceEntry } from "../dispatcher/dance-store";
 import type { QueueItem } from "../dispatcher/queue";
 import { moveQueueItem, removeFromQueue, setQueuePlays } from "../dispatcher/queue";
+import { danceCountLabel, playCountLabel } from "./dance-counts";
 
 interface Props {
   queue: QueueItem[];
@@ -38,22 +40,22 @@ export const QueuePanel: FC<Props> = ({
     <div className="yui-dances__queue-panel">
       <div className="yui-dances__listbar yui-dances__queue-head">
         <span>
-          {queue.length} танцев · {total} проигрываний
+          {danceCountLabel(queue.length)} · {playCountLabel(total)}
         </span>
         <button
           type="button"
           className={`yui-dances__shuffle${shuffle ? " is-active" : ""}`}
           aria-pressed={shuffle}
-          aria-label="Перемешать"
+          aria-label={t("dances.shuffle")}
           onClick={onToggleShuffle}
         >
-          🔀 Shuffle: {shuffle ? "вкл" : "выкл"}
+          🔀 {t("dances.shuffle")}: {shuffle ? t("dances.on") : t("dances.off")}
         </button>
       </div>
       {queue.length === 0 ? (
         <div className="yui-dances__zero">
-          <strong>Очередь пуста</strong>
-          <span>Добавьте танцы кнопкой ＋ в библиотеке</span>
+          <strong>{t("dances.queue_empty")}</strong>
+          <span>{t("dances.queue_empty_hint")}</span>
         </div>
       ) : (
         <ul className="yui-dances__list">
@@ -101,10 +103,10 @@ export const QueuePanel: FC<Props> = ({
       )}
       <div className="yui-dances__actbar">
         <button type="button" disabled={!queue.length} onClick={onPlay}>
-          ▶ Играть очередь
+          ▶ {t("dances.play_queue")}
         </button>
         <button type="button" disabled={!queue.length} onClick={clear}>
-          {armed ? "Нажмите ещё раз" : "Очистить"}
+          {armed ? t("dances.clear_confirm") : t("dances.clear")}
         </button>
       </div>
     </div>

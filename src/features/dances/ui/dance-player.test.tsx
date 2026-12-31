@@ -130,7 +130,7 @@ describe("DancePlayer shuffle (AC-131)", () => {
     const tabs = container.querySelectorAll(".yui-dances__tabs button");
     act(() => fireEvent.click(tabs[1]!));
     const head = container.querySelector(".yui-dances__queue-head")!;
-    expect(head.textContent).toContain("1 танцев · 2 проигрываний");
+    expect(head.textContent).toContain("1 танец · 2 проигрывания");
     const toggle = head.querySelector(".yui-dances__shuffle") as HTMLButtonElement;
     expect(toggle).not.toBeNull();
     expect(toggle.getAttribute("aria-pressed")).toBe("false");
@@ -257,6 +257,87 @@ describe("DancePlayer header (AC-132)", () => {
     } finally {
       vi.useRealTimers();
     }
+  });
+});
+
+describe("DancePlayer localization", () => {
+  it.each([
+    [1, "1 танец"],
+    [2, "2 танца"],
+    [5, "5 танцев"],
+  ])("declines %i dances in Russian as %s", (count, expected) => {
+    const store = createDanceStore();
+    store.setEntries(
+      Array.from({ length: count }, (_, i) => entry(`d${i}`)),
+      "/dances",
+    );
+    const { container } = mount(store);
+    expect(container.querySelector(".yui-dances__listbar span")!.textContent).toBe(expected);
+  });
+
+  it.each([
+    {
+      locale: "en" as const,
+      header: "Dances",
+      tabs: ["Library", "Queue · 1"],
+      play: "▶ Start",
+      sliders: ["Volume", "Speed"],
+      summary: "1 dance · 2 plays",
+      shuffleAria: "Shuffle",
+      shuffleText: "🔀 Shuffle: Off",
+      playQueue: "▶ Play queue",
+      clear: "Clear",
+    },
+    {
+      locale: "ja" as const,
+      header: "ダンス",
+      tabs: ["ライブラリ", "キュー · 1"],
+      play: "▶ 開始",
+      sliders: ["音量", "速度"],
+      summary: "ダンス: 1 · 2 回再生",
+      shuffleAria: "シャッフル",
+      shuffleText: "🔀 シャッフル: オフ",
+      playQueue: "▶ キューを再生",
+      clear: "クリア",
+    },
+    {
+      locale: "ko" as const,
+      header: "댄스",
+      tabs: ["라이브러리", "대기열 · 1"],
+      play: "▶ 시작",
+      sliders: ["음량", "속도"],
+      summary: "댄스 1개 · 2회 재생",
+      shuffleAria: "셔플",
+      shuffleText: "🔀 셔플: 꺼짐",
+      playQueue: "▶ 대기열 재생",
+      clear: "비우기",
+    },
+  ])("renders the UI without hardcoded Russian in $locale", (row) => {
+    setLocale(row.locale);
+    const store = createDanceStore();
+    store.setEntries([entry("a")], "/dances");
+    store.setQueue([{ id: "a", plays: 2 }]);
+    const { container } = mount(store);
+
+    expect(container.querySelector(".yui-dances__hd strong")!.textContent).toBe(row.header);
+    const tabs = container.querySelectorAll(".yui-dances__tabs button");
+    expect([tabs[0]!.textContent, tabs[1]!.textContent]).toEqual(row.tabs);
+    expect(container.querySelector(".yui-dances__play")!.textContent).toBe(row.play);
+    const labels = Array.from(container.querySelectorAll(".yui-dances__player label"));
+    expect(labels.map((l) => l.textContent?.split(/\d/)[0]?.trim())).toEqual(row.sliders);
+
+    act(() => fireEvent.click(tabs[1]!));
+    const head = container.querySelector(".yui-dances__queue-head")!;
+    const shuffle = head.querySelector(".yui-dances__shuffle") as HTMLButtonElement;
+    expect(head.querySelector("span")!.textContent?.trim()).toBe(row.summary);
+    expect(shuffle.getAttribute("aria-label")).toBe(row.shuffleAria);
+    expect(shuffle.textContent).toBe(row.shuffleText);
+    const actButtons = container.querySelectorAll(".yui-dances__actbar button");
+    expect([actButtons[0]!.textContent, actButtons[1]!.textContent]).toEqual([
+      row.playQueue,
+      row.clear,
+    ]);
+    expect(container.textContent).not.toMatch(/[А-Яа-яЁё]/);
   });
 });
 

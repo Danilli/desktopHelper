@@ -1,5 +1,10 @@
-import { describe, expect, it } from "vitest";
+import { afterEach, describe, expect, it } from "vitest";
+import { setLocale } from "../../../ui/i18n";
 import { buildEntries, pathStem, stemToName } from "./dance-scanner";
+
+afterEach(() => {
+  setLocale("en");
+});
 
 describe("stemToName", () => {
   it("converts underscores and hyphens to spaces and title-cases", () => {
@@ -61,7 +66,8 @@ describe("buildEntries", () => {
     expect(buildEntries(result)[0]!.audioPath).toBe("/d/Jazz.ogg");
   });
 
-  it("uses §5.7 names for builtins and §5.7 durations as fallback", () => {
+  it("uses localized §5.7 names for builtins and §5.7 durations as fallback", () => {
+    setLocale("ru");
     const entries = buildEntries({
       folder: "/d",
       vrmaFiles: [
@@ -72,12 +78,26 @@ describe("buildEntries", () => {
       audioFiles: [],
     });
     expect(entries.map((e) => e.name)).toEqual([
-      "Танец 03 — Спокойный",
-      "Танец 09 — Ритмичный",
-      "Танец 12 — Быстрый",
+      "Танец 03 · Спокойный",
+      "Танец 09 · Ритмичный",
+      "Танец 12 · Быстрый",
     ]);
     expect(entries[0]!.clipDurationS).toBeCloseTo(3.8, 2);
     expect(entries.filter((e) => e.name.toLocaleLowerCase().includes("быстрый"))).toHaveLength(1);
+  });
+
+  it.each([
+    ["en" as const, ["Dance 03 · Calm", "Dance 09 · Rhythmic", "Dance 12 · Fast"]],
+    ["ja" as const, ["ダンス 03 · 穏やか", "ダンス 09 · リズミック", "ダンス 12 · ファスト"]],
+    ["ko" as const, ["댄스 03 · 차분한", "댄스 09 · 리드미컬", "댄스 12 · 빠른"]],
+  ])("localizes builtin names in %s", (locale, expected) => {
+    setLocale(locale);
+    const entries = buildEntries({
+      folder: "/d",
+      vrmaFiles: ["/motions/dance_03.vrma", "/motions/dance_09.vrma", "/motions/dance_12.vrma"],
+      audioFiles: [],
+    });
+    expect(entries.map((e) => e.name)).toEqual(expected);
   });
 
   it("a user file shadows the bundled dance with the same stem (AC-67)", () => {

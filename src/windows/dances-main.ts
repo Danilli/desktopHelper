@@ -137,6 +137,8 @@ async function bootstrap(): Promise<void> {
     await getCurrentWindow().hide();
   });
   window.addEventListener("focus", () => {
+    reloadLocale();
+    document.title = `${t("dances.menu_label")} — YUI`;
     themeSettings.reloadFromStorage();
     void doScan();
   });

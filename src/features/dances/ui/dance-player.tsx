@@ -1,5 +1,5 @@
 /** Dance player UI: library, queue and transport. */
-import { type FC, useCallback, useEffect, useRef, useState } from "react";
+import { type FC, useCallback, useEffect, useRef, useState, useSyncExternalStore } from "react";
 import type { Logger } from "../../../logger";
 import { Tip, TooltipHost } from "../../../ui/controls/tooltip";
 import type { DanceEntry, DanceState, DanceStore } from "../dispatcher/dance-store";
@@ -13,9 +13,10 @@ import {
   visibleAddableIds,
 } from "../dispatcher/playback";
 import { addManyToQueue, addToQueue, type QueueItem } from "../dispatcher/queue";
+import { danceCountLabel } from "./dance-counts";
 import { QueuePanel } from "./queue-panel";
 import "./dance-player.css";
-import { t } from "../../../ui/i18n";
+import { getLocale, subscribe as subscribeLocale, t } from "../../../ui/i18n";
 
 /** AC-132: the header tooltips wait at least 300 ms before showing. */
 const HEADER_TIP_DELAY_MS = 300;
@@ -75,6 +76,8 @@ interface Props {
 }
 
 export const DancePlayer: FC<Props> = ({ store, pet, onScan, onOpenFolder, onHide, log }) => {
+  // Re-render labels when the locale changes (e.g. reloaded on window focus).
+  useSyncExternalStore(subscribeLocale, getLocale);
   const [state, setState] = useState<DanceState>(() => store.get());
   const [tab, setTab] = useState<"library" | "queue">("library");
   const audio = useRef<HTMLAudioElement | null>(null);
@@ -397,7 +400,7 @@ export const DancePlayer: FC<Props> = ({ store, pet, onScan, onOpenFolder, onHid
     <TooltipHost>
       <div className="yui-dances">
         <header className="yui-dances__hd">
-          <strong>Танцы</strong>
+          <strong>{t("dances.menu_label")}</strong>
           <span className="yui-dances__hd-actions">
             <Tip text={t("dances.open_folder")} delayMs={HEADER_TIP_DELAY_MS}>
               <button type="button" aria-label={t("dances.open_folder")} onClick={onOpenFolder}>
@@ -417,14 +420,14 @@ export const DancePlayer: FC<Props> = ({ store, pet, onScan, onOpenFolder, onHid
             className={tab === "library" ? "is-active" : ""}
             onClick={() => setTab("library")}
           >
-            Библиотека
+            {t("dances.tab_library")}
           </button>
           <button
             type="button"
             className={tab === "queue" ? "is-active" : ""}
             onClick={() => setTab("queue")}
           >
-            Очередь · {state.queue.length}
+            {t("dances.queue")} · {state.queue.length}
           </button>
         </div>
         <div className="yui-dances__body">
@@ -445,14 +448,14 @@ export const DancePlayer: FC<Props> = ({ store, pet, onScan, onOpenFolder, onHid
                 </button>
               </div>
               <div className="yui-dances__listbar">
-                <span>{visible.length} танцев</span>
+                <span>{danceCountLabel(visible.length)}</span>
                 <button type="button" disabled={!addable.length} onClick={addVisible}>
-                  ＋ В очередь видимое ({addable.length})
+                  ＋ {t("dances.add_visible", { n: addable.length })}
                 </button>
               </div>
               {state.entries.length > 0 && !hasUserEntries && (
                 <div className="yui-dances__foldernote">
-                  <span>Своих танцев пока нет — папка:</span>
+                  <span>{t("dances.no_custom_hint")}</span>
                   <code>{state.folder}</code>
                   <button type="button" onClick={onOpenFolder}>
                     {t("dances.open_folder")}
@@ -475,7 +478,11 @@ export const DancePlayer: FC<Props> = ({ store, pet, onScan, onOpenFolder, onHid
                         <span>{entry.name}</span>
                         <small>{fmt(entry.durationS ?? entry.clipDurationS ?? null)}</small>
                       </button>
-                      <button type="button" onClick={() => store.toggleFavorite(entry.id)}>
+                      <button
+                        type="button"
+                        aria-label={t("dances.favorite_aria", { name: entry.name })}
+                        onClick={() => store.toggleFavorite(entry.id)}
+                      >
                         ♥
                       </button>
                       <button
@@ -490,7 +497,9 @@ export const DancePlayer: FC<Props> = ({ store, pet, onScan, onOpenFolder, onHid
                 </ul>
               ) : (
                 <div className="yui-dances__zero">
-                  <strong>{state.entries.length ? "Ничего не найдено" : t("dances.empty")}</strong>
+                  <strong>
+                    {state.entries.length ? t("dances.nothing_found") : t("dances.empty")}
+                  </strong>
                   {!state.entries.length && (
                     <>
                       <span>{state.folder}</span>
@@ -513,7 +522,7 @@ export const DancePlayer: FC<Props> = ({ store, pet, onScan, onOpenFolder, onHid
               onPlay={() => {
                 store.setPlaySource("queue");
                 const s = store.get();
-                // "Играть очередь" starts at the first item of the active order (§3.1).
+                // "Play queue" starts at the first item of the active order (§3.1).
                 const ids = activeOrderIds(s);
                 const firstId = buildPlayOrder(ids, shuffleApplies(s), s.shuffleSeed)[0];
                 const first = firstId ? s.entries.find((x) => x.id === firstId) : undefined;
@@ -526,12 +535,12 @@ export const DancePlayer: FC<Props> = ({ store, pet, onScan, onOpenFolder, onHid
           <div className="yui-dances__nowrow">
             <div className="yui-dances__now">
               {state.status === "playing"
-                ? "Играет"
+                ? t("dances.now_playing")
                 : state.status === "paused"
-                  ? "Пауза"
+                  ? t("dances.pause")
                   : selected
-                    ? "Выбран"
-                    : "Не выбран"}{" "}
+                    ? t("dances.status_selected")
+                    : t("dances.status_none")}{" "}
               · {selected?.name ?? t("dances.select_hint")}
             </div>
             <button
@@ -561,10 +570,10 @@ export const DancePlayer: FC<Props> = ({ store, pet, onScan, onOpenFolder, onHid
             </button>
             <button type="button" className="yui-dances__play" onClick={togglePlay}>
               {state.status === "playing"
-                ? "⏸ Пауза"
+                ? `⏸ ${t("dances.pause")}`
                 : state.status === "paused"
-                  ? "▶ Продолжить"
-                  : "▶ Старт"}
+                  ? `▶ ${t("dances.resume")}`
+                  : `▶ ${t("dances.start")}`}
             </button>
             <span className="yui-dances__transport-end">
               <button type="button" aria-label={t("dances.next")} onClick={() => stepTrack(1)}>
@@ -577,12 +586,12 @@ export const DancePlayer: FC<Props> = ({ store, pet, onScan, onOpenFolder, onHid
                 aria-label={t("dances.stop")}
                 onClick={() => void stop()}
               >
-                ■ Стоп
+                ■ {t("dances.stop")}
               </button>
             </span>
           </div>
           <label>
-            Громкость{" "}
+            {t("dances.volume")}{" "}
             <input
               type="range"
               min="0"
@@ -598,7 +607,7 @@ export const DancePlayer: FC<Props> = ({ store, pet, onScan, onOpenFolder, onHid
             />
           </label>
           <label>
-            Скорость{" "}
+            {t("dances.speed")}{" "}
             <input
               type="range"
               min=".5"
@@ -612,7 +621,7 @@ export const DancePlayer: FC<Props> = ({ store, pet, onScan, onOpenFolder, onHid
                 void emit("dances:speed", { speed: v, pet });
               }}
             />{" "}
-            <output>{state.speed.toFixed(2)}x</output>
+            <output>{t("dances.speed_value", { speed: state.speed.toFixed(2) })}</output>
           </label>
         </section>
       </div>

@@ -1,5 +1,6 @@
 /** Scanner adapter for the Rust dance catalog. */
 import { invoke } from "@tauri-apps/api/core";
+import { t } from "../../../ui/i18n";
 import type { DanceEntry } from "./dance-entry";
 
 interface DanceScanResult {
@@ -10,23 +11,6 @@ interface DanceScanResult {
   skipped?: Array<{ file: string; reason: string }>;
   clipDurations?: Record<string, number>;
 }
-
-/** §5.7 names (data labels; i18n mirrors them with `·` for i18n-wording). */
-const BUILTIN_LABELS: Record<string, string> = {
-  dance_01: "Танец 01 — Оборот",
-  dance_02: "Танец 02 — Частый",
-  dance_03: "Танец 03 — Спокойный",
-  dance_04: "Танец 04 — Поворот",
-  dance_05: "Танец 05 — Короткий",
-  dance_06: "Танец 06 — Разворот",
-  dance_07: "Танец 07 — Медленный",
-  dance_08: "Танец 08 — Тихий",
-  dance_09: "Танец 09 — Ритмичный",
-  dance_10: "Танец 10 — Ритмичный оборот",
-  dance_11: "Танец 11 — Долгий переход",
-  dance_12: "Танец 12 — Быстрый",
-  dance_13: "Танец 13 — Долгий с оборотом",
-};
 
 /** §5.7 clip durations: fallback when the bundled VRMA has no accessor max. */
 const BUILTIN_DURATIONS: Record<string, number> = {
@@ -99,7 +83,7 @@ export function buildEntries(result: DanceScanResult): DanceEntry[] {
       id: `${builtin ? "builtin" : "user"}:${stem}`,
       source: builtin ? ("builtin" as const) : ("user" as const),
       stem,
-      name: builtin ? (BUILTIN_LABELS[key] ?? stemToName(stem)) : stemToName(stem),
+      name: builtin ? t(`dances.builtin.${key}`) : stemToName(stem),
       vrmaPath,
       audioPath: builtin ? null : audioFor(result.audioFiles, vrmaPath, stem),
       durationS: null,

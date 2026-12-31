@@ -109,7 +109,7 @@
   font-size: 11px;
   min-height: 24px;
 }
-/* AC-131: the queue header holds the shuffle toggle next to the «N танцев · M проигрываний» summary. */
+/* AC-131: the queue header holds the shuffle toggle next to the dance/play count summary. */
 .yui-dances__queue-head .yui-dances__shuffle {
   flex: none;
   white-space: nowrap;
