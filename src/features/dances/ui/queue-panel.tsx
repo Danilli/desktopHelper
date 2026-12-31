@@ -66,6 +66,7 @@ export const QueuePanel: FC<Props> = ({
               <span className="yui-dances__stepper">
                 <button
                   type="button"
+                  aria-label={t("dances.queue_plays_less")}
                   disabled={q.plays <= 1}
                   onClick={() => onChange(setQueuePlays(queue, q.id, q.plays - 1))}
                 >
@@ -74,6 +75,7 @@ export const QueuePanel: FC<Props> = ({
                 <span>×{q.plays}</span>
                 <button
                   type="button"
+                  aria-label={t("dances.queue_plays_more")}
                   disabled={q.plays >= 9}
                   onClick={() => onChange(setQueuePlays(queue, q.id, q.plays + 1))}
                 >
@@ -82,6 +84,7 @@ export const QueuePanel: FC<Props> = ({
               </span>
               <button
                 type="button"
+                aria-label={t("dances.queue_move_up")}
                 disabled={i === 0}
                 onClick={() => onChange(moveQueueItem(queue, q.id, -1))}
               >
@@ -89,12 +92,17 @@ export const QueuePanel: FC<Props> = ({
               </button>
               <button
                 type="button"
+                aria-label={t("dances.queue_move_down")}
                 disabled={i === queue.length - 1}
                 onClick={() => onChange(moveQueueItem(queue, q.id, 1))}
               >
                 ↓
               </button>
-              <button type="button" onClick={() => onChange(removeFromQueue(queue, q.id))}>
+              <button
+                type="button"
+                aria-label={t("dances.queue_remove")}
+                onClick={() => onChange(removeFromQueue(queue, q.id))}
+              >
                 ✕
               </button>
             </li>
